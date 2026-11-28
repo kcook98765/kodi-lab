@@ -20,7 +20,7 @@ Use the issuing credential for all operations, including retrieval. The Toolkit 
 
 If a start response is interrupted, query status without an ID to recover the most recent recording from the issuing credential while the broker is still running.
 
-There is one active recorder and one artifact transfer per Lab. Each segment uses at most 30 minutes and 64 MiB. The broker keeps up to four finalized segments for up to 24 hours and protects a 2 GiB free-disk reserve. Retrieve and, if appropriate, delete completed segments before starting more. A broker restart retires interrupted work and preserves committed artifacts until their retention expires. Store downloaded originals outside the add-on worktree.
+There is one active recorder and one artifact transfer per Lab. Each segment uses at most 30 minutes and 64 MiB. The broker keeps up to eight finalized segments for up to 24 hours and protects a 2 GiB free-disk reserve. Retrieve and, if appropriate, delete completed segments before starting more. A broker restart retires interrupted work and preserves committed artifacts until their retention expires. Store downloaded originals outside the add-on worktree.
 
 ## Authority, lifecycle and troubleshooting
 
