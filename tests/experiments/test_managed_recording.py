@@ -71,6 +71,30 @@ def test_recording_exact_authority_and_private_storage(recordings: Recordings) -
     assert not list(reopened.root.iterdir())
 
 
+def test_retains_eight_recordings_and_refuses_a_ninth(recordings: Recordings) -> None:
+    retained = []
+    for _ in range(8):
+        recording = str(recordings.start(IDENTITY, 2, 10, binding)["recording"])
+        recordings.request(IDENTITY, recording, "stop")
+        assert recordings.worker is not None
+        recordings.worker.join(5)
+        assert recordings.request(IDENTITY, recording, "status")["state"] == "ready"
+        retained.append(recording)
+
+    with pytest.raises(Refusal, match="managed_recording_artifact_limit"):
+        recordings.start(IDENTITY, 2, 10, binding)
+
+    reopened = Recordings(recordings.root)
+    try:
+        for recording in retained:
+            stream, metadata = reopened.open_artifact(IDENTITY, recording)
+            with stream:
+                assert stream.read() == PAYLOAD
+            assert metadata["sha256"] == hashlib.sha256(PAYLOAD).hexdigest()
+    finally:
+        reopened.close()
+
+
 def test_expired_authority_stops_before_export(recordings: Recordings) -> None:
     recording = recordings.start(IDENTITY, 2, 10, binding)["recording"]
     assert recordings.active is not None and recordings.worker is not None
