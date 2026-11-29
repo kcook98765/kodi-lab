@@ -1013,11 +1013,15 @@ class DockerReviewedInstallationWorker:
 
             try:
                 retire_staging(
-                    self._runtime_root, receipt.operation, receipt.nonce, client
+                    self._runtime_root,
+                    receipt.operation,
+                    receipt.nonce,
+                    client,
+                    worker=container.attrs,
                 )
             except OstreeAcquisitionError as error:
                 raise ReviewedWorkerError(
-                    "worker staging retirement pending"
+                    f"worker staging retirement pending: {error}"
                 ) from error
         # Always address Docker by full ID and leave every attached volume in place.
         container.remove(force=False, v=False)
@@ -1030,6 +1034,7 @@ class DockerReviewedInstallationWorker:
             _installation_lock,
             _maintenance_gate,
         )
+        from kodi_lab.runtime.ostree import OstreeAcquisitionError
 
         if not self._lifecycle.acquire(blocking=False):
             return
@@ -1067,7 +1072,9 @@ class DockerReviewedInstallationWorker:
                             _LOGGER.warning(
                                 "Installer retirement pending for %s (%s)",
                                 path.stem,
-                                type(error).__name__,
+                                str(error)
+                                if isinstance(error.__cause__, OstreeAcquisitionError)
+                                else type(error).__name__,
                             )
             finally:
                 client.close()

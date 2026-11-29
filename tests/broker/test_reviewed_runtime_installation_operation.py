@@ -1803,6 +1803,18 @@ def test_interrupted_piers_stage_retires_after_restart_only_under_acquisition_lo
         **original_inspect(name),
         "Config": {"Labels": {"io.kodi-lab.reviewed-ostree-worker": "v1"}},
     }
+    engine.api.containers = lambda **_: []
+    original_broker = engine.api.inspect_container
+
+    def inspect_broker(selector: str) -> dict[str, Any]:
+        result = original_broker(selector)
+        result["Id"] = "b" * 64
+        next(m for m in result["Mounts"] if m.get("Name") == "socket-volume")[
+            "Source"
+        ] = "/var/lib/docker/volumes/socket-volume/_data"
+        return result
+
+    engine.api.inspect_container = inspect_broker
     original_list = containers.list
 
     def list_containers(
@@ -1827,6 +1839,9 @@ def test_interrupted_piers_stage_retires_after_restart_only_under_acquisition_lo
     operation = uuid4()
     assert worker.launch("piers", operation, preview_acknowledgement=consent)
     (item,) = containers.items
+    next(mount for mount in item.attrs["Mounts"] if mount["Name"] == "socket-volume")[
+        "Source"
+    ] = "/var/lib/docker/volumes/socket-volume/_data"
     (pending,) = worker._receipts.pending()
     receipt = worker._receipts.read(pending)
     staging_root = worker._runtime_root / STAGING_ROOT.name

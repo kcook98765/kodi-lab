@@ -8,7 +8,9 @@ in the existing worker. The helper is removed before assembly can begin.
 from __future__ import annotations
 
 import contextlib
+import errno
 import os
+import re
 import shutil
 import socket
 import stat
@@ -41,8 +43,16 @@ from kodi_lab.runtime.ostree_assembly import (
 )
 from kodi_lab.runtime.recipes import load_inactive_ostree_recipe
 from kodi_lab.runtime.temporary_networks import (
+    TemporaryNetwork,
+    TemporaryNetworkError,
     create_temporary_network,
     remove_exact_temporary_network,
+)
+from kodi_lab.runtime.temporary_networks import (
+    _name as temporary_network_name,
+)
+from kodi_lab.runtime.temporary_networks import (
+    _require_identity as require_network_identity,
 )
 from kodi_lab.runtime.ubuntu_support import (
     SupportError,
@@ -179,67 +189,281 @@ def acquisition_helper_name(operation_id: UUID) -> str:
     return f"kodi-lab-ostree-acquisition-{operation_id.hex}"
 
 
-def retire_staging(
-    runtime_root: Path, operation_id: UUID, launch: UUID, client: Any
+def _helper_receipt(root: Path, operation_id: UUID, launch: UUID) -> Path:
+    return root / f"helper-{operation_id.hex}-{launch.hex}"
+
+
+def _seal_helper(path: Path, helper_id: str, network_id: str) -> None:
+    value = f"{helper_id}\n{network_id}".encode("ascii")
+    if not re.fullmatch(rb"[0-9a-f]{64}\n[0-9a-f]{64}", value):
+        raise OstreeAcquisitionError("acquisition_identity_invalid")
+    parent = _directory(path.parent)
+    try:
+        with os.fdopen(
+            os.open(
+                path.name,
+                os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                0o600,
+                dir_fd=parent,
+            ),
+            "wb",
+        ) as stream:
+            stream.write(value)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.fsync(parent)
+    finally:
+        os.close(parent)
+
+
+def _lock_mount(worker: dict[str, Any]) -> dict[str, Any]:
+    mounts = [
+        mount
+        for mount in worker["Mounts"]
+        if mount.get("Destination") == "/run/kodi-lab"
+        and mount.get("Type") == "volume"
+        and mount.get("RW") is True
+    ]
+    if len(mounts) != 1 or not all(
+        isinstance(mounts[0].get(key), str) and mounts[0][key]
+        for key in ("Name", "Source")
+    ):
+        raise OstreeAcquisitionError("worker_lock_volume_required")
+    return mounts[0]
+
+
+def _helper_labels(operation: UUID, launch: UUID, worker_id: str) -> dict[str, str]:
+    return {
+        HELPER_RESOURCE: HELPER_KIND,
+        HELPER_OPERATION: str(operation),
+        "io.kodi-lab.acquisition-launch": str(launch),
+        "io.kodi-lab.acquisition-worker": worker_id,
+    }
+
+
+def _helper_state(
+    helper: Any, worker: dict[str, Any], launch: UUID, network: TemporaryNetwork
+) -> str:
+    helper.reload()
+    attrs = helper.attrs
+    config = attrs["Config"]
+    host = attrs["HostConfig"]
+    state = attrs["State"]
+    status = state.get("Status")
+    mounts = attrs["Mounts"]
+    expected = _lock_mount(worker)
+    endpoints = attrs["NetworkSettings"]["Networks"]
+    if (
+        attrs.get("Id") != helper.id
+        or attrs.get("Name") != "/" + acquisition_helper_name(network.operation_id)
+        or attrs.get("Image") != worker["Image"]
+        or config.get("User") != "0:0"
+        or config.get("Entrypoint") != ["/usr/bin/sleep"]
+        or config.get("Cmd") != ["3600"]
+        or any(
+            (config.get("Labels") or {}).get(key) != value
+            for key, value in _helper_labels(
+                network.operation_id, launch, worker["Id"]
+            ).items()
+        )
+        or host.get("Privileged") is not False
+        or host.get("AutoRemove") is not False
+        or host.get("Devices")
+        or host.get("CapAdd")
+        or host.get("CapDrop") != ["ALL"]
+        or host.get("ReadonlyRootfs") is not True
+        or host.get("SecurityOpt") != ["no-new-privileges:true"]
+        or host.get("PortBindings")
+        or host.get("VolumesFrom")
+        or host.get("Mounts")
+        or host.get("Binds") != [f"{expected['Name']}:/run/kodi-lab:rw"]
+        or (host.get("RestartPolicy") or {}).get("Name") not in ("", "no")
+        or host.get("NetworkMode") != network.name
+        or set(endpoints) != {network.name}
+        or endpoints[network.name].get("NetworkID")
+        not in ({network.id} if status == "running" else {"", network.id})
+        or len(mounts) != 1
+        or any(
+            mounts[0].get(field) != expected[field]
+            for field in ("Type", "Name", "Source", "Destination", "RW")
+        )
+        or status not in {"created", "running", "exited"}
+        or state.get("Running") is not (status == "running")
+        or any(
+            state.get(flag) is not False for flag in ("Paused", "Restarting", "Dead")
+        )
+    ):
+        raise OstreeAcquisitionError("acquisition_helper_contract_differs")
+    return status
+
+
+def _find_helpers(client: Any, operation: UUID, *, exact_id: str | None) -> None:
+    try:
+        named = client.containers.get(acquisition_helper_name(operation))
+    except NotFound:
+        pass
+    else:
+        if exact_id is None or named.id != exact_id:
+            raise OstreeAcquisitionError("staging_helper_unattributed")
+    matches = client.containers.list(
+        all=True,
+        filters={
+            "label": [
+                f"{HELPER_RESOURCE}={HELPER_KIND}",
+                f"{HELPER_OPERATION}={operation}",
+            ]
+        },
+        limit=2,
+    )
+    if any(exact_id is None or item.id != exact_id for item in matches):
+        raise OstreeAcquisitionError("staging_helper_unattributed")
+
+
+def _require_unshared_stage(
+    client: Any, worker: dict[str, Any], stage: Path, helper_id: str | None
 ) -> None:
-    """Collect one sealed stage while broker installation exclusion is held."""
+    volume = _lock_mount(worker)
+    source = Path(volume["Source"])
+    if not source.is_absolute() or ".." in source.parts:
+        raise OstreeAcquisitionError("staging_mount_unconfirmed")
+    target = source / STAGING_ROOT.name / stage.name
+    broker = client.api.inspect_container(socket.gethostname())
+    if _lock_mount(broker)["Source"] != str(source):
+        raise OstreeAcquisitionError("staging_mount_unconfirmed")
+    inventory = client.api.containers(all=True)
+    if not isinstance(inventory, list) or len(inventory) > 2048:
+        raise OstreeAcquisitionError("staging_mount_inventory_unavailable")
+    for container in inventory:
+        if container["Id"] in {broker["Id"], worker["Id"], helper_id}:
+            continue
+        mounts = container["Mounts"]
+        if not isinstance(mounts, list):
+            raise OstreeAcquisitionError("staging_mount_inventory_unavailable")
+        for mount in mounts:
+            path = Path(mount["Source"])
+            if mount.get("Name") == volume["Name"] or (
+                path.is_absolute()
+                and (path.is_relative_to(target) or target.is_relative_to(path))
+            ):
+                # The Web service's read-only socket mount can coexist.
+                if (
+                    mount.get("Name") == volume["Name"]
+                    and mount.get("Type") == "volume"
+                    and path == source
+                    and mount.get("Destination") == "/run/kodi-lab"
+                    and mount.get("RW") is False
+                ):
+                    continue
+                raise OstreeAcquisitionError("staging_mount_in_use")
+
+
+def retire_staging(
+    runtime_root: Path,
+    operation_id: UUID,
+    launch: UUID,
+    client: Any,
+    *,
+    worker: dict[str, Any] | None = None,
+) -> None:
+    """Retire a stopped worker's acquisition allocation under broker exclusion."""
     from kodi_lab.managed.runtime import require_unmounted_tree
 
     root = runtime_root / STAGING_ROOT.name
-    name = "ostree-" + operation_id.hex
-    stage = root / name
+    stage = root / ("ostree-" + operation_id.hex)
+    receipt = _helper_receipt(root, operation_id, launch)
     try:
         root_fd = _directory(root)
     except FileNotFoundError:
         return
+    stage_fd = None
     try:
-        try:
+        root_info = os.fstat(root_fd)
+        if root_info.st_uid != os.geteuid() or stat.S_IMODE(root_info.st_mode) != 0o700:
+            raise OstreeAcquisitionError("unsafe_worker_staging_root")
+        with contextlib.suppress(FileNotFoundError):
             stage_fd = _directory(stage)
-        except FileNotFoundError:
-            # A crash after rmtree still needs to make that unlinked name durable.
-            os.fsync(root_fd)
-            return
-        try:
-            root_info = os.fstat(root_fd)
+        if stage_fd is not None:
             info = os.fstat(stage_fd)
+            try:
+                owner = os.getxattr(stage_fd, STAGING_OWNER)
+            except OSError as error:
+                if error.errno != errno.ENODATA:
+                    raise
+                raise OstreeAcquisitionError("staging_unsealed") from error
             if (
-                root_info.st_uid != os.geteuid()
-                or stat.S_IMODE(root_info.st_mode) != 0o700
-                or info.st_uid != root_info.st_uid
+                info.st_uid != root_info.st_uid
                 or stat.S_IMODE(info.st_mode) != 0o700
                 or info.st_dev != root_info.st_dev
-                or os.getxattr(stage_fd, STAGING_OWNER) != launch.bytes
+                or owner != launch.bytes
             ):
                 raise OstreeAcquisitionError("staging_owner_mismatch")
+        require_unmounted_tree(stage)
+        try:
+            raw = _read_file(receipt, maximum=129)
+        except FileNotFoundError:
+            _find_helpers(client, operation_id, exact_id=None)
+        else:
+            if worker is None or not re.fullmatch(rb"[0-9a-f]{64}\n[0-9a-f]{64}", raw):
+                raise OstreeAcquisitionError("acquisition_receipt_unconfirmed")
+            helper_id, network_id = raw.decode("ascii").splitlines()
+            network = TemporaryNetwork(
+                network_id,
+                temporary_network_name(operation_id, "acquisition"),
+                operation_id,
+                "acquisition",
+                None,
+            )
+            _find_helpers(client, operation_id, exact_id=helper_id)
+            _require_unshared_stage(client, worker, stage, helper_id)
             try:
-                client.containers.get(acquisition_helper_name(operation_id))
+                helper = client.containers.get(helper_id)
             except NotFound:
                 pass
             else:
-                raise OstreeAcquisitionError("staging_helper_still_present")
-            if client.containers.list(
-                all=True,
-                filters={
-                    "label": [
-                        f"{HELPER_RESOURCE}={HELPER_KIND}",
-                        f"{HELPER_OPERATION}={operation_id}",
-                    ]
-                },
-                limit=1,
-            ):
-                raise OstreeAcquisitionError("staging_helper_still_present")
+                if helper.id != helper_id:
+                    raise OstreeAcquisitionError("acquisition_helper_contract_differs")
+                require_network_identity(
+                    client.api.inspect_network(network.id), network
+                )
+                _stop_and_remove_helper(helper, worker, launch, network)
+            _find_helpers(client, operation_id, exact_id=None)
+            remove_exact_temporary_network(client, network)
+        if stage_fd is not None:
+            if worker is not None:
+                _require_unshared_stage(client, worker, stage, None)
             require_unmounted_tree(stage)
-            current = os.stat(name, dir_fd=root_fd, follow_symlinks=False)
-            if (current.st_dev, current.st_ino) != (info.st_dev, info.st_ino):
+            current = os.stat(stage.name, dir_fd=root_fd, follow_symlinks=False)
+            if (current.st_dev, current.st_ino) != (
+                info.st_dev,
+                info.st_ino,
+            ) or os.getxattr(stage_fd, STAGING_OWNER) != launch.bytes:
                 raise OstreeAcquisitionError("staging_identity_changed")
-            shutil.rmtree(name, dir_fd=root_fd)
-            os.fsync(root_fd)
-        finally:
-            os.close(stage_fd)
+            shutil.rmtree(stage.name, dir_fd=root_fd)
+        # Keep the lease through stage removal so a retry can resume either step.
+        os.fsync(root_fd)
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(receipt.name, dir_fd=root_fd)
+        os.fsync(root_fd)
+    except (KeyError, TypeError) as error:
+        raise OstreeAcquisitionError("acquisition_inspection_unavailable") from error
     except Refusal as error:
         raise OstreeAcquisitionError("staging_mount_unconfirmed") from error
+    except TemporaryNetworkError as error:
+        raise OstreeAcquisitionError(error.code) from error
     finally:
+        if stage_fd is not None:
+            os.close(stage_fd)
         os.close(root_fd)
+
+
+def _stop_and_remove_helper(
+    helper: Any, worker: dict[str, Any], launch: UUID, network: TemporaryNetwork
+) -> None:
+    if _helper_state(helper, worker, launch, network) == "running":
+        helper.stop(timeout=1)
+        if _helper_state(helper, worker, launch, network) != "exited":
+            raise OstreeAcquisitionError("acquisition_helper_still_running")
+    helper.remove(force=False, v=False)
 
 
 def assemble_in_worker(
@@ -259,6 +483,7 @@ def assemble_in_worker(
     try:
         with contextlib.suppress(FileExistsError):
             os.mkdir(STAGING_ROOT.name, 0o700, dir_fd=root_fd)
+        os.fsync(root_fd)
     finally:
         os.close(root_fd)
     info = STAGING_ROOT.lstat()
@@ -269,21 +494,19 @@ def assemble_in_worker(
     ):
         raise OstreeAcquisitionError("unsafe_worker_staging_root")
     client = docker.from_env(timeout=600)
-    network = helper = None
+    network = helper = receipt = None
     try:
         own = client.api.inspect_container(socket.gethostname())
         image_id = own["Image"]
         if own.get("Config", {}).get("Entrypoint") != ["kodi-lab-runtime"]:
             raise OstreeAcquisitionError("installed_worker_identity_required")
         launch_label = (own["Config"].get("Labels") or {}).get(LAUNCH_LABEL)
-        launch = UUID(launch_label) if launch_label else None
-        mounts = [
-            m
-            for m in own["Mounts"]
-            if m["Destination"] == "/run/kodi-lab" and m["Type"] == "volume"
-        ]
-        if len(mounts) != 1:
-            raise OstreeAcquisitionError("worker_lock_volume_required")
+        if not isinstance(launch_label, str) or not re.fullmatch(
+            r"[0-9a-f-]{36}", launch_label
+        ):
+            raise OstreeAcquisitionError("installed_worker_launch_required")
+        launch = UUID(launch_label)
+        mount = _lock_mount(own)
         network = create_temporary_network(
             client, settings, operation_id=operation_id, purpose="acquisition"
         )
@@ -299,35 +522,13 @@ def assemble_in_worker(
             security_opt=["no-new-privileges:true"],
             mem_limit="2g",
             pids_limit=64,
-            volumes={mounts[0]["Name"]: {"bind": "/run/kodi-lab", "mode": "rw"}},
-            labels={
-                HELPER_RESOURCE: HELPER_KIND,
-                HELPER_OPERATION: str(operation_id),
-            },
+            volumes={mount["Name"]: {"bind": "/run/kodi-lab", "mode": "rw"}},
+            labels=_helper_labels(operation_id, launch, own["Id"]),
         )
-        helper.reload()
-        attrs = helper.attrs
-        host = attrs.get("HostConfig", {})
-        actual_mounts = attrs.get("Mounts", [])
-        if (
-            attrs.get("Image") != image_id
-            or attrs.get("Config", {}).get("User") != "0:0"
-            or host.get("Privileged")
-            or host.get("Devices")
-            or host.get("CapAdd")
-            or host.get("CapDrop") != ["ALL"]
-            or not host.get("ReadonlyRootfs")
-            or host.get("SecurityOpt") != ["no-new-privileges:true"]
-            or host.get("PortBindings")
-            or len(actual_mounts) != 1
-            or actual_mounts[0].get("Type") != "volume"
-            or actual_mounts[0].get("Name") != mounts[0]["Name"]
-            or actual_mounts[0].get("Destination") != "/run/kodi-lab"
-            or actual_mounts[0].get("RW") is not True
-            or set(attrs.get("NetworkSettings", {}).get("Networks", {}))
-            != {network.name}
-        ):
+        if _helper_state(helper, own, launch, network) != "created":
             raise OstreeAcquisitionError("acquisition_helper_contract_differs")
+        receipt = _helper_receipt(STAGING_ROOT, operation_id, launch)
+        _seal_helper(receipt, helper.id, network.id)
         helper.start()
         runner = HelperRunner(helper, support_revision=support_revision)
         with OstreeAcquirer(
@@ -356,8 +557,7 @@ def assemble_in_worker(
             validate_support_entries(entries, revision=support_revision)
             # Reap all network helper processes before immutable capture. No
             # concurrent writer retains the mounted staging volume.
-            helper.stop(timeout=5)
-            helper.remove(force=False)
+            _stop_and_remove_helper(helper, own, launch, network)
             helper = None
             remove_exact_temporary_network(client, network)
             network = None
@@ -373,13 +573,19 @@ def assemble_in_worker(
     finally:
         try:
             if helper is not None:
-                helper.remove(force=True)
+                assert network is not None
+                _stop_and_remove_helper(helper, own, launch, network)
+            if network is not None:
+                remove_exact_temporary_network(client, network)
+            if receipt is not None:
+                receipt.unlink()
+                root_fd = _directory(STAGING_ROOT)
+                try:
+                    os.fsync(root_fd)
+                finally:
+                    os.close(root_fd)
         finally:
-            try:
-                if network is not None:
-                    remove_exact_temporary_network(client, network)
-            finally:
-                client.close()
+            client.close()
 
 
 def main() -> int:

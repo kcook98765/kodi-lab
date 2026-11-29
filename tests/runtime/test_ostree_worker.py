@@ -17,10 +17,15 @@ from kodi_lab.runtime.ostree import STAGING_OWNER, OstreeAcquisitionError
 from kodi_lab.runtime.ostree_worker import (
     STAGING_ROOT,
     HelperRunner,
+    _helper_labels,
+    _helper_receipt,
+    _seal_helper,
+    acquisition_helper_name,
     assemble_in_worker,
     retire_staging,
 )
 from kodi_lab.runtime.recipes import load_inactive_ostree_recipe
+from kodi_lab.runtime.temporary_networks import _labels, _name
 
 
 def helper(output: bytes = b"verified", code: int = 0) -> Any:
@@ -290,7 +295,7 @@ def test_terminal_stage_retirement_is_exact_and_retryable(
     def listing(**request: Any) -> list[object]:
         assert request == {
             "all": True,
-            "limit": 1,
+            "limit": 2,
             "filters": {
                 "label": [
                     "io.kodi-lab.resource=ostree-acquisition",
@@ -310,3 +315,162 @@ def test_terminal_stage_retirement_is_exact_and_retryable(
             retire_staging(tmp_path, operation, launch, engine)
         assert payload.read_bytes() == b"interrupted package"
     assert other.is_dir()
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        "running",
+        "created",
+        "interrupted_remove",
+        "wrong_image",
+        "wrong_worker",
+        "wrong_mount",
+        "stage_busy",
+        "unsealed",
+        "missing_receipt",
+    ],
+)
+def test_orphan_retirement_uses_exact_durable_helper_and_mount_ownership(
+    tmp_path: Path, scenario: str
+) -> None:
+    operation, launch = uuid4(), uuid4()
+    worker_id, helper_id, network_id = ("a" * 64, "b" * 64, "c" * 64)
+    root = tmp_path / STAGING_ROOT.name
+    root.mkdir(mode=0o700)
+    stage = root / ("ostree-" + operation.hex)
+    stage.mkdir(mode=0o700)
+    if scenario != "unsealed":
+        os.setxattr(stage, STAGING_OWNER, launch.bytes)
+    receipt = _helper_receipt(root, operation, launch)
+    if scenario != "missing_receipt":
+        _seal_helper(receipt, helper_id, network_id)
+    mount = {
+        "Type": "volume",
+        "Name": "test-volume",
+        "Source": "/vol/test-volume",
+        "Destination": "/run/kodi-lab",
+        "RW": True,
+    }
+    worker = {"Id": worker_id, "Image": "worker-image", "Mounts": [mount]}
+    network_name = _name(operation, "acquisition")
+    network = {
+        "Id": network_id,
+        "Name": network_name,
+        "Driver": "bridge",
+        "Scope": "local",
+        "Internal": False,
+        "Attachable": False,
+        "EnableIPv6": False,
+        "Labels": _labels(operation, "acquisition"),
+        "Containers": {},
+    }
+    state = {
+        "Status": "created" if scenario == "created" else "running",
+        "Running": scenario != "created",
+        "Paused": False,
+        "Restarting": False,
+        "Dead": False,
+    }
+    attributes = {
+        "Id": helper_id,
+        "Name": "/" + acquisition_helper_name(operation),
+        "Image": "foreign" if scenario == "wrong_image" else worker["Image"],
+        "Config": {
+            "User": "0:0",
+            "Entrypoint": ["/usr/bin/sleep"],
+            "Cmd": ["3600"],
+            "Labels": _helper_labels(
+                operation,
+                launch,
+                "foreign" if scenario == "wrong_worker" else worker_id,
+            ),
+        },
+        "HostConfig": {
+            "Privileged": False,
+            "AutoRemove": False,
+            "CapDrop": ["ALL"],
+            "ReadonlyRootfs": True,
+            "SecurityOpt": ["no-new-privileges:true"],
+            "Binds": ["test-volume:/run/kodi-lab:rw"],
+            "NetworkMode": network_name,
+            "RestartPolicy": {"Name": "no"},
+        },
+        "State": state,
+        "Mounts": [
+            dict(mount, Source="/wrong") if scenario == "wrong_mount" else mount
+        ],
+        "NetworkSettings": {"Networks": {network_name: {"NetworkID": network_id}}},
+    }
+    calls: list[str] = []
+    present = True
+
+    def stop(*, timeout: int) -> None:
+        assert timeout == 1
+        calls.append("stop")
+        state.update(Status="exited", Running=False)
+
+    def remove(*, force: bool, v: bool) -> None:
+        nonlocal present
+        assert not force and not v
+        assert state["Running"] is False
+        if scenario == "interrupted_remove" and calls == ["stop"]:
+            calls.append("interrupted")
+            raise OSError("interrupted")
+        present = False
+        calls.append("remove")
+
+    container = SimpleNamespace(
+        id=helper_id,
+        attrs=attributes,
+        reload=lambda: None,
+        stop=stop,
+        remove=remove,
+    )
+
+    def get(selector: str) -> Any:
+        assert selector in {helper_id, acquisition_helper_name(operation)}
+        if not present:
+            raise NotFound("absent")
+        return container
+
+    engine = SimpleNamespace(
+        containers=SimpleNamespace(
+            get=get, list=lambda **_: [container] if present else []
+        ),
+        api=SimpleNamespace(
+            inspect_container=lambda _: {"Id": "broker", "Mounts": [mount]},
+            containers=lambda **_: (
+                [
+                    {
+                        "Id": "foreign",
+                        "Mounts": [
+                            dict(
+                                mount,
+                                Type="bind",
+                                Name=None,
+                                Source="/vol/test-volume/ostree-staging/" + stage.name,
+                            )
+                        ],
+                    }
+                ]
+                if scenario == "stage_busy"
+                else []
+            ),
+            inspect_network=lambda selector: network if selector == network_id else {},
+            remove_network=lambda selector: calls.append("network:" + selector),
+        ),
+    )
+    if scenario == "interrupted_remove":
+        with pytest.raises(OSError, match="interrupted"):
+            retire_staging(tmp_path, operation, launch, engine, worker=worker)
+        assert receipt.is_file() and stage.is_dir()
+    if scenario in {"created", "running", "interrupted_remove"}:
+        retire_staging(tmp_path, operation, launch, engine, worker=worker)
+        assert calls[-2:] == ["remove", "network:" + network_id]
+        assert calls.count("stop") == (0 if scenario == "created" else 1)
+        assert not present and not stage.exists() and not receipt.exists()
+    else:
+        with pytest.raises(OstreeAcquisitionError):
+            retire_staging(tmp_path, operation, launch, engine, worker=worker)
+        assert present and stage.is_dir() and not calls
