@@ -29,8 +29,8 @@
   <p>A Low warning means less than 10% or 12 GiB is available. Scopes on the same measured filesystem appear together. Read available space per filesystem because observations can overlap.</p>
   {% if inventory.filesystems %}
   <div class="matrix-table-wrap" role="region" aria-label="Filesystem measurements" tabindex="0">
-  <table>
-    <thead><tr><th scope="col">Scope</th><th scope="col">Source</th><th scope="col">Capacity</th><th scope="col">Available</th><th scope="col">Age</th></tr></thead>
+  <table class="matrix-table storage-capacity-table">
+    <thead><tr><th scope="col">Scope</th><th scope="col">Source</th><th scope="col">Total</th><th scope="col">Free</th><th scope="col">Age</th></tr></thead>
     <tbody>
       {% for row in inventory.filesystems %}
       <tr>
@@ -114,6 +114,14 @@
   <h2 id="storage-temporary">Temporary and interrupted operations</h2>
   {{ backlog("Installer-worker cleanup", inventory.workers) }}
   {% if inventory.workers.reason %}<p>{{ inventory.workers.reason }}. Oldest receipt last changed {{ inventory.workers.oldest_seconds }} seconds before the sample.</p>{% endif %}
+  <h3>Runtime acquisition staging</h3>
+  {% set staging = inventory.acquisition_staging | default({"state": "unavailable"}) %}
+  {% if staging.state == "measured" %}
+  <p>{{ staging.marked }} directories with launch markers and {{ staging.helper_receipts }} helper receipts observed.</p>
+  {% if staging.unsealed or staging.unknown %}
+  <p role="status">{{ staging.unsealed }} unsealed staging directories and {{ staging.unknown }} unrecognized entries need administrator review. Automatic cleanup requires proof that the exact terminal operation owns the resources.</p>
+  {% endif %}
+  {% else %}<p>Acquisition staging inventory is {{ staging.state }}.</p>{% endif %}
   {{ backlog("Prepare cleanup", inventory.prepare) }}
   {% if inventory.prepare.scratch_count is defined %}
   <p>{{ inventory.prepare.scratch_count }} recorded scratch obligations, {{ inventory.prepare.grace }} in the grace period. Temporary storage usage is unknown.</p>

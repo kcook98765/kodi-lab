@@ -396,3 +396,9 @@ dd { margin: 0; }
 .managed-field input:not([type="checkbox"]), .managed-field select { max-width: 100%; }
 #managed-feedback:empty, #managed-recording-state:empty { display: none; }
 .storage-jump-links { margin-block: 1rem; }
+
+.storage-capacity-table :is(td, th) { word-break: normal; overflow-wrap: normal; }
+.storage-capacity-table :is(thead th, td) { white-space: nowrap; }
+@media (max-width: 39rem) {
+  .storage-capacity-table :is(td, th) { padding: .4rem .35rem; }
+}

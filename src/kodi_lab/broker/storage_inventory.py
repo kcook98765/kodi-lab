@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import re
@@ -22,6 +23,7 @@ from kodi_lab.managed.prepare import (
 )
 from kodi_lab.managed.protocol import Refusal
 from kodi_lab.managed.runtime import require_unmounted_tree
+from kodi_lab.runtime.ostree import STAGING_OWNER
 from kodi_lab.storage.inventory_snapshot import (
     MAX_SNAPSHOT_BYTES,
     SNAPSHOT_FILE,
@@ -284,6 +286,51 @@ def installer_backlog(root: Path) -> Document:
     }
 
 
+def acquisition_staging_inventory(root: Path) -> Document:
+    counts = {"marked": 0, "unsealed": 0, "helper_receipts": 0, "unknown": 0}
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    try:
+        directory_fd = os.open(root / "ostree-staging", flags)
+    except FileNotFoundError:
+        return {"state": "measured", **counts}
+    except OSError:
+        return {"state": "unavailable"}
+    try:
+        with os.scandir(directory_fd) as items:
+            for index, entry in enumerate(items):
+                if index >= RECEIPT_LIMIT * 4:
+                    raise InventoryLimit
+                if entry.name == "ostree-acquisition.lock" and entry.is_file(
+                    follow_symlinks=False
+                ):
+                    continue
+                if re.fullmatch(
+                    "helper-[0-9a-f]{32}-[0-9a-f]{32}", entry.name
+                ) and entry.is_file(follow_symlinks=False):
+                    counts["helper_receipts"] += 1
+                elif re.fullmatch("ostree-[0-9a-f]{32}", entry.name) and entry.is_dir(
+                    follow_symlinks=False
+                ):
+                    stage = os.open(entry.name, flags, dir_fd=directory_fd)
+                    try:
+                        try:
+                            marker = os.getxattr(stage, STAGING_OWNER)
+                        except OSError as error:
+                            if error.errno != errno.ENODATA:
+                                raise
+                            marker = b""
+                        counts["marked" if len(marker) == 16 else "unsealed"] += 1
+                    finally:
+                        os.close(stage)
+                else:
+                    counts["unknown"] += 1
+        return {"state": "measured", **counts}
+    except (OSError, InventoryLimit):
+        return {"state": "partial"}
+    finally:
+        os.close(directory_fd)
+
+
 def prepare_inventory(root: Path) -> Document:
     try:
         journal = json.loads(read_file(root / "operation.json", 96 * 1024))
@@ -441,6 +488,7 @@ def serve_storage_inventory(
                 "profiles": profiles,
                 "snapshots": snapshot_inventory(managed_root),
                 "workers": installer_backlog(runtime_root),
+                "acquisition_staging": acquisition_staging_inventory(runtime_root),
                 "prepare": prepare_inventory(managed_root),
                 "unattributed_profiles": unattributed_profile_inventory(managed_root),
                 "engine": {

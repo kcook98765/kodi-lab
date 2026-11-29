@@ -76,6 +76,14 @@ class Backlog(InventoryProjection):
     scratch_count: Count | None = None
 
 
+class AcquisitionStaging(InventoryProjection):
+    state: MeasureState
+    marked: Count | None = None
+    unsealed: Count | None = None
+    helper_receipts: Count | None = None
+    unknown: Count | None = None
+
+
 class RuntimeImage(InventoryProjection):
     identity: Digest
     bytes: Count | None
@@ -100,6 +108,7 @@ class StorageSnapshot(InventoryProjection):
     profiles: Annotated[list[Profile], Field(max_length=4)]
     snapshots: Snapshots
     workers: Backlog
+    acquisition_staging: AcquisitionStaging | None = None
     prepare: Backlog
     engine: Engine
     unattributed_profiles: Unattributed
