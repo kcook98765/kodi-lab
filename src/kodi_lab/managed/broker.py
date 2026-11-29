@@ -503,6 +503,11 @@ class Handler(socketserver.StreamRequestHandler):
             self.server.download_slot.release()
 
 
+def recover_resources(controller: Controller, stopped: Event) -> None:
+    controller.resume_interrupted_prepare()
+    controller.reconcile_feed_health(stopped)
+
+
 def maintain_resources(
     controller: Controller,
     recordings: Recordings,
@@ -572,8 +577,9 @@ def serve(
                     # Active recovery may need the ordinary lifecycle timeouts.
                     # Serve the socket while it reconciles under the site lock.
                     Thread(
-                        target=controller.resume_interrupted_prepare,
-                        name="managed-prepare-recovery",
+                        target=recover_resources,
+                        args=(controller, stopped),
+                        name="managed-startup-recovery",
                         daemon=True,
                     ).start()
                     Thread(

@@ -7,11 +7,13 @@ import subprocess
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Thread
+from threading import Event, Thread
 
 import pytest
 
 from kodi_lab.managed import feed_probe, runtime
+from kodi_lab.managed.broker import recover_resources
+from kodi_lab.managed.controller import Controller
 from kodi_lab.managed.protocol import Document, Refusal
 from kodi_lab.managed.runtime_retirement import Assets
 
@@ -88,6 +90,8 @@ def test_feed_command_runs_standalone(
         ("custom_probe", []),
         ("other_network", []),
         ("foreign_directory", []),
+        ("stopped", []),
+        ("start_with_stopped_feed", ["rm", "create"]),
         ("changed_after_stop", ["stop"]),
         ("replaced_directory", ["stop"]),
         ("already_correct", []),
@@ -114,7 +118,7 @@ def test_reconciliation_only_replaces_exact_idle_legacy_helper(
     helper: Document = {
         "Id": "b" * 64,
         "Config": {"Healthcheck": probe},
-        "State": {"Running": True},
+        "State": {"Running": control not in {"stopped", "start_with_stopped_feed"}},
     }
     acts: list[str] = []
     if control == "foreign_directory":
@@ -151,6 +155,32 @@ def test_reconciliation_only_replaces_exact_idle_legacy_helper(
     monkeypatch.setattr("kodi_lab.managed.runtime.docker", docker)
     monkeypatch.setattr("kodi_lab.managed.runtime_retirement.observe_assets", assets)
     native.reconcile_feed(
-        expected_network="elsewhere" if control == "other_network" else "net"
+        expected_network=(
+            "elsewhere"
+            if control == "other_network"
+            else "net"
+            if control == "start_with_stopped_feed"
+            else None
+        )
     )
     assert acts == expected
+
+
+def test_startup_reconciles_feed_after_prepare_recovery(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tmp_path.chmod(0o700)
+    controller = Controller(tmp_path)
+    stopped = Event()
+    calls: list[str] = []
+
+    def reconcile(event: Event) -> None:
+        assert event is stopped
+        calls.append("feed")
+
+    monkeypatch.setattr(
+        controller, "resume_interrupted_prepare", lambda: calls.append("prepare")
+    )
+    monkeypatch.setattr(controller, "reconcile_feed_health", reconcile)
+    recover_resources(controller, stopped)
+    assert calls == ["prepare", "feed"]

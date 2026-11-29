@@ -1176,6 +1176,7 @@ class Runtime:
                 or self.public.session.is_symlink()
                 or (helper := self.inspect(self.feed_name)) is None
                 or self.inspect() is not None
+                or (expected_network is None and not helper["State"]["Running"])
                 or (helper["Config"].get("Healthcheck") or {}).get("Test")
                 == FEED_HEALTH_TEST
             ):
