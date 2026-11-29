@@ -1231,6 +1231,9 @@ class Runtime:
             if self.exit_evidence(obj) != evidence:
                 raise Refusal("exit_recovery_identity")
             docker("rm", obj["Id"])
+            if self.inspect() is not None:
+                raise Refusal("exit_recovery_identity")
+        # The durable exit receipt also permits retry after exact removal.
         self.stop_audio()
         for filename in ("state.json", "rpc"):
             (self.credentials / filename).unlink(missing_ok=True)
