@@ -21,7 +21,15 @@ let error = "";
 let ageAnchor = null;
 
 function render() {
-  const {own, active, incarnation} = observation;
+  const {own, active, incarnation, display} = observation;
+  const hd = display === "1280x720";
+  for (const option of preset.options) {
+    option.hidden = option.value.startsWith("hd-") !== hd;
+    option.disabled = option.hidden;
+  }
+  if (preset.selectedOptions[0]?.disabled) {
+    preset.value = hd ? "hd-demonstration" : "development";
+  }
   const recording = own && ["starting", "recording"].includes(own.state);
   start.disabled = busy || active || !incarnation;
   preset.disabled = start.disabled;

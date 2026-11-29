@@ -18,6 +18,14 @@
   <p id="managed-status" role="status">Checking Kodi…</p>
   <div>
     <button type="button" data-action="managed_prepare">Prepare</button>
+    {% if generation == "omega" %}
+    <label for="managed-start-display">Display at Start</label>
+    <select id="managed-start-display">
+      <option value="640x360">Standard · 640×360</option>
+      <option value="1280x720">HD · 1280×720</option>
+    </select>
+    <p>Stop Kodi before changing the display.</p>
+    {% endif %}
     <button type="button" data-action="managed_start">Start</button>
     <button type="button" data-action="managed_stop">Stop</button>
     <button type="button" data-action="managed_reset">Reset</button>
@@ -54,6 +62,8 @@
       <select id="managed-recording-preset">
         <option value="development">Development</option>
         <option value="demonstration">Demonstration</option>
+        <option value="hd-demonstration" hidden>HD demonstration · 10 FPS</option>
+        <option value="hd-demonstration-5" hidden>HD demonstration · 5 FPS</option>
       </select>
       <button type="button" id="managed-recording-start" disabled>Start recording</button>
       <button type="button" id="managed-recording-stop" disabled>Stop recording</button>

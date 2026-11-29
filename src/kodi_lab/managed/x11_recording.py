@@ -1,7 +1,8 @@
 """Fixed read-only display sampling program executed in a managed Kodi container.
 
 Only the broker supplies this source and its arguments. The wire format on
-stdout is tightly packed BGR0 at 640 by 360. Stdin is the broker's short lease.
+stdout is tightly packed BGR0 at the explicitly selected native geometry.
+Stdin is the broker's short lease.
 """
 
 import ctypes as c
@@ -14,6 +15,11 @@ from time import monotonic
 WIDTH, HEIGHT = 640, 360
 LEASE_SECONDS = 5
 MAX_SECONDS = 1800
+MAX_HD_SECONDS = 600
+SETTINGS = {
+    "640x360": ((640, 360), frozenset({2, 5})),
+    "1280x720": ((1280, 720), frozenset({5, 10})),
+}
 
 
 class XImage(c.Structure):
@@ -36,8 +42,10 @@ class XImage(c.Structure):
     ]
 
 
-def capture(rate: int, seconds: int) -> None:
-    if rate not in {2, 5} or not 1 <= seconds <= MAX_SECONDS:
+def capture(rate: int, seconds: int, geometry: str = "640x360") -> None:
+    dimensions, rates = SETTINGS[geometry]
+    limit = MAX_HD_SECONDS if geometry == "1280x720" else MAX_SECONDS
+    if rate not in rates or not 1 <= seconds <= limit:
         raise ValueError("unsupported recording settings")
     signal.setitimer(signal.ITIMER_REAL, LEASE_SECONDS)
     x11 = c.CDLL("libX11.so.6")
@@ -69,15 +77,23 @@ def capture(rate: int, seconds: int) -> None:
         if (
             x11.XDisplayWidth(display, screen),
             x11.XDisplayHeight(display, screen),
-        ) != (WIDTH, HEIGHT):
+        ) != dimensions:
             raise RuntimeError("unsupported recording display size")
         root = x11.XDefaultRootWindow(display)
-        pump(x11, display, root, rate, seconds)
+        pump(x11, display, root, rate, seconds, *dimensions)
     finally:
         x11.XCloseDisplay(display)
 
 
-def pump(x11: c.CDLL, display: int, root: int, rate: int, seconds: int) -> None:
+def pump(
+    x11: c.CDLL,
+    display: int,
+    root: int,
+    rate: int,
+    seconds: int,
+    width: int = WIDTH,
+    height: int = HEIGHT,
+) -> None:
     deadline = monotonic() + seconds
     lease = monotonic() + LEASE_SECONDS
     next_frame = monotonic()
@@ -93,7 +109,7 @@ def pump(x11: c.CDLL, display: int, root: int, rate: int, seconds: int) -> None:
         now = monotonic()
         if now < next_frame or now >= min(deadline, lease):
             continue
-        image = x11.XGetImage(display, root, 0, 0, WIDTH, HEIGHT, -1, 2)
+        image = x11.XGetImage(display, root, 0, 0, width, height, -1, 2)
         if not image:
             raise RuntimeError("recording frame unavailable")
         try:
@@ -101,13 +117,13 @@ def pump(x11: c.CDLL, display: int, root: int, rate: int, seconds: int) -> None:
             if (
                 data.byte_order != 0
                 or data.bits_per_pixel != 32
-                or data.stride != 4 * WIDTH
+                or data.stride != 4 * width
                 or (data.red, data.green, data.blue) != (0xFF0000, 0x00FF00, 0x0000FF)
-                or (data.width, data.height) != (WIDTH, HEIGHT)
+                or (data.width, data.height) != (width, height)
                 or not data.data
             ):
                 raise RuntimeError("unsupported recording pixel format")
-            sys.stdout.buffer.write(c.string_at(data.data, data.stride * HEIGHT))
+            sys.stdout.buffer.write(c.string_at(data.data, data.stride * height))
             sys.stdout.buffer.flush()
         finally:
             x11.XDestroyImage(image)
@@ -117,4 +133,8 @@ def pump(x11: c.CDLL, display: int, root: int, rate: int, seconds: int) -> None:
 
 
 if __name__ == "__main__":
-    capture(int(sys.argv[1]), int(sys.argv[2]))
+    capture(
+        int(sys.argv[1]),
+        int(sys.argv[2]),
+        sys.argv[3] if len(sys.argv) == 4 else "640x360",
+    )
