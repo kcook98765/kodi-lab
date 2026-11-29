@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import shutil
 import socket
 import stat
 import sys
@@ -18,9 +19,12 @@ from typing import Any
 from uuid import UUID
 
 import docker  # type: ignore[import-untyped]
+from docker.errors import NotFound  # type: ignore[import-untyped]
 
 from kodi_lab.config import Settings
+from kodi_lab.managed.protocol import Refusal
 from kodi_lab.runtime.ostree import (
+    STAGING_OWNER,
     BoundedCommandRunner,
     CommandResult,
     OstreeAcquirer,
@@ -48,6 +52,9 @@ from kodi_lab.runtime.ubuntu_support import (
 )
 
 STAGING_ROOT = Path("/run/kodi-lab/ostree-staging")
+HELPER_RESOURCE = "io.kodi-lab.resource"
+HELPER_KIND = "ostree-acquisition"
+HELPER_OPERATION = "io.kodi-lab.operation-id"
 
 # Only these fixed categories cross the socketless helper boundary. No stderr,
 # URL, response body or caller-selected error text becomes durable/public state.
@@ -168,6 +175,73 @@ class HelperRunner(BoundedCommandRunner):
             raise
 
 
+def acquisition_helper_name(operation_id: UUID) -> str:
+    return f"kodi-lab-ostree-acquisition-{operation_id.hex}"
+
+
+def retire_staging(
+    runtime_root: Path, operation_id: UUID, launch: UUID, client: Any
+) -> None:
+    """Collect one sealed stage while broker installation exclusion is held."""
+    from kodi_lab.managed.runtime import require_unmounted_tree
+
+    root = runtime_root / STAGING_ROOT.name
+    name = "ostree-" + operation_id.hex
+    stage = root / name
+    try:
+        root_fd = _directory(root)
+    except FileNotFoundError:
+        return
+    try:
+        try:
+            stage_fd = _directory(stage)
+        except FileNotFoundError:
+            # A crash after rmtree still needs to make that unlinked name durable.
+            os.fsync(root_fd)
+            return
+        try:
+            root_info = os.fstat(root_fd)
+            info = os.fstat(stage_fd)
+            if (
+                root_info.st_uid != os.geteuid()
+                or stat.S_IMODE(root_info.st_mode) != 0o700
+                or info.st_uid != root_info.st_uid
+                or stat.S_IMODE(info.st_mode) != 0o700
+                or info.st_dev != root_info.st_dev
+                or os.getxattr(stage_fd, STAGING_OWNER) != launch.bytes
+            ):
+                raise OstreeAcquisitionError("staging_owner_mismatch")
+            try:
+                client.containers.get(acquisition_helper_name(operation_id))
+            except NotFound:
+                pass
+            else:
+                raise OstreeAcquisitionError("staging_helper_still_present")
+            if client.containers.list(
+                all=True,
+                filters={
+                    "label": [
+                        f"{HELPER_RESOURCE}={HELPER_KIND}",
+                        f"{HELPER_OPERATION}={operation_id}",
+                    ]
+                },
+                limit=1,
+            ):
+                raise OstreeAcquisitionError("staging_helper_still_present")
+            require_unmounted_tree(stage)
+            current = os.stat(name, dir_fd=root_fd, follow_symlinks=False)
+            if (current.st_dev, current.st_ino) != (info.st_dev, info.st_ino):
+                raise OstreeAcquisitionError("staging_identity_changed")
+            shutil.rmtree(name, dir_fd=root_fd)
+            os.fsync(root_fd)
+        finally:
+            os.close(stage_fd)
+    except Refusal as error:
+        raise OstreeAcquisitionError("staging_mount_unconfirmed") from error
+    finally:
+        os.close(root_fd)
+
+
 def assemble_in_worker(
     operation_id: UUID,
     settings: Settings,
@@ -175,6 +249,8 @@ def assemble_in_worker(
     *,
     support_revision: int = 2,
 ) -> tuple[OstreeAssemblyEvidence, OstreeVerificationEvidence]:
+    from kodi_lab.broker.reviewed_installations import LAUNCH_LABEL
+
     if type(support_revision) is not int or support_revision not in (2, 3, 4):
         raise OstreeAcquisitionError("unsupported_support_revision")
     if settings.runtime_root != Path("/run/kodi-lab") or os.geteuid() != 0:
@@ -199,6 +275,8 @@ def assemble_in_worker(
         image_id = own["Image"]
         if own.get("Config", {}).get("Entrypoint") != ["kodi-lab-runtime"]:
             raise OstreeAcquisitionError("installed_worker_identity_required")
+        launch_label = (own["Config"].get("Labels") or {}).get(LAUNCH_LABEL)
+        launch = UUID(launch_label) if launch_label else None
         mounts = [
             m
             for m in own["Mounts"]
@@ -211,7 +289,7 @@ def assemble_in_worker(
         )
         helper = client.containers.create(
             image_id,
-            name=f"kodi-lab-ostree-acquisition-{operation_id.hex}",
+            name=acquisition_helper_name(operation_id),
             entrypoint=["/usr/bin/sleep"],
             command=["3600"],
             user="0:0",
@@ -223,8 +301,8 @@ def assemble_in_worker(
             pids_limit=64,
             volumes={mounts[0]["Name"]: {"bind": "/run/kodi-lab", "mode": "rw"}},
             labels={
-                "io.kodi-lab.resource": "ostree-acquisition",
-                "io.kodi-lab.operation-id": str(operation_id),
+                HELPER_RESOURCE: HELPER_KIND,
+                HELPER_OPERATION: str(operation_id),
             },
         )
         helper.reload()
@@ -256,7 +334,7 @@ def assemble_in_worker(
             STAGING_ROOT,
             runner=runner,
             release="22.0-rc.2" if support_revision == 4 else "22.0-rc.1",
-        ).acquire(operation_id) as acquired:
+        ).acquire(operation_id, launch=launch) as acquired:
             result = runner.execute(
                 (
                     "/usr/local/bin/python",

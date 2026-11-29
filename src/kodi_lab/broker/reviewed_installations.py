@@ -1007,6 +1007,18 @@ class DockerReviewedInstallationWorker:
             or self._stopped_state(container, receipt) != state
         ):
             return
+        if receipt.generation == "piers":
+            from kodi_lab.runtime.ostree import OstreeAcquisitionError
+            from kodi_lab.runtime.ostree_worker import retire_staging
+
+            try:
+                retire_staging(
+                    self._runtime_root, receipt.operation, receipt.nonce, client
+                )
+            except OstreeAcquisitionError as error:
+                raise ReviewedWorkerError(
+                    "worker staging retirement pending"
+                ) from error
         # Always address Docker by full ID and leave every attached volume in place.
         container.remove(force=False, v=False)
         self._receipts.finish(path)

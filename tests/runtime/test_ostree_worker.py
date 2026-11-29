@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
@@ -9,13 +10,15 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
+from docker.errors import NotFound  # type: ignore[import-untyped]
 
 from kodi_lab.config import Settings
-from kodi_lab.runtime.ostree import OstreeAcquisitionError
+from kodi_lab.runtime.ostree import STAGING_OWNER, OstreeAcquisitionError
 from kodi_lab.runtime.ostree_worker import (
     STAGING_ROOT,
     HelperRunner,
     assemble_in_worker,
+    retire_staging,
 )
 from kodi_lab.runtime.recipes import load_inactive_ostree_recipe
 
@@ -255,3 +258,55 @@ def test_display_support_helper_variant_is_exact_and_not_a_package_selector(
         )
     with pytest.raises(OstreeAcquisitionError, match="unsupported_support_revision"):
         HelperRunner(h, support_revision=5)
+
+
+@pytest.mark.parametrize(
+    "state", ["owned", "owner-changed", "helper-present", "renamed-helper"]
+)
+def test_terminal_stage_retirement_is_exact_and_retryable(
+    tmp_path: Path, state: str
+) -> None:
+    operation, launch = uuid4(), uuid4()
+    root = tmp_path / STAGING_ROOT.name
+    root.mkdir(mode=0o700)
+    stage = root / ("ostree-" + operation.hex)
+    stage.mkdir(mode=0o700)
+    payload = stage / "partial-package"
+    payload.write_bytes(b"interrupted package")
+    os.setxattr(
+        stage,
+        STAGING_OWNER,
+        launch.bytes if state != "owner-changed" else uuid4().bytes,
+    )
+    other = root / ("ostree-" + uuid4().hex)
+    other.mkdir(mode=0o700)
+
+    def get(name: str) -> object:
+        assert name.endswith(operation.hex)
+        if state == "helper-present":
+            return object()
+        raise NotFound("helper absent")
+
+    def listing(**request: Any) -> list[object]:
+        assert request == {
+            "all": True,
+            "limit": 1,
+            "filters": {
+                "label": [
+                    "io.kodi-lab.resource=ostree-acquisition",
+                    f"io.kodi-lab.operation-id={operation}",
+                ]
+            },
+        }
+        return [object()] if state == "renamed-helper" else []
+
+    engine = SimpleNamespace(containers=SimpleNamespace(get=get, list=listing))
+    if state == "owned":
+        retire_staging(tmp_path, operation, launch, engine)
+        retire_staging(tmp_path, operation, launch, engine)
+        assert not stage.exists()
+    else:
+        with pytest.raises(OstreeAcquisitionError):
+            retire_staging(tmp_path, operation, launch, engine)
+        assert payload.read_bytes() == b"interrupted package"
+    assert other.is_dir()
