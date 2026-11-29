@@ -626,7 +626,10 @@ class Recordings:
                 or not 0 < duration <= seconds + 1 / rate
             ):
                 raise Refusal("managed_recording_encoder_failed")
-            if reason == "capture_ended" and abs(duration - seconds) <= 1 / rate:
+            if (
+                reason in {"capture_ended", "encoder_ended"}
+                and abs(duration - seconds) <= 1 / rate
+            ):
                 reason = "duration_limit"
             return {
                 "started_at": started,
@@ -706,13 +709,17 @@ class Recordings:
     ) -> str:
         assert sampler.stdin is not None
         check_at = started
+        hd = capture.binding.display == hd_launch.HD
+        # HD has its own monotonic deadline. Allow it to report the final
+        # cadence slot before closing the transport, including a missed tail.
+        deadline = started + capture.data["limit_seconds"] + (5 if hd else -0.1)
         while True:
             now = time.monotonic()
             if now >= capture.authority_until:
                 return "authority_lost"
             if capture.stop.wait(0.2):
                 return capture.reason
-            if now >= started + capture.data["limit_seconds"] - 0.1:
+            if now >= deadline:
                 return "duration_limit"
             if sampler.poll() is not None:
                 return "capture_ended"
