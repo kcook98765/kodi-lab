@@ -20,6 +20,13 @@ application images, runtime acquisition, optional media and recovery copies.
 For protected container loopback credential entry, use Docker Engine 28 or
 newer. Keep application and managed state on local Linux storage.
 
+Plan for at least 20 GiB of free local space for a small single-runtime
+site. Allow 32 GiB for regular development with retention and rollback, or
+48 GiB if keeping all four reviewed runtime images. These estimates account
+for the measured Ubuntu application and Omega installation, retained image
+sizes, and documented storage reserves. Allow extra temporary space for a
+cold acquisition or application upgrade alongside normal operating usage.
+
 1. Open the configured Web login and sign in with the installer-created
    administrator password. Confirm healthy Web, broker and repository
    services.
@@ -90,7 +97,7 @@ newer. Keep application and managed state on local Linux storage.
 Keep a verified application backup, separate managed-state copy, exact runtime
 and bundle identities, installation receipt, and vault recovery inputs.
 Durable operation state can affect rollback eligibility.
-[Upgrade and rollback](LINUX-V1-UPGRADE-ROLLBACK.md)
+[Current update and recovery workflow](MANAGED-V2-FRESH-INSTALL.md#update-a-managed-v2-site)
 
 To retire a site, stop its configured services with the saved installer.
 Keep the application and broker data, runtime pins and required images,
