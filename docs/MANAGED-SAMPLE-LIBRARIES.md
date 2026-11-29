@@ -75,3 +75,17 @@ with its own media identity. Working and staged profiles, administrator and
 agent snapshots, and container mounts protect a pack from removal. Review and
 remove only an unreferenced pack in Storage & Maintenance. A different pack
 version is a distinct import and uses a distinct stable path.
+
+## Linux runtime qualification
+
+The reviewed Matrix 19.5, Nexus 20.5 and Omega 21.3 lanes populated the
+Small offline library with 20 movies, five shows and 30 episodes. Synthetic
+playback returned to idle after Stop. Piers 22 RC2 loaded the same shared
+paths and populated the database. Its preview player started the test
+clip and exceeded the bounded idle check after Player.Stop. Normal
+managed runtime Stop completed. Treat the Piers playback result as a
+preview limitation.
+
+The earlier Small online Omega scan matched all 20 movie and five show
+provider IDs and all 30 episode keys. Managed import reuses the same media
+bytes. Offline results measure original local NFO reproduction.

@@ -5,6 +5,7 @@ import hashlib
 import os
 import time
 from collections.abc import Iterator
+from io import BytesIO
 from pathlib import Path
 from threading import Thread
 from types import SimpleNamespace
@@ -22,11 +23,37 @@ from kodi_lab.managed.recording import (
     CaptureBinding,
     Recordings,
 )
+from kodi_lab.managed.recording_encoder import fill_cadence
+from kodi_lab.managed.x11_recording import END_OF_CAPTURE, FRAME_HEADER
 
 ACTOR = str(uuid4())
 CREDENTIAL = str(uuid4())
 IDENTITY = (ACTOR, CREDENTIAL)
 PAYLOAD = b"private recording fixture"
+
+
+def test_hd_cadence_preserves_leading_internal_and_terminal_gaps() -> None:
+    wire = (
+        FRAME_HEADER.pack(1)
+        + b"A"
+        + FRAME_HEADER.pack(4)
+        + b"B"
+        + FRAME_HEADER.pack(END_OF_CAPTURE | 7)
+    )
+    output = BytesIO()
+    assert fill_cadence(BytesIO(wire), output, 1, 10) == {
+        "source_frames": 2,
+        "repeated_frames": 5,
+        "dropped_frames": 0,
+    }
+    assert output.getvalue() == b"AAAABBB"
+
+
+@pytest.mark.parametrize("tail", [b"", b"\0", FRAME_HEADER.pack(END_OF_CAPTURE | 11)])
+def test_hd_cadence_rejects_an_unproven_timeline(tail: bytes) -> None:
+    wire = FRAME_HEADER.pack(0) + b"A" + tail
+    with pytest.raises(ValueError, match="invalid HD capture timeline"):
+        fill_cadence(BytesIO(wire), BytesIO(), 1, 10)
 
 
 @pytest.fixture

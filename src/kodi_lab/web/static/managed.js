@@ -134,6 +134,8 @@ async function refresh() {
 async function apply(button) {
   const operation = button.dataset.action;
   const args = {};
+  const display = document.querySelector("#managed-start-display");
+  if (operation === "managed_start" && display) args.display = display.value;
   if (operation === "managed_network_access") args.enabled = String(networkAccess.checked);
   if (operation === "managed_navigate") args.action = button.dataset.key;
   if (operation === "snapshot_save") args.name = document.querySelector("#managed-snapshot-name").value.trim();
@@ -159,6 +161,8 @@ async function apply(button) {
     });
     const body = await response.json();
     const errors = {
+      managed_display_stop_required: "Stop Kodi before changing its display.",
+      managed_display_unsupported: "HD is unavailable for this runtime image.",
       managed_profile_not_prepared: "Select Prepare for this generation before starting Kodi.",
       snapshot_identity_mismatch: "This snapshot requires its original runtime image and verified archive.",
       managed_runtime_retired: "Review runtime retirement to re-enable this runtime.",

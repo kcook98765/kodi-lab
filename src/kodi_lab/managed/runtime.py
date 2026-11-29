@@ -35,7 +35,7 @@ from kodi_lab.kodi.bridge import (
 from kodi_lab.kodi.external import ValidatedExternalEndpoint
 from kodi_lab.runtime.recipes import MATRIX_CANDIDATE_DIGEST, MATRIX_RECOVERY_DIGESTS
 
-from . import RELEASES
+from . import RELEASES, hd_launch
 from .prepare import PrepareResources
 from .protocol import Checkpoint, Document
 from .protocol import Refusal as Refusal
@@ -936,12 +936,53 @@ class Runtime:
             )
         return environment
 
-    def start(self) -> Document:
+    def display_arguments(self, display: str) -> tuple[list[str], list[str]]:
+        if display == hd_launch.STANDARD:
+            return [], []
+        if display != hd_launch.HD:
+            raise Refusal("managed_display_invalid")
+        recipe = hd_launch.HD_RECIPES.get(self.generation)
+        if recipe is None or self.public.session.exists():
+            raise Refusal("managed_display_unsupported")
+        observed = docker(
+            "image",
+            "inspect",
+            "--format",
+            '{{.Id}} {{index .Config.Labels "io.kodi-lab.recipe-digest"}}',
+            self.image,
+        )
+        if observed != f"{self.image} {recipe}":
+            raise Refusal("managed_display_unsupported")
+        atomic(
+            self.credentials / "hd-launch.py",
+            Path(hd_launch.__file__).read_bytes(),
+            mode=0o444,
+        )
+        return [
+            "--label",
+            f"{hd_launch.DISPLAY_LABEL}={display}",
+            "--entrypoint",
+            "/usr/bin/python3",
+        ], ["-I", "-B", hd_launch.BOOTSTRAP]
+
+    @staticmethod
+    def container_display(obj: Document) -> str:
+        labels = obj.get("Config", {}).get("Labels") or {}
+        value = labels.get(hd_launch.DISPLAY_LABEL, hd_launch.STANDARD)
+        if value not in {hd_launch.STANDARD, hd_launch.HD}:
+            raise Refusal("managed_display_invalid")
+        return str(value)
+
+    def start(self, display: str | None = None) -> Document:
         self.require_not_retired()
         self.capacity()
+        if display not in {None, hd_launch.STANDARD, hd_launch.HD}:
+            raise Refusal("managed_display_invalid")
         if self.public.session.exists():
             self.public.require_unexpired()
-        if self.inspect():
+        if existing := self.inspect():
+            if display is not None and self.container_display(existing) != display:
+                raise Refusal("managed_display_stop_required")
             result = self.ready()
             if result:
                 return result
@@ -961,6 +1002,7 @@ class Runtime:
             raise Refusal("managed_profile_not_prepared") from None
         self.require_stopped()
         self.require_volume(slot)
+        launch, command = self.display_arguments(display or hd_launch.STANDARD)
         sample = self.sample_arguments(slot)
         public = self.public.session.exists()
         if (
@@ -1075,11 +1117,15 @@ class Runtime:
             "--mount",
             f"type=bind,src={self.daemon_path(self.material / 'repository')},"
             f"dst={self.addons_system}/{REPO},readonly",
+            *launch,
             self.image,
+            *command,
         )
         self.checkpoint("runtime_created")
         result = wait_until(self.ready, 35, "bridge_readiness_unconfirmed")
         assert result is not None
+        if command:
+            result["display"] = hd_launch.HD
         return result
 
     def sample_arguments(self, slot: str) -> list[str]:

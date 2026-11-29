@@ -20,9 +20,10 @@ from threading import Event, Lock, Thread
 from typing import BinaryIO
 from uuid import uuid4
 
+from . import hd_launch
 from .protocol import Document, Refusal
 from .runtime import DOCKER, atomic, sync_dir
-from .x11_recording import HEIGHT, LEASE_SECONDS, WIDTH
+from .x11_recording import LEASE_SECONDS, MAX_HD_SECONDS, SETTINGS
 
 MAX_BYTES = 64 * 1024**2
 DEFAULT_RECORDING_CAPACITY = 8
@@ -45,6 +46,7 @@ class CaptureBinding:
     image: str
     profile: str
     current_profile: Callable[[], str]
+    display: str = hd_launch.STANDARD
 
     @property
     def incarnation(self) -> str:
@@ -307,6 +309,8 @@ class Recordings:
         rate: int,
         seconds: int,
         bind: Callable[[], CaptureBinding],
+        *,
+        expected_display: str = hd_launch.STANDARD,
     ) -> Document:
         with self.lock:
             if self.closed or self.active is not None:
@@ -317,6 +321,10 @@ class Recordings:
             if self.encoder_image is not None:
                 self._retire_encoders()
             binding = bind()
+            if binding.display != expected_display:
+                raise Refusal("managed_recording_display_mismatch")
+            if binding.display == hd_launch.HD and seconds > MAX_HD_SECONDS:
+                raise Refusal("managed_recording_hd_duration_limit")
             capture = Capture(
                 identity,
                 binding,
@@ -495,6 +503,7 @@ class Recordings:
     def _encode(self, capture: Capture, path: Path) -> Document:
         binding = capture.binding
         rate, seconds = capture.data["fps"], capture.data["limit_seconds"]
+        (width, height), _ = SETTINGS[binding.display]
         if self.daemon_root is None or self.encoder_image is None:
             raise Refusal("managed_recording_unavailable")
         encoder_name = ENCODER_NAME + path.stem
@@ -516,6 +525,7 @@ class Recordings:
                 SAMPLE_SOURCE.read_text(),
                 str(rate),
                 str(seconds),
+                binding.display,
             ],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
@@ -578,6 +588,7 @@ class Recordings:
                     str(rate),
                     str(seconds),
                     str(MAX_BYTES - 1048576),
+                    binding.display,
                 ],
                 stdin=sampler.stdout,
                 stdout=subprocess.PIPE,
@@ -607,22 +618,30 @@ class Recordings:
                     for key, value in {
                         "codec_type": "video",
                         "codec_name": "h264",
-                        "width": WIDTH,
-                        "height": HEIGHT,
+                        "width": width,
+                        "height": height,
                         "avg_frame_rate": f"{rate}/1",
                     }.items()
                 )
                 or not 0 < duration <= seconds + 1 / rate
             ):
                 raise Refusal("managed_recording_encoder_failed")
-            if reason == "capture_ended" and abs(duration - seconds) <= 1 / rate:
+            if (
+                reason in {"capture_ended", "encoder_ended"}
+                and abs(duration - seconds) <= 1 / rate
+            ):
                 reason = "duration_limit"
             return {
                 "started_at": started,
                 "duration_seconds": duration,
                 "reason": reason,
-                "width": WIDTH,
-                "height": HEIGHT,
+                "width": width,
+                "height": height,
+                **(
+                    {"timing": video["timing"]}
+                    if binding.display == hd_launch.HD
+                    else {}
+                ),
             }
         finally:
             sampler.stdin.close()
@@ -690,13 +709,17 @@ class Recordings:
     ) -> str:
         assert sampler.stdin is not None
         check_at = started
+        hd = capture.binding.display == hd_launch.HD
+        # HD has its own monotonic deadline. Allow it to report the final
+        # cadence slot before closing the transport, including a missed tail.
+        deadline = started + capture.data["limit_seconds"] + (5 if hd else -0.1)
         while True:
             now = time.monotonic()
             if now >= capture.authority_until:
                 return "authority_lost"
             if capture.stop.wait(0.2):
                 return capture.reason
-            if now >= started + capture.data["limit_seconds"] - 0.1:
+            if now >= deadline:
                 return "duration_limit"
             if sampler.poll() is not None:
                 return "capture_ended"

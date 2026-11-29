@@ -658,7 +658,7 @@ class Controller:
             "subject": {
                 key: value
                 for key, value in args.items()
-                if key in {"addon", "version", "digest", "name"}
+                if key in {"addon", "version", "digest", "name", "display"}
             },
         }
         if previous and "prepare_cleanup" in previous:
@@ -757,11 +757,15 @@ class Controller:
                 raise Refusal("prepare_cleanup_capacity")
         return self.runtime.prepare(self.current["id"])
 
-    def start_runtime(self) -> Document:
+    def start_runtime(self, display: str | None = None) -> Document:
         try:
             if self.runtime.public.session.exists():
                 self.public_approval()
-            return self.runtime.start()
+            return (
+                self.runtime.start(display)
+                if display is not None
+                else self.runtime.start()
+            )
         except Exception:
             if self.runtime.public.session.exists():
                 self.runtime.public.remove()
