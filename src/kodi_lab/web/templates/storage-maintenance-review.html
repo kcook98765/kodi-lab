@@ -8,6 +8,17 @@
 {% if review %}
 <h2>{{ generation | capitalize }} private feed</h2>
 <p>Cleanup removes redundant published copies. Approved ZIPs and dependency approvals, current feed files, named snapshots, working profiles and rollback assets stay protected.</p>
+{% if review.publication %}
+<details>
+  <summary>Current index references ({{ review.publication.copies | length }})</summary>
+  <p>Index SHA-256 <code>{{ review.publication.digest }}</code>. Each reference protects the publication path for its add-on and version.</p>
+  <ul>
+    {% for copy in review.publication.copies %}
+    <li>{{ copy.addon }} {{ copy.version }} · ZIP SHA-256 <code>{{ copy.digest }}</code></li>
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
 {% if review.reason %}<p role="status">{{ review.reason }}</p>{% endif %}
 {% if review["items"] %}
 <p>Reviewing {{ review["items"] | length }} of {{ review.count }} tracked copies. Each confirmation applies to one exact copy and expires after five minutes.</p>

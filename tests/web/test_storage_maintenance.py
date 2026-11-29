@@ -48,7 +48,17 @@ def test_preview_is_read_only_and_exact_retry_survives_restart(
     latest = publish(target, "2.0.0")
     tracker = book(target)
     previous = tracker.record.read_bytes()
-    item = preview(target)
+    review = target.storage_maintenance.review("omega", SESSION)
+    publication = tracker.read().current
+    assert publication is not None
+    assert review["publication"] == {
+        "digest": publication.index,
+        "copies": [
+            {"addon": latest.id, "version": latest.version, "digest": latest.digest}
+        ],
+    }
+    item = review["items"][0]
+    assert "reconstructible" in item["reason"]
     token = item["token"]
     assert token and item["artifact"]["digest"] == old.digest
     assert item["estimated_bytes"] > 0
@@ -67,6 +77,23 @@ def test_preview_is_read_only_and_exact_retry_survives_restart(
     restarted = Controller(target.omega.root)
     assert restarted.storage_maintenance.execute(token, SESSION, "omega") == result
     assert len(restarted.storage_maintenance.history()) == 1
+
+
+def test_new_review_with_index_drift_offers_no_confirmation(target: Controller) -> None:
+    old = publish(target, "1.0.0")
+    publish(target, "2.0.0")
+    token = preview(target)["token"]
+    (book(target).feed / "addons.xml.sha256").write_text("changed")
+
+    review = target.storage_maintenance.review("omega", SESSION)
+
+    assert review["publication"] is None
+    assert review["items"] == []
+    assert "could not be verified" in review["reason"]
+    assert target.storage_maintenance.execute(token, SESSION, "omega")["state"] == (
+        "needs_review"
+    )
+    assert path_for(target, old).read_bytes() == old.data
 
 
 def test_hold_appearing_after_review_stops_confirmed_cleanup(
@@ -168,6 +195,16 @@ def test_web_confirmation_origin_csrf_and_exact_broker_scope(
                 "automatic": True,
                 "count": 1,
                 "history": [],
+                "publication": {
+                    "digest": "d" * 64,
+                    "copies": [
+                        {
+                            "addon": "script.fixture",
+                            "version": "2.0.0",
+                            "digest": "c" * 64,
+                        }
+                    ],
+                },
                 "items": [
                     {
                         "artifact": artifact,
@@ -196,6 +233,8 @@ def test_web_confirmation_origin_csrf_and_exact_broker_scope(
     csrf = login(client)
     page = client.get("/storage-maintenance/review")
     assert page.status_code == 200
+    assert "Current index references (1)" in page.text
+    assert f"ZIP SHA-256 <code>{'c' * 64}</code>" in page.text
     assert "Confirm removal of this feed copy" in page.text
     assert "Verified duplicate" in page.text
     assert len(calls) == 1
