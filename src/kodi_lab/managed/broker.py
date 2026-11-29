@@ -19,7 +19,7 @@ from pathlib import Path
 from threading import BoundedSemaphore, Event, Thread
 from typing import Protocol, cast
 
-from . import REVIEWED_IMAGE_FILE, recording_maintenance
+from . import REVIEWED_IMAGE_FILE, hd_launch, recording_maintenance
 from .controller import Controller
 from .packages import HEX, MAX_ZIP
 from .prepare import PREPARE_CLEANUP_INTERVAL
@@ -35,7 +35,7 @@ from .recording import MAX_BYTES, RECORDING_ID, CaptureBinding, Recordings
 from .runtime_retirement import OPERATIONS as RETIREMENT_OPERATIONS
 from .storage_maintenance import OPERATIONS as STORAGE_OPERATIONS
 from .viewer import display_lane
-from .x11_recording import MAX_SECONDS
+from .x11_recording import MAX_HD_SECONDS, MAX_SECONDS
 
 MAX_REQUEST = 810_000
 MAX_REPLY = 2_000_000
@@ -260,6 +260,7 @@ class Broker(socketserver.ThreadingUnixStreamServer):
                 int(rate),
                 int(seconds),
                 lambda: self.recording_binding(generation, actor),
+                expected_display=recording_display(settings.get("preset")),
             )
         else:
             if operation != "recording_renew":
@@ -308,7 +309,9 @@ class Broker(socketserver.ThreadingUnixStreamServer):
             if operation == "web_recording_status":
                 result = recorder.viewer_status(identity, generation, selected)
                 try:
-                    result["incarnation"] = bind().incarnation
+                    binding = bind()
+                    result["incarnation"] = binding.incarnation
+                    result["display"] = binding.display
                 except Refusal as error:
                     if str(error) not in {
                         "kodi_stopped",
@@ -328,7 +331,14 @@ class Broker(socketserver.ThreadingUnixStreamServer):
                         raise Refusal("managed_recording_runtime_changed")
                     return binding
 
-                result = recorder.start(identity, rate, MAX_SECONDS, checked_binding)
+                display = recording_display(preset)
+                result = recorder.start(
+                    identity,
+                    rate,
+                    MAX_HD_SECONDS if display == hd_launch.HD else MAX_SECONDS,
+                    checked_binding,
+                    expected_display=display,
+                )
         else:
             result = recorder.request(
                 identity, recording_argument(arguments), operation.rsplit("_", 1)[1]
@@ -359,7 +369,14 @@ class Broker(socketserver.ThreadingUnixStreamServer):
                 runtime.image,
                 runtime.read_pointer(),
                 runtime.read_pointer,
+                display=runtime.container_display(obj),
             )
+
+
+def recording_display(preset: str | None) -> str:
+    if preset == "hd-demonstration":
+        return hd_launch.HD
+    return hd_launch.STANDARD
 
 
 def recording_identity(

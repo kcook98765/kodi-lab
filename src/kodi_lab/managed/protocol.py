@@ -24,8 +24,12 @@ RECORDING_TOOLS = {
     "managed_recording_status",
     "managed_recording_stop",
 }
-RECORDING_PRESETS = {"development": "2", "demonstration": "5"}
-RECORDING_RATES = frozenset(RECORDING_PRESETS.values())
+RECORDING_PRESETS = {
+    "development": "2",
+    "demonstration": "5",
+    "hd-demonstration": "5",
+}
+RECORDING_RATES = frozenset({"2", "5"})
 
 
 def recording_rate(settings: Mapping[str, str]) -> str:
@@ -118,6 +122,7 @@ VERSION_SCOPED = (
     }
 )
 OPTIONAL = {
+    "managed_start": ("display",),
     "snapshot_list": ("include_capacity",),
     "managed_gui": ("include_player", "expected_local_media_sha256"),
     "managed_recording_start": ("preset", "fps", "seconds"),
