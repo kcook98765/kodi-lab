@@ -30,7 +30,8 @@ operation and native exit, then retires the exited container. The working
 profile, pinned runtime, named snapshots, sample-library selection and
 private recordings remain usable. Select **Start** to resume. After
 checking the profile, use **Stop** and **Snapshot Save** to create a new
-checkpoint if needed.
+checkpoint if needed. Select **Release managed ownership** when you want
+the agent to acquire the environment.
 
 An interrupted operation remains recorded as unconfirmed. A running Kodi
 or mismatched identity requires separate diagnosis. Use **Reset** or

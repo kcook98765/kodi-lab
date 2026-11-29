@@ -159,6 +159,7 @@ def test_managed_status_surfaces_exact_pending_recovery_without_mutation(
     }
     page = client.get("/managed-kodi?generation=nexus")
     assert 'data-action="managed_recover"' in page.text
+    assert 'data-action="managed_release" hidden' in page.text
 
 
 def test_agents_requires_deliberate_preset_and_supported_config(

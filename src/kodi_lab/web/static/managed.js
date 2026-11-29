@@ -20,6 +20,7 @@ let sequence = 0;
 let control = false;
 const view = document.querySelector("#managed-view");
 const recover = panel.querySelector("[data-action=managed_recover]");
+const releaseOwner = panel.querySelector("[data-action=managed_release]");
 let busy = false;
 let ready = false;
 let watching = false;
@@ -118,6 +119,7 @@ async function refresh() {
     || (recoveryPending && operation.event === "abnormal_exit_recorded");
   recover.hidden = !recoveryPending && !preservesProfile;
   recover.textContent = preservesProfile ? "Recover working profile" : "Recover";
+  releaseOwner.hidden = owner !== "admin" || data.profile.view_control || public_repository_test;
   const phase = {starting: "Starting", stopping: "Stopping", retired: "Retired"}[state] ?? state.replaceAll("_", " ");
   statusLine.textContent = watching ? phase : `${phase} · ${owner === "admin" ? "Administrator" : owner ? "Agent in control" : "Available"}`;
   if (retired) statusLine.textContent += " · Review retirement to re-enable this runtime.";
@@ -182,6 +184,7 @@ async function apply(button) {
     const result = body.result;
     let success = "Done.";
     if (operation === "managed_network_access") success = "Network setting saved for the next Start.";
+    if (operation === "managed_release") success = "Managed ownership released.";
     if (result?.state === "profile_preserved") {
       success = `Working profile preserved. Kodi exit code ${result.native_exit_code}. Receipt ${result.recovery_receipt}. Select Start to resume.`;
     }
