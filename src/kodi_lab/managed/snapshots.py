@@ -207,6 +207,7 @@ class Snapshots:
         total = count = 0
         try:
             with tarfile.open(staging, "x:gz", compresslevel=3) as tar:
+                staging.chmod(0o600)
                 for file in sorted(source.rglob("*")):
                     rel = file.relative_to(source)
                     if excluded(PurePosixPath(rel.as_posix())):

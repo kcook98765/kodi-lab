@@ -44,6 +44,7 @@ def recording_rate(settings: Mapping[str, str]) -> str:
 
 
 READ = {
+    "managed_credential_list",
     "managed_recording_status",
     "managed_status",
     "managed_public_repository_status",
@@ -67,6 +68,8 @@ PRIVATE = {
 }
 ADMIN = {"managed_take_control", "managed_recover", "managed_network_access"}
 FIELDS = {
+    "managed_credential_list": (),
+    "managed_credential_apply": ("alias", "addon", "setting"),
     "managed_prepare": (),
     "managed_public_repository_status": (),
     "managed_public_repository_select": ("repository",),

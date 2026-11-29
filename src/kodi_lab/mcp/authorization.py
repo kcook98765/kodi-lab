@@ -147,8 +147,16 @@ class McpAuthorizationService:
         return self._managed_lab_role(session, principal, client)
 
     def managed_lab_enabled(self, principal: McpPrincipal) -> bool:
+        return self.managed_lab_authority_revision(principal) is not None
+
+    def managed_lab_authority_revision(self, principal: McpPrincipal) -> int | None:
         with self._session_factory() as session:
-            return self.has_managed_lab_role(session, principal)
+            client = session.get(McpClientRow, str(principal.client_id))
+            if client is None:
+                raise McpAuthorizationError("permission_denied")
+            if not self._managed_lab_role(session, principal, client):
+                return None
+            return client.authority_revision
 
     def require_managed_lab_role(
         self, session: Session, principal: McpPrincipal

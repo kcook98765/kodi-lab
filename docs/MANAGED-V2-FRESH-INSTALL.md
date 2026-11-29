@@ -224,7 +224,8 @@ captures the stopped Kodi profile. Save named snapshots for everyday environment
 switching or restoration. To preserve the whole managed lab, stop Kodi and
 quiesce the broker before copying its separate volume. Preserve the matching
 reviewed runtime image separately. Keep these artifacts and their credentials
-private.
+private. See the [Credential Vault and recovery guide](CREDENTIAL-VAULT.md)
+for separate vault backup and credential-bearing profile handling.
 
 An unclean exit remains visible as `exited_unconfirmed`. For an identified
 exited container, explicitly choose Reset or load a compatible snapshot to

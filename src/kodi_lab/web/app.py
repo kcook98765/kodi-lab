@@ -299,6 +299,7 @@ from kodi_lab.web.admin_views import (
     admin_view_context,
     admin_view_return_path,
 )
+from kodi_lab.web.credential_vault import vault_router
 from kodi_lab.web.development_targets import development_target_view
 from kodi_lab.web.environment_identity import environment_identity
 from kodi_lab.web.kodi_views import KodiViews
@@ -1864,6 +1865,17 @@ def create_app(
         screenshot_preferences,
     )
 
+    app.include_router(
+        vault_router(
+            settings,
+            managed,
+            templates,
+            context.auth,
+            current_session,
+            _require_same_origin,
+            context.mcp_administration.list_clients,
+        )
+    )
     app.include_router(
         managed_router(
             managed,

@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     mcp_lan_http_allowed_cidr: str | None = None
     mcp_lan_http_readiness_socket: Path | None = None
     web_port: int = Field(default=8100, ge=1, le=65_535)
+    web_vault_loopback_published: bool = False
     web_lan_port: int = Field(default=8101, ge=1, le=65_535)
     web_session_cookie_name: Literal["kodi_lab_session"] = "kodi_lab_session"
     web_cookie_secure: Literal[False] = False

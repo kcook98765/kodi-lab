@@ -12,6 +12,10 @@ Connect through the configured MCP endpoint with a current bearer token. Call
 Managed operations use a shared managed environment. External target operations
 use exact target UUIDs and independent per-target grants.
 
+For approved managed add-on API keys, use `managed_credential_list` and
+`managed_credential_apply` with an exact owner-approved alias and destination.
+See [Credential Vault](CREDENTIAL-VAULT.md).
+
 ## Managed Kodi
 
 An administrator enables **Trusted Managed Lab** for the agent. The agent uses

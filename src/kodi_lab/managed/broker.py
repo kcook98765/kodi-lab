@@ -21,12 +21,15 @@ from typing import Protocol, cast
 
 from . import (
     REVIEWED_IMAGE_FILE,
+    credential_operations,
     hd_launch,
     recording_maintenance,
     sample_media,
     sample_media_admin,
 )
 from .controller import Controller
+from .credential_vault import ADMIN_OPERATIONS as VAULT_ADMIN_OPERATIONS
+from .credential_vault import AGENT_OPERATIONS as VAULT_AGENT_OPERATIONS
 from .packages import HEX, MAX_ZIP
 from .prepare import PREPARE_CLEANUP_INTERVAL
 from .protocol import (
@@ -183,6 +186,12 @@ class Broker(socketserver.ThreadingUnixStreamServer):
         # and agent bearer credentials never cross the broker socket.
         actor = actor_key(request["actor"])
         operation = request["name"]
+        if isinstance(operation, str) and operation in (
+            VAULT_ADMIN_OPERATIONS.keys() | VAULT_AGENT_OPERATIONS
+        ):
+            return credential_operations.request(
+                self.controller, actor, operation, request["args"]
+            )
         if isinstance(operation, str) and operation in (
             STORAGE_OPERATIONS
             | RETIREMENT_OPERATIONS
