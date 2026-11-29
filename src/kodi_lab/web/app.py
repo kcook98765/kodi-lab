@@ -1884,6 +1884,7 @@ def create_app(
         *,
         error: str | None = None,
         recording_error: str | None = None,
+        sample_error: str | None = None,
         status_code: int = 200,
     ) -> Response:
         quotas = None
@@ -1892,6 +1893,11 @@ def create_app(
         recordings = None
         with suppress(ManagedRefusal):
             recordings = managed.request("admin", "storage_recordings", {})["result"]
+        sample_media = None
+        with suppress(ManagedRefusal):
+            sample_media = managed.request("admin", "sample_media_inventory", {})[
+                "result"
+            ]
         return templates.TemplateResponse(
             request,
             "storage-maintenance.html",
@@ -1906,6 +1912,8 @@ def create_app(
                 "recording_storage": recordings,
                 "recording_capacity_max": MAX_RECORDING_CAPACITY,
                 "recording_error": recording_error,
+                "sample_media": sample_media,
+                "sample_error": sample_error,
             },
             status_code=status_code,
             headers={"Cache-Control": "no-store"},
@@ -1917,6 +1925,49 @@ def create_app(
         authenticated: AuthenticatedWebSession = Depends(current_session),
     ) -> Response:
         return render_storage_maintenance(request, authenticated)
+
+    @app.post("/storage-maintenance/sample-media", response_class=HTMLResponse)
+    def sample_media_action(
+        request: Request,
+        operation: Annotated[str, Form(max_length=12)],
+        pack: Annotated[str, Form(max_length=64)],
+        manifest_sha256: Annotated[str, Form(max_length=64)],
+        generation: Annotated[str, Form(max_length=8)] = "",
+        csrf_token: Annotated[str, Form(max_length=256)] = "",
+        authenticated: AuthenticatedWebSession = Depends(current_session),
+    ) -> Response:
+        _require_same_origin(request)
+        if not context.auth.csrf_matches(authenticated, csrf_token):
+            raise HTTPException(403)
+        if operation not in {"select", "remove"}:
+            raise HTTPException(400)
+        arguments = {"pack": pack, "manifest_sha256": manifest_sha256}
+        if operation == "select":
+            arguments["generation"] = generation
+        try:
+            managed.request("admin", f"sample_media_{operation}", arguments)
+        except ManagedRefusal as error:
+            message = {
+                "sample_pack_profile_reset_required": (
+                    "This profile has a different pack. Save a snapshot and explicitly "
+                    "Reset before selecting a replacement."
+                ),
+                "sample_pack_referenced": (
+                    "A profile, snapshot or container still references the pack."
+                ),
+                "clean_stop_required": "Stop the runtime before selecting a pack.",
+                "sample_pack_managed_owner": (
+                    "Release agent ownership or finish the repository test."
+                ),
+                "managed_recovery_required": "Finish the managed recovery first.",
+            }.get(
+                str(error),
+                "The pack operation could not be confirmed. Review the inventory.",
+            )
+            return render_storage_maintenance(
+                request, authenticated, sample_error=message, status_code=409
+            )
+        return RedirectResponse("/storage-maintenance#sample-media", status_code=303)
 
     @app.post("/storage-maintenance/snapshot-quotas", response_class=HTMLResponse)
     def set_snapshot_quotas(

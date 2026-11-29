@@ -35,6 +35,55 @@
   </form>
 </section>
 
+<section aria-labelledby="sample-media">
+  <h2 id="sample-media">Sample libraries</h2>
+  {% if sample_error %}<p class="notice" role="alert">{{ sample_error }}</p>{% endif %}
+  {% if sample_media is none %}
+  <p>The managed sample pack inventory is unavailable. Refresh to check again.</p>
+  {% elif not sample_media.packs %}
+  <p>No sample packs have been imported.</p>
+  {% else %}
+  {% if sample_media.selections %}
+  <ul>
+    {% for generation, selection in sample_media.selections.items() %}
+    <li>{{ generation | capitalize }} working profile · {{ selection.id }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% for pack in sample_media.packs %}
+  <div class="maintenance-item">
+    <h3>{{ pack.id }}</h3>
+    <p>Available · {{ pack.movies }} movies · {{ pack.episodes }} episodes · {{ byte_size(pack.bytes) }}</p>
+    <p>{{ "Local NFO scan" if pack.variant == "offline" else "Native online scraper scan" }} · {{ pack.references }} retained references</p>
+    <form method="post" action="/storage-maintenance/sample-media">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="pack" value="{{ pack.id }}">
+      <input type="hidden" name="manifest_sha256" value="{{ pack.manifest_sha256 }}">
+      <label for="sample-generation-{{ pack.id }}">Stopped working profile</label>
+      <select name="generation" id="sample-generation-{{ pack.id }}" required>
+        {% for generation in generations %}
+        <option value="{{ generation }}">{{ generation | capitalize }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" name="operation" value="select">Select pack</button>
+    </form>
+    {% if pack.references == 0 %}
+    <details>
+      <summary>Review removal</summary>
+      <p>Remove the shared {{ pack.id }} pack from this site. Keep its verified import archive for recovery.</p>
+      <form method="post" action="/storage-maintenance/sample-media">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="pack" value="{{ pack.id }}">
+        <input type="hidden" name="manifest_sha256" value="{{ pack.manifest_sha256 }}">
+        <button type="submit" name="operation" value="remove">Remove {{ pack.id }}</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% endif %}
+</section>
+
 {% include "recording-storage.html" %}
 
 <section aria-labelledby="storage-filesystems">

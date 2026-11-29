@@ -8381,3 +8381,14 @@ Passive Web heartbeats check expiration and revocation without touching the
 session. The viewer pauses the managed page's periodic status and snapshot
 requests while watching. Explicit Web actions still refresh that page.
 General Web expiration and the interactive worker's ten-minute policy apply.
+
+## Managed sample media references
+
+The broker verifies a bounded ZIP and its per-file manifest before committing
+an immutable version under the shared managed-state store. Working-profile
+selection lives in broker-owned data keyed to the existing slot, and snapshot
+sidecars carry the exact manifest identity. This keeps synthetic media outside
+profile archives and keeps native profile state independent. Reference
+enumeration and removal use the existing controller lock. The administrator
+chooses the pack and configures native source content. Kodi owns the database
+and scraping operations.
