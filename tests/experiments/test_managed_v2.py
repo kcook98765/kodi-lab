@@ -765,11 +765,13 @@ def test_agent_can_explicitly_replace_exited_profile(
         (True, "abnormal_exit_container_retired"),
     ],
 )
+@pytest.mark.parametrize("operation", ["managed_stop", "managed_skin"])
 def test_recover_abnormal_exit_preserves_profile_and_receipt(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     pending: bool,
     interrupt_event: str | None,
+    operation: str,
 ) -> None:
     root = tmp_path / "trial"
     root.mkdir(mode=0o700)
@@ -813,13 +815,22 @@ def test_recover_abnormal_exit_preserves_profile_and_receipt(
     monkeypatch.setattr("kodi_lab.managed.runtime.docker", remove_container)
     original: Document = {
         "id": "c" * 32,
-        "name": "managed_stop",
+        "name": operation,
         "generation": "omega",
         "state": "pending" if pending else "complete",
         "event": "runtime_quit_requested" if pending else "refused",
         "stop_container": container["Id"],
         "error": "unclean_native_exit",
     }
+    if operation == "managed_skin" and pending:
+        assert not controller.can_recover_exit({**original, "stop_container": None})
+        assert not controller.can_recover_exit({**original, "skin": {}})
+        controller.write_operation({**original, "stop_container": "d" * 64})
+        with pytest.raises(Refusal, match="exit_recovery_identity"):
+            controller.perform("managed_recover", {}, actor="admin")
+        unmatched = controller.last_operation()
+        assert unmatched is not None and unmatched["stop_container"] == "d" * 64
+        assert not removed
     controller.write_operation(original)
     with pytest.raises(Refusal, match="managed_admin_required"):
         controller.perform("managed_recover", {}, actor=str(uuid4()))

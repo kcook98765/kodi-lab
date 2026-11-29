@@ -973,12 +973,25 @@ class Controller:
             return False
         if not record or record["state"] == "complete":
             return True
-        return (
-            record.get("generation", "omega") == self.runtime.generation
-            and record["name"] in {"managed_start", "managed_stop"}
-            and record.get("event")
-            in {"begin", "runtime_created", "runtime_quit_requested"}
-        )
+        if record.get("generation", "omega") != self.runtime.generation:
+            return False
+        name = record["name"]
+        event = record.get("event")
+        if name == "managed_skin":
+            # Skin changes stop Kodi before recording or modifying settings.
+            # A failed pre-change Quit can recover the exact exited process.
+            container = record.get("stop_container")
+            return (
+                event == "runtime_quit_requested"
+                and "skin" not in record
+                and isinstance(container, str)
+                and re.fullmatch(r"[0-9a-f]{64}", container) is not None
+            )
+        return name in {"managed_start", "managed_stop"} and event in {
+            "begin",
+            "runtime_created",
+            "runtime_quit_requested",
+        }
 
     def exit_receipt_path(self, operation: str) -> Path:
         if re.fullmatch(r"[0-9a-f]{32}", operation) is None:
