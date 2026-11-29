@@ -49,7 +49,19 @@
     <button type="button" id="managed-release-control">Release Control</button>
     <p id="managed-view-status" role="status"></p>
     <div id="managed-viewer" hidden></div>
+    <div data-recording>
+      <label for="managed-recording-preset">Recording quality</label>
+      <select id="managed-recording-preset">
+        <option value="development">Development</option>
+        <option value="demonstration">Demonstration</option>
+      </select>
+      <button type="button" id="managed-recording-start" disabled>Start recording</button>
+      <button type="button" id="managed-recording-stop" disabled>Stop recording</button>
+      <p id="managed-recording-state" role="status"></p>
+      <p id="managed-recording-elapsed" hidden></p>
+      <a id="managed-recording-download" hidden>Download recording</a>
+    </div>
   </section>
 </section>
 {% endblock %}
-{% block scripts %}<script type="module" src="{{ url_for('static', path='/managed.js') }}"></script>{% endblock %}
+{% block scripts %}<script type="module" src="{{ url_for('static', path='/managed.js') }}"></script><script type="module" src="{{ url_for('static', path='/managed-recording.js') }}"></script>{% endblock %}

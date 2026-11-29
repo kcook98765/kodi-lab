@@ -46,6 +46,14 @@ class CaptureBinding:
     profile: str
     current_profile: Callable[[], str]
 
+    @property
+    def incarnation(self) -> str:
+        return hashlib.sha256(
+            json.dumps(
+                [self.container, self.started, self.image, self.profile]
+            ).encode()
+        ).hexdigest()
+
 
 @dataclass(slots=True)
 class Capture:
@@ -264,6 +272,35 @@ class Recordings:
         if self._capturing(recording) or recording in self.transfers:
             raise Refusal("managed_recording_in_use")
 
+    def viewer_status(
+        self, identity: tuple[str, str], generation: str, recording: str | None
+    ) -> Document:
+        with self.lock:
+            active = bool(self.active and self.active.binding.generation == generation)
+            latest = self.latest
+            current = latest is not None and (
+                latest.identity == identity and latest.binding.generation == generation
+            )
+            if current and latest is not None and latest.data["state"] != "ready":
+                own = dict(latest.data)
+            else:
+                target = (
+                    latest.data["recording"]
+                    if current and latest is not None
+                    else recording
+                )
+                own = None
+                if target is not None:
+                    try:
+                        _, artifact = self._artifact(identity, target)
+                    except Refusal as error:
+                        if str(error) != "managed_recording_not_found":
+                            raise
+                    else:
+                        if artifact.get("generation") == generation:
+                            own = artifact
+            return {"active": active, "own": own}
+
     def start(
         self,
         identity: tuple[str, str],
@@ -286,16 +323,7 @@ class Recordings:
                 {
                     "recording": uuid4().hex,
                     "generation": binding.generation,
-                    "incarnation": hashlib.sha256(
-                        json.dumps(
-                            [
-                                binding.container,
-                                binding.started,
-                                binding.image,
-                                binding.profile,
-                            ]
-                        ).encode()
-                    ).hexdigest(),
+                    "incarnation": binding.incarnation,
                     "state": "starting",
                     "fps": rate,
                     "limit_seconds": seconds,

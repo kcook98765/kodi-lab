@@ -190,3 +190,58 @@ def test_recording_administration_requires_session_and_exact_confirmation(
         assert post("delete", {"token": token, "confirmed": "yes"}).status_code == 303
         assert "No retained recordings." in client.get("/storage-maintenance").text
         assert post("delete", {"token": token, "confirmed": "yes"}).status_code == 409
+
+
+def test_web_recording_requires_authenticated_issuing_session(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    recording = uuid4().hex
+    receipt = {"owned": "", "calls": 0}
+    data = b"private web recording"
+    base = f"/api/managed-recordings/{recording}"
+
+    @asynccontextmanager
+    async def transfer(
+        _client: BrokerClient, actor: str, key: str, requested: str, *, web: bool
+    ) -> AsyncIterator[tuple[asyncio.StreamReader, int]]:
+        assert actor == "admin" and web and requested == recording and len(key) == 64
+        receipt["calls"] = int(receipt["calls"]) + 1
+        if key != receipt["owned"]:
+            raise Refusal("managed_recording_not_found")
+        reader = asyncio.StreamReader()
+        reader.feed_data(data)
+        reader.feed_eof()
+        yield reader, len(data)
+
+    def request(
+        _client: BrokerClient, actor: str, action: str, args: Mapping[str, str]
+    ) -> OperationReply:
+        assert actor == "admin"
+        assert action == "web_recording_stop"
+        if args["credential"] != receipt["owned"]:
+            raise Refusal("managed_recording_not_found")
+        return {"result": {"state": "finalizing"}, "elapsed_seconds": 0}
+
+    monkeypatch.setattr(BrokerClient, "download", transfer)
+    monkeypatch.setattr(BrokerClient, "request", request)
+    assert client.get(base + "/download").status_code == 401
+    assert receipt["calls"] == 0
+    login(client)
+    issuing = dict(client.cookies)
+    ((_, value),) = issuing.items()
+    from kodi_lab.auth.service import WebAuthenticationService
+
+    receipt["owned"] = WebAuthenticationService.token_digest(value)
+    response = client.get(base + "/download")
+    assert response.status_code == 200 and response.content == data
+    assert response.headers["Cache-Control"] == "no-store"
+    assert (client.post(base + "/stop", headers=ORIGIN).status_code) == 403
+    client.cookies.clear()
+    csrf = login(client)
+    assert client.get(base + "/download").status_code == 404
+    assert (
+        client.post(
+            base + "/stop", headers={**ORIGIN, "X-Kodi-Lab-CSRF": csrf}
+        ).status_code
+        == 404
+    )

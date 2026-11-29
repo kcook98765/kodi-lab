@@ -70,7 +70,7 @@ class BrokerClient:
 
     @asynccontextmanager
     async def download(
-        self, actor: str, credential: str, recording: str
+        self, actor: str, credential: str, recording: str, *, web: bool = False
     ) -> AsyncIterator[tuple[asyncio.StreamReader, int]]:
         writer: asyncio.StreamWriter | None = None
         try:
@@ -81,7 +81,9 @@ class BrokerClient:
                         frame(
                             {
                                 "actor": actor,
-                                "name": "recording_download",
+                                "name": "web_recording_download"
+                                if web
+                                else "recording_download",
                                 "args": {
                                     "credential": credential,
                                     "recording": recording,
@@ -116,7 +118,9 @@ class BrokerClient:
     ) -> OperationReply:
         try:
             with socket.socket(socket.AF_UNIX) as connection:
-                connection.settimeout(2 if name == "recording_renew" else 155)
+                connection.settimeout(
+                    2 if name in {"recording_renew", "web_recording_renew"} else 155
+                )
                 connection.connect(str(self.path))
                 connection.sendall(
                     frame({"actor": actor, "name": name, "args": dict(args)})
@@ -199,6 +203,13 @@ class Broker(socketserver.ThreadingUnixStreamServer):
                 "result": result,
                 "elapsed_seconds": round(time.monotonic() - started, 3),
             }
+        if isinstance(operation, str) and operation in (
+            "web_recording_start",
+            "web_recording_status",
+            "web_recording_stop",
+            "web_recording_renew",
+        ):
+            return self.web_recording_request(actor, operation, request["args"])
         if isinstance(operation, str) and operation in RECORDING_TOOLS | {
             "recording_renew"
         }:
@@ -266,6 +277,67 @@ class Broker(socketserver.ThreadingUnixStreamServer):
             "elapsed_seconds": round(time.monotonic() - started, 3),
         }
 
+    def web_recording_request(
+        self, actor: str, operation: str, args: object
+    ) -> OperationReply:
+        started = time.monotonic()
+        identity, arguments = web_recording_identity(actor, args)
+        recorder = self.recordings
+        if recorder is None:
+            raise Refusal("managed_recording_unavailable")
+        if operation in {"web_recording_start", "web_recording_status"}:
+            generation = arguments.get("generation")
+            selected = None
+            if operation == "web_recording_status" and "recording" in arguments:
+                selected = recording_argument({"recording": arguments.pop("recording")})
+            expected = (
+                {"generation", "preset", "incarnation"}
+                if operation.endswith("start")
+                else {"generation"}
+            )
+            if (
+                not isinstance(generation, str)
+                or generation not in self.controller.runtimes
+                or set(arguments) != expected
+            ):
+                raise Refusal("invalid_arguments")
+
+            def bind() -> CaptureBinding:
+                return self.recording_binding(generation, actor)
+
+            if operation == "web_recording_status":
+                result = recorder.viewer_status(identity, generation, selected)
+                try:
+                    result["incarnation"] = bind().incarnation
+                except Refusal as error:
+                    if str(error) not in {
+                        "kodi_stopped",
+                        "managed_recording_public_profile",
+                    }:
+                        raise
+                    result["incarnation"] = None
+            else:
+                preset = arguments["preset"]
+                if not isinstance(preset, str):
+                    raise Refusal("invalid_arguments")
+                rate = int(recording_rate({"preset": preset}))
+
+                def checked_binding() -> CaptureBinding:
+                    binding = bind()
+                    if binding.incarnation != arguments["incarnation"]:
+                        raise Refusal("managed_recording_runtime_changed")
+                    return binding
+
+                result = recorder.start(identity, rate, MAX_SECONDS, checked_binding)
+        else:
+            result = recorder.request(
+                identity, recording_argument(arguments), operation.rsplit("_", 1)[1]
+            )
+        return {
+            "result": result,
+            "elapsed_seconds": round(time.monotonic() - started, 3),
+        }
+
     def recording_binding(self, generation: str, actor: str) -> CaptureBinding:
         runtime = self.controller.runtimes.get(generation)
         if runtime is None:
@@ -302,6 +374,18 @@ def recording_identity(
     return (actor, credential), arguments
 
 
+def web_recording_identity(
+    actor: str, args: object
+) -> tuple[tuple[str, str], dict[str, object]]:
+    if actor != "admin" or not isinstance(args, dict):
+        raise Refusal("permission_denied")
+    arguments = dict(args)
+    session = arguments.pop("credential", None)
+    if not isinstance(session, str) or not HEX.fullmatch(session):
+        raise Refusal("permission_denied")
+    return ("web", session), arguments
+
+
 def recording_argument(args: Mapping[str, object]) -> str:
     recording = args.get("recording")
     if (
@@ -324,9 +408,9 @@ class Handler(socketserver.StreamRequestHandler):
         else:
             try:
                 assert isinstance(self.server, Broker)
-                if (
-                    isinstance(request, dict)
-                    and request.get("name") == "recording_download"
+                if isinstance(request, dict) and request.get("name") in (
+                    "recording_download",
+                    "web_recording_download",
                 ):
                     self.download(request)
                     return
@@ -343,9 +427,12 @@ class Handler(socketserver.StreamRequestHandler):
         assert isinstance(self.server, Broker)
         if set(request) != {"actor", "name", "args"}:
             raise Refusal("invalid_broker_request")
-        identity, args = recording_identity(
-            actor_key(request["actor"]), request["args"]
+        owner = (
+            web_recording_identity
+            if request["name"] == "web_recording_download"
+            else recording_identity
         )
+        identity, args = owner(actor_key(request["actor"]), request["args"])
         recording = recording_argument(args)
         if self.server.recordings is None:
             raise Refusal("managed_recording_unavailable")
