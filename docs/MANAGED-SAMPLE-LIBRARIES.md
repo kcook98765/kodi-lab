@@ -6,20 +6,33 @@ profile needs an explicit pack selection and native library scan. Kodi keeps
 its database, artwork, watched flags and playback resume state in that
 profile.
 
-## Import the reviewed Small pack
+## Generate and seal the offline Small pack
 
-Use the private sample-library repository. Keep its exact source commit and
-generate or recover the desired pack. The online variant contains only the
-synthetic MP4s and expected-title references in the source repository. The
-offline variant carries the pack's own original, reproducible NFOs. Use the
-native scraper workflow on the online variant and Local information only on
-the offline variant.
+Use a checkout of the reviewed Kodi Lab revision and install its locked
+development dependencies with `uv sync --locked --dev`. Install FFmpeg with
+`libx264` and AAC encoding. Run these commands from the checkout on a filesystem
+that supports hardlinks.
 
-From a source checkout with the Lab development environment, seal the media
-directory using `uv run python scripts/build-sample-pack.py MEDIA small-1 REV
-OUTPUT.zip`. Use `small-1-offline` for the offline directory. Retain the ZIP's
-SHA-256 and the exact sample-library source commit. The reported checksum binds
-the whole archive. Its versioned manifest also hashes each MP4 and NFO.
+```sh
+revision=$(git rev-parse HEAD)
+python3 scripts/generate-alpha-sample.py "$PWD/small-2-media"
+uv run --locked python scripts/build-sample-pack.py \
+  "$PWD/small-2-media" small-2-offline "$revision" "$PWD/small-2-offline.zip"
+sha256sum small-2-offline.zip
+```
+
+The generator makes 20 fictional movies and 30 episodes across five fictional
+series. It reuses one 12-second FFmpeg test pattern and quiet sine tone.
+Titles, descriptions and the generated NFOs are original fixtures. The pack
+contains no third-party artwork, provider metadata or commercial media.
+Keep the generator revision, FFmpeg build and ZIP checksum with the pack.
+Encoding builds can produce different media digests and archive timestamps
+can change the ZIP digest. Keep the exact ZIP for snapshot recovery.
+
+The private Small, Medium and Large fixtures have separate identities. The
+real-title manifests and larger archives are optional evaluation fixtures
+with no public distribution for this Alpha. Core installation and managed
+development work without a sample pack.
 
 Use the normal installed deployment bundle and its configured Compose project.
 From an administrator terminal, import by streaming the reviewed archive:
@@ -29,10 +42,10 @@ docker compose --profile lab -f compose.release.yaml exec -T -u 1000:1000 broker
   python -m kodi_lab.managed.sample_media_admin import ARCHIVE_SHA256 < OUTPUT.zip
 ```
 
-Confirm the exact pack ID, checksum, movie count, episode count, variant and
-logical bytes in **Storage & Maintenance → Sample libraries**. Store the
-verified ZIP outside the container. It is the recovery input for restoring
-media independently of snapshots.
+Replace `ARCHIVE_SHA256` and `OUTPUT.zip` with the checksum and ZIP path
+above. Confirm the exact pack ID, checksum, movie and episode counts,
+variant and logical bytes in **Storage & Maintenance → Sample libraries**.
+Store the verified ZIP outside the container for media recovery.
 
 ## Apply a pack to a working profile
 
