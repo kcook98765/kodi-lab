@@ -1,0 +1,99 @@
+const panel = document.querySelector("[data-managed-kodi]");
+const endpoint = "/api/managed-kodi/" + panel.dataset.managedKodi + "/recording";
+const start = document.querySelector("#managed-recording-start");
+const stop = document.querySelector("#managed-recording-stop");
+const preset = document.querySelector("#managed-recording-preset");
+const state = document.querySelector("#managed-recording-state");
+const elapsed = document.querySelector("#managed-recording-elapsed");
+const download = document.querySelector("#managed-recording-download");
+const messages = {
+  managed_recording_busy: "A recording is already in progress.",
+  managed_recording_artifact_limit: "Recording capacity is full. Review Storage & Maintenance.",
+  managed_recording_storage_limit: "Available disk space is too low to record.",
+  managed_recording_runtime_changed: "The managed Kodi runtime changed. Reconnect before recording.",
+  managed_recording_authority_lost: "The recording session ended before the export was finalized.",
+};
+
+const previousKey = "managed-recording:" + panel.dataset.managedKodi;
+let observation = {};
+let busy = false;
+let error = "";
+let ageAnchor = null;
+
+function render() {
+  const {own, active, incarnation} = observation;
+  const recording = own && ["starting", "recording"].includes(own.state);
+  start.disabled = busy || active || !incarnation;
+  preset.disabled = start.disabled;
+  stop.disabled = busy || !recording;
+  state.textContent = error || {
+    starting: "Starting recording…",
+    recording: "Recording",
+    finalizing: "Finalizing recording…",
+    ready: "Recording ready",
+    failed: messages[own?.error] || "Recording failed.",
+  }[own?.state] || (active ? "Recording in progress" : "");
+  elapsed.hidden = own?.state !== "recording" || !own.started_at;
+  ageAnchor = elapsed.hidden ? null : Date.parse(own.started_at);
+  download.hidden = own?.state !== "ready";
+  if (download.hidden) download.removeAttribute("href");
+  else download.href = "/api/managed-recordings/" + own.recording + "/download";
+}
+
+function clock() {
+  if (ageAnchor === null) return;
+  const seconds = Math.floor(Math.max(0, Date.now() - ageAnchor) / 1000);
+  elapsed.textContent = `Elapsed ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+async function refresh() {
+  const previous = sessionStorage.getItem(previousKey);
+  const path = previous ? endpoint + "?recording=" + encodeURIComponent(previous) : endpoint;
+  const response = await fetch(path, {cache: "no-store"});
+  if (response.status === 401) {
+    observation = {};
+    error = "Sign in to record or download.";
+  } else if (response.ok) {
+    observation = await response.json();
+    if (observation.own?.recording) sessionStorage.setItem(previousKey, observation.own.recording);
+  }
+  render();
+  clock();
+}
+
+async function change(url, body) {
+  if (busy) return;
+  busy = true;
+  error = "";
+  render();
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "X-Kodi-Lab-CSRF": panel.dataset.csrf},
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      const result = await response.json();
+      error = messages[result.code] || "Recording request could not be completed.";
+    }
+    await refresh();
+  } catch {
+    error = "Recording status could not be confirmed.";
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+start.addEventListener("click", () => {
+  void change(endpoint, {preset: preset.value, incarnation: observation.incarnation});
+});
+stop.addEventListener("click", () => {
+  if (observation.own) void change("/api/managed-recordings/" + observation.own.recording + "/stop", {});
+});
+
+window.setInterval(() => {
+  clock();
+  if (!busy) void refresh().catch(() => {});
+}, 2000);
+void refresh().catch(() => {});

@@ -44,3 +44,11 @@ Development records the native 640×360 display at 2 FPS. Demonstration uses
 the same display at 5 FPS when smoother movement matters. Existing clients
 may still send `fps` as `"2"` or `"5"`. Send at most one of `preset` and
 `fps`. Both presets share the same duration, storage and authority limits.
+
+In the Managed Kodi viewer, an authenticated administrator can choose a
+quality and start or stop a recording independently of input ownership.
+The Web recording belongs to the issuing login session. A separate login,
+including a login using the same administrator password, cannot retrieve it.
+Download and verify a finalized recording while that login is valid.
+Logout or expiration ends the capture authority. An administrator can still
+inspect recording inventory and retire artifacts through Storage & Maintenance.

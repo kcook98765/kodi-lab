@@ -2,19 +2,25 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
-from collections.abc import Callable
+import logging
+import time
+from collections.abc import AsyncIterator, Callable
+from contextlib import AsyncExitStack
 
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.background import BackgroundTask
 from starlette.templating import Jinja2Templates
 
-from kodi_lab.auth.service import AuthenticatedWebSession
+from kodi_lab.auth.service import AuthenticatedWebSession, WebAuthenticationService
 from kodi_lab.managed import RELEASES
 from kodi_lab.managed.broker import BrokerClient
 from kodi_lab.managed.protocol import VERSION_SCOPED, Refusal
+from kodi_lab.managed.recording import RECORDING_ID
 from kodi_lab.managed.snapshots import SNAPSHOT_ERRORS
 
 from .managed_view import stream_view
@@ -41,6 +47,12 @@ class ManagedAction(BaseModel):
     model_config = ConfigDict(extra="forbid")
     operation: str = Field(max_length=32)
     arguments: dict[str, str] = Field(default_factory=dict, max_length=2)
+
+
+class StartRecording(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    preset: str = Field(max_length=24)
+    incarnation: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 def managed_router(
@@ -151,6 +163,155 @@ def managed_router(
             image, media_type="image/png", headers={"Cache-Control": "no-store"}
         )
 
+    recording_tasks: set[asyncio.Task[None]] = set()
+
+    def identity(request: Request) -> tuple[str, str]:
+        token = request.cookies.get(cookie_name)
+        if token is None:
+            raise HTTPException(401)
+        return token, WebAuthenticationService.token_digest(token)
+
+    async def renew(token: str, credential: str, recording: str) -> None:
+        try:
+            while True:
+                await asyncio.sleep(2)
+                if await asyncio.to_thread(recheck_passive_session, token) is None:
+                    return
+                await asyncio.to_thread(
+                    broker.request,
+                    "admin",
+                    "web_recording_renew",
+                    {"credential": credential, "recording": recording},
+                )
+        except Refusal:
+            return
+        except Exception:
+            logging.getLogger(__name__).warning(
+                "Web recording authority check unavailable"
+            )
+
+    @router.get("/api/managed-kodi/{version}/recording")
+    def recording_status(
+        request: Request,
+        version: str,
+        recording: str | None = None,
+    ) -> Response:
+        require_version(version)
+        token, credential = identity(request)
+        if recheck_passive_session(token) is None:
+            raise HTTPException(401)
+        arguments = {"generation": version, "credential": credential}
+        if recording is not None:
+            require_recording(recording)
+            arguments["recording"] = recording
+        try:
+            result = broker.request(
+                "admin",
+                "web_recording_status",
+                arguments,
+            )["result"]
+        except Refusal as error:
+            return refused(error)
+        return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+    @router.post("/api/managed-kodi/{version}/recording")
+    async def start_recording(
+        request: Request,
+        version: str,
+        form: StartRecording,
+        _admin: AuthenticatedWebSession = mutation,
+    ) -> Response:
+        require_version(version)
+        token, credential = identity(request)
+        try:
+            reply = await asyncio.to_thread(
+                broker.request,
+                "admin",
+                "web_recording_start",
+                {
+                    "generation": version,
+                    "credential": credential,
+                    "preset": form.preset,
+                    "incarnation": form.incarnation,
+                },
+            )
+            result = reply["result"]
+            if not isinstance(result, dict) or not isinstance(
+                result.get("recording"), str
+            ):
+                raise Refusal("operation_outcome_unconfirmed")
+        except Refusal as error:
+            return refused(error)
+        task = asyncio.create_task(renew(token, credential, result["recording"]))
+        recording_tasks.add(task)
+        task.add_done_callback(recording_tasks.discard)
+        return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+    @router.post("/api/managed-recordings/{recording}/stop")
+    def stop_recording(
+        request: Request,
+        recording: str,
+        _admin: AuthenticatedWebSession = mutation,
+    ) -> Response:
+        require_recording(recording)
+        _, credential = identity(request)
+        try:
+            result = broker.request(
+                "admin",
+                "web_recording_stop",
+                {"credential": credential, "recording": recording},
+            )["result"]
+        except Refusal as error:
+            return recording_refused(error)
+        return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+    @router.get("/api/managed-recordings/{recording}/download")
+    async def download_recording(
+        request: Request,
+        recording: str,
+        _admin: AuthenticatedWebSession = session,
+    ) -> Response:
+        require_recording(recording)
+        token, credential = identity(request)
+        upstream = AsyncExitStack()
+        try:
+            reader, size = await upstream.enter_async_context(
+                broker.download("admin", credential, recording, web=True)
+            )
+        except Refusal as error:
+            return recording_refused(error)
+
+        async def chunks() -> AsyncIterator[bytes]:
+            remaining = size
+            recheck_at = time.monotonic() + 2
+            async with upstream, asyncio.timeout(60):
+                while remaining:
+                    if time.monotonic() >= recheck_at:
+                        if (
+                            await asyncio.to_thread(recheck_passive_session, token)
+                            is None
+                        ):
+                            return
+                        recheck_at = time.monotonic() + 2
+                    data = await reader.read(min(65536, remaining))
+                    if not data:
+                        return
+                    remaining -= len(data)
+                    yield data
+
+        filename = f"kodi-recording-{recording}.mp4"
+        return StreamingResponse(
+            chunks(),
+            media_type="video/mp4",
+            headers={
+                "Content-Length": str(size),
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+            },
+            background=BackgroundTask(upstream.aclose),
+        )
+
     @router.websocket("/api/managed-kodi/{version}/view")
     async def viewer(websocket: WebSocket, version: str) -> None:
         if version not in RELEASES:
@@ -177,6 +338,24 @@ def scope(version: str) -> dict[str, str]:
 def require_version(version: str) -> None:
     if version not in RELEASES:
         raise HTTPException(404, "Managed runtime is unavailable")
+
+
+def require_recording(recording: str) -> None:
+    if not RECORDING_ID.fullmatch(recording):
+        raise HTTPException(404)
+
+
+def recording_refused(error: Refusal) -> JSONResponse:
+    code = str(error)
+    if code == "managed_recording_not_found":
+        return JSONResponse(
+            {"code": code}, status_code=404, headers={"Cache-Control": "no-store"}
+        )
+    if code == "managed_recording_download_busy":
+        return JSONResponse(
+            {"code": code}, status_code=429, headers={"Cache-Control": "no-store"}
+        )
+    return refused(error)
 
 
 def refused(error: Exception) -> JSONResponse:
