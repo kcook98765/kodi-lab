@@ -19,7 +19,7 @@ from pathlib import Path
 from threading import BoundedSemaphore, Event, Thread
 from typing import Protocol, cast
 
-from . import REVIEWED_IMAGE_FILE
+from . import REVIEWED_IMAGE_FILE, recording_maintenance
 from .controller import Controller
 from .packages import HEX, MAX_ZIP
 from .prepare import PREPARE_CLEANUP_INTERVAL
@@ -174,18 +174,29 @@ class Broker(socketserver.ThreadingUnixStreamServer):
         actor = actor_key(request["actor"])
         operation = request["name"]
         if isinstance(operation, str) and operation in (
-            STORAGE_OPERATIONS | RETIREMENT_OPERATIONS
+            STORAGE_OPERATIONS
+            | RETIREMENT_OPERATIONS
+            | recording_maintenance.OPERATIONS
         ):
             if actor != "admin":
                 raise Refusal("storage_maintenance_admin_required")
             started = time.monotonic()
-            handler = (
-                self.controller.runtime_retirement
-                if operation in RETIREMENT_OPERATIONS
-                else self.controller.storage_maintenance
-            )
+            if operation in recording_maintenance.OPERATIONS:
+                result = recording_maintenance.request(
+                    self.recordings,
+                    self.controller.storage_maintenance,
+                    operation,
+                    request["args"],
+                )
+            else:
+                handler = (
+                    self.controller.runtime_retirement
+                    if operation in RETIREMENT_OPERATIONS
+                    else self.controller.storage_maintenance
+                )
+                result = handler.request(operation, request["args"])
             return {
-                "result": handler.request(operation, request["args"]),
+                "result": result,
                 "elapsed_seconds": round(time.monotonic() - started, 3),
             }
         if isinstance(operation, str) and operation in RECORDING_TOOLS | {
@@ -342,12 +353,22 @@ class Handler(socketserver.StreamRequestHandler):
         if not self.server.download_slot.acquire(blocking=False):
             raise Refusal("managed_recording_download_busy")
         try:
-            file, result = self.server.recordings.open_artifact(identity, recording)
-            with file, suppress(OSError):
+            with (
+                self.server.recordings.open_artifact(identity, recording) as (
+                    file,
+                    result,
+                ),
+                suppress(OSError),
+            ):
                 self.wfile.write(frame({"bytes": result["bytes"]}))
-                deadline = time.monotonic() + 60
+                deadline = time.monotonic() + 65
                 while time.monotonic() < deadline and (chunk := file.read(65536)):
                     self.wfile.write(chunk)
+                # Keep the lease while Web streams buffered bytes to the client.
+                remaining = deadline - time.monotonic()
+                if remaining > 0:
+                    self.request.settimeout(remaining)
+                    self.rfile.read(1)
         finally:
             self.server.download_slot.release()
 
@@ -362,7 +383,7 @@ def maintain_resources(
         if not stopped.is_set():
             controller.resume_feed_cleanup()
             if recordings is not None:
-                with suppress(OSError):
+                with suppress(OSError, Refusal):
                     recordings.cleanup()
         stopped.wait(PREPARE_CLEANUP_INTERVAL)
 

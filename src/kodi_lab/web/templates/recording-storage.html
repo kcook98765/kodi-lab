@@ -1,0 +1,56 @@
+<section aria-labelledby="recording-storage">
+  <h2 id="recording-storage">Recording storage</h2>
+  {% if recording_error %}<p class="notice" role="alert">{{ recording_error }}</p>{% endif %}
+  <p>Broker copies expire after 24 hours. Private exports, composed videos and LAN gallery copies are stored separately.</p>
+  {% if recording_storage %}
+  {% set storage = recording_storage %}
+  <p><strong>{{ storage.used }} of {{ storage.capacity }} slots used</strong> · {{ storage.available }} available{% if storage.active %} · 1 reserved for an active capture{% endif %}</p>
+  <p>{{ byte_size(storage.retained_bytes) }} retained · {{ byte_size(storage.payload_limit) }} maximum at this capacity</p>
+  {% if storage.used > storage.capacity %}
+  <p class="notice">Recording storage is over capacity. Existing copies follow the normal expiry schedule. Free slots or raise the limit to record again.</p>
+  {% elif storage.blocked == "managed_recording_artifact_limit" %}
+  <p class="notice">Recording capacity is full. Free a slot or raise the limit to record again.</p>
+  {% elif storage.blocked == "managed_recording_storage_limit" %}
+  <p class="notice">Disk space is too low to start a recording. A new capture needs space for its file above the 2 GiB free-space reserve.</p>
+  {% endif %}
+  {% if storage.active %}
+  <p role="status">A capture is {{ storage.active.state }} on {{ storage.active.generation | capitalize }}. Wait for it to finish before starting another.</p>
+  {% endif %}
+  <form method="post" action="/storage-maintenance/recordings/capacity#recording-storage" aria-describedby="recording-capacity-help">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="recording-capacity">Recording capacity</label>
+    <input type="number" id="recording-capacity" name="capacity" min="1" max="{{ recording_capacity_max }}" step="1" value="{{ storage.capacity }}" required>
+    <button type="submit">Save recording capacity</button>
+  </form>
+  <p id="recording-capacity-help">Choose 1–{{ recording_capacity_max }} slots shared by all managed Kodi versions. Each slot holds up to 64 MiB. Lowering capacity preserves existing recordings.</p>
+  {% if storage.recordings %}
+  <form method="post" action="/storage-maintenance/recordings/review">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="matrix-table-wrap" role="region" aria-label="Retained recordings" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Select</th><th scope="col">Recording</th><th scope="col">Managed Kodi</th><th scope="col">Finalized</th><th scope="col">Size</th><th scope="col">State</th></tr>
+        </thead>
+        <tbody>
+        {% for row in storage.recordings %}
+          <tr>
+            <td>{% if row.state == "ready" %}<input type="checkbox" name="recording" value="{{ row.recording }}" aria-label="Select recording {{ row.recording[:8] }}">{% endif %}</td>
+            <th scope="row"><code title="{{ row.recording }}">{{ row.recording[:8] }}</code></th>
+            <td>{{ row.generation | capitalize if row.generation else "Unknown" }}</td>
+            <td>{{ row.created_at }} · {{ row.age_minutes }} min ago</td>
+            <td>{{ byte_size(row.bytes) }}</td>
+            <td>{{ row.state | capitalize }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <button type="submit">Review selected recordings for deletion</button>
+  </form>
+  {% else %}
+  <p>No retained recordings.</p>
+  {% endif %}
+  {% else %}
+  <p>Recording storage is unavailable. Refresh to check capacity and retained copies.</p>
+  {% endif %}
+</section>
