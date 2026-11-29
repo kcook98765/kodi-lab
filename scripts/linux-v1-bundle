@@ -72,6 +72,7 @@ RELEASE_FILES = {
     "RELEASE.md",
     "UPGRADE-ROLLBACK.md",
     "MANAGED-STATE-RECOVERY.md",
+    "CREDENTIAL-VAULT.md",
     "PRODUCTION-OPERATIONS.md",
     "linux-v1-bundle",
 } | {f"runtime-recipes/{name}" for name, _ in RECIPES.values()}
@@ -80,6 +81,7 @@ TREE = re.compile(r"[0-9a-f]{40}\Z")
 DEVELOPMENT_SOURCE_KEY = "KODI_LAB_DEVELOPMENT_SOURCE"
 TEMP_POOL_KEY = "KODI_LAB_TEMPORARY_NETWORK_POOL"
 TEMP_PREFIX_KEY = "KODI_LAB_TEMPORARY_NETWORK_CHILD_PREFIX"
+VAULT_LOOPBACK_KEY = "KODI_LAB_WEB_VAULT_LOOPBACK_PUBLISHED"
 REPOSITORY_KEYS = {
     "KODI_LAB_REPOSITORY_BIND",
     "KODI_LAB_REPOSITORY_PORT",
@@ -1028,7 +1030,9 @@ def verify(
             values.get("KODI_LAB_WEB_ACCESS_MODE", "https"),
             values.get("KODI_LAB_WEB_PUBLISHED_BIND", "127.0.0.1"),
         )
-        extras = set(values) - base_keys - web_keys
+        if values.get(VAULT_LOOPBACK_KEY, "false") not in {"true", "false"}:
+            raise ValueError("credential vault loopback selection is invalid")
+        extras = set(values) - base_keys - web_keys - {VAULT_LOOPBACK_KEY}
         if (
             not base_keys.issubset(values)
             or extras
@@ -1081,6 +1085,24 @@ def validate_web_access(mode: str, bind: str) -> None:
         address in ipaddress.IPv4Network(network) for network in private
     ):
         raise ValueError("LAN Web access requires an exact private IPv4 address")
+
+
+def protected_vault_loopback_available() -> bool:
+    # Docker Engine before 28 can admit LAN peers to a published loopback port.
+    # Older or unidentified Engines still support the normal Web access modes.
+    try:
+        result = subprocess.run(
+            ["docker", "version", "--format", "{{.Server.Version}}"],
+            text=True,
+            capture_output=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    version = re.fullmatch(
+        r"v?(\d+)\.\d+\.\d+(?:\+[a-zA-Z0-9._-]+)?", result.stdout.strip()
+    )
+    return result.returncode == 0 and version is not None and int(version[1]) >= 28
 
 
 def configure(
@@ -1139,12 +1161,16 @@ def configure(
         else:
             raise ValueError(f"verified {role} image is not loaded for linux/amd64")
     bundle_identity = digest(bundle / "BUNDLE.json").removeprefix("sha256:")
+    protected_loopback = (
+        web_access_mode != "https" and protected_vault_loopback_available()
+    )
     (bundle / ".env").write_text(
         f"KODI_LAB_REMOTE_IMAGE={chosen['web']}\n"
         f"KODI_LAB_BROKER_IMAGE={chosen['broker']}\n"
         f"KODI_LAB_PUBLISHED_PORT={port}\n"
         f"KODI_LAB_WEB_ACCESS_MODE={web_access_mode}\n"
         f"KODI_LAB_WEB_PUBLISHED_BIND={web_published_bind}\n"
+        f"{VAULT_LOOPBACK_KEY}={str(protected_loopback).lower()}\n"
         f"KODI_LAB_REPOSITORY_BIND={repository_bind}\n"
         f"KODI_LAB_REPOSITORY_PORT={repository_port}\n"
         f"KODI_LAB_REPOSITORY_BASE_URL={repository_base_url}\n"

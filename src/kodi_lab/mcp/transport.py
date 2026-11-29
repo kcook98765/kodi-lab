@@ -95,6 +95,7 @@ from kodi_lab.kodi.ui_state_native import (
 )
 from kodi_lab.managed import RELEASES
 from kodi_lab.managed.broker import BrokerClient as ManagedBrokerClient
+from kodi_lab.managed.credential_vault import AGENT_OPERATIONS as VAULT_AGENT_OPERATIONS
 from kodi_lab.managed.packages import HEX, MAX_ZIP
 from kodi_lab.managed.protocol import (
     ADMIN,
@@ -1040,6 +1041,14 @@ def build_mcp_http_transport(
             lease.cancel()
 
     managed_descriptions = {
+        "managed_credential_list": (
+            "List approved credential aliases and exact destinations on a managed "
+            "generation. Values are unavailable. Ask the owner to approve an alias."
+        ),
+        "managed_credential_apply": (
+            "Apply an approved alias to its exact managed add-on and setting. "
+            "Acquire the managed profile first. Returns verification status only."
+        ),
         "managed_start": (
             "Start Kodi with the default 640x360 display. "
             "On a supported runtime image, "
@@ -1121,11 +1130,14 @@ def build_mcp_http_transport(
         name: str,
     ) -> CallToolResult:
         try:
-            if not authorization.managed_lab_enabled(principal):
+            revision = authorization.managed_lab_authority_revision(principal)
+            if revision is None:
                 return _tool_error_result("permission_denied")
             _, args = validate(name, params.arguments or {})
-            if name in RECORDING_TOOLS:
+            if name in RECORDING_TOOLS | VAULT_AGENT_OPERATIONS:
                 args["credential"] = str(principal.credential_id)
+            if name in VAULT_AGENT_OPERATIONS:
+                args["authority"] = str(revision)
             output = await asyncio.to_thread(
                 broker.request, str(principal.client_id), name, args
             )

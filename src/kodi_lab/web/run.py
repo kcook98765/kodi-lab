@@ -26,8 +26,12 @@ class McpAccessLogFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         if isinstance(record.args, tuple) and len(record.args) == 5:
             peer, method, path, version, status = record.args
-            if isinstance(path, str) and path.split("?", 1)[0].startswith("/mcp"):
-                record.args = (peer, method, "/mcp", version, status)
+            if isinstance(path, str):
+                route = path.split("?", 1)[0]
+                for root in ("/mcp", "/credential-vault"):
+                    if route.startswith(root):
+                        record.args = (peer, method, root, version, status)
+                        break
         return True
 
 

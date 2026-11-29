@@ -26,6 +26,7 @@ from kodi_lab.kodi.remote import (
 )
 
 from . import RELEASES, reviewed_image_file
+from .credential_vault import protected_log, sensitive_setting
 from .feed_retirement import FeedRetirement, observed_engine, runtime_idle
 from .packages import Package, Packages, addon_id, manifest, sha, workspace_files
 from .player import OBSERVATION_ERRORS, incarnation, observe
@@ -152,8 +153,8 @@ class Controller:
             "addon_setting": self.setting,
             "addon_inventory": self.inventory,
             "managed_gui": self.gui,
-            "managed_screen": lambda: self.runtime.screen(),
-            "managed_logs": lambda: self.runtime.logs(),
+            "managed_screen": self.screen,
+            "managed_logs": self.logs,
             "managed_navigate": self.navigate,
             "managed_skin": self.skin,
         }
@@ -1421,6 +1422,8 @@ class Controller:
         include_player: str = "false",
         expected_local_media_sha256: str | None = None,
     ) -> Document:
+        if self.actor != "admin" and self.input_attempt is not None:
+            raise Refusal("managed_input_in_use")
         try:
             binding = incarnation(self.runtime) if include_player == "true" else None
             if include_player == "true" and binding is None:
@@ -1462,8 +1465,22 @@ class Controller:
         self.runtime.rpc("Addons.ExecuteAddon", addonid=addon, wait=False)
         return {"state": "dispatched", "addon": addon, "version": row["version"]}
 
+    def screen(self) -> Document:
+        if self.actor != "admin" and self.input_attempt is not None:
+            raise Refusal("managed_input_in_use")
+        return self.runtime.screen()
+
+    def logs(self) -> Document:
+        profile = self.runtime.profile()
+        if (profile / ".kodi-lab-sensitive-settings").exists():
+            return {"text": "Managed log withheld for a credential-bearing profile."}
+        logs = self.runtime.logs()
+        return {"text": protected_log(profile, logs["text"])}
+
     def setting(self, addon: str, key: str, value: str) -> Document:
         addon_id(addon)
+        if sensitive_setting(addon, key):
+            raise Refusal("credential_setting_requires_vault_or_manual")
         if not self.installed(addon):
             raise Refusal("addon_not_installed")
         return self.runtime.signed(
