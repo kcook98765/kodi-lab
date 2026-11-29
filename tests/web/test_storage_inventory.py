@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from kodi_lab.broker import storage_inventory as broker_storage
+from kodi_lab.runtime.ostree import STAGING_OWNER
 from kodi_lab.storage.inventory_snapshot import SNAPSHOT_FILE, Document, read_inventory
 from kodi_lab.web import storage_inventory as web_storage
 from tests.web.conftest import login
@@ -50,6 +51,13 @@ def test_storage_requires_session_and_uses_cached_data(
             ],
             "snapshots": {"state": "measured", "items": []},
             "workers": {"count": 128, "capacity": 128, "blocks_new": True},
+            "acquisition_staging": {
+                "state": "measured",
+                "marked": 1,
+                "unsealed": 2,
+                "helper_receipts": 1,
+                "unknown": 1,
+            },
             "prepare": {"count": 6, "capacity": 6, "blocks_new": True},
             "unattributed_profiles": {},
         }
@@ -65,6 +73,7 @@ def test_storage_requires_session_and_uses_cached_data(
     assert page.status_code == 200
     assert "128 of 128 cleanup slots used" in page.text
     assert "6 of 6 cleanup slots used" in page.text
+    assert "2 unsealed staging directories and 1 unrecognized entries" in page.text
     assert "0 B" in page.text and "Unknown" in page.text
     assert "Windows host availability is unknown" in page.text
     assert "Managed generation" in page.text
@@ -270,3 +279,25 @@ def test_storage_keeps_quota_scoped_low_observation_visible(
     assert snapshot["warning"]
     assert snapshot["filesystems"][1]["scopes"] == ["Development sources"]
     assert snapshot["filesystems"][1]["available"] == 0
+
+
+def test_acquisition_inventory_reports_legacy_without_exposing_owned_paths(
+    tmp_path: Path,
+) -> None:
+    staging = tmp_path / "ostree-staging"
+    staging.mkdir(mode=0o700)
+    marked = staging / ("ostree-" + "1" * 32)
+    marked.mkdir(mode=0o700)
+    os.setxattr(marked, STAGING_OWNER, bytes(16))
+    legacy = staging / ("ostree-" + "2" * 32)
+    legacy.mkdir(mode=0o700)
+    (staging / ("ostree-" + "3" * 32)).symlink_to(legacy)
+    (staging / ("helper-" + "4" * 32 + "-" + "5" * 32)).touch()
+    assert broker_storage.acquisition_staging_inventory(tmp_path) == {
+        "state": "measured",
+        "marked": 1,
+        "unsealed": 1,
+        "helper_receipts": 1,
+        "unknown": 1,
+    }
+    assert marked.is_dir() and legacy.is_dir()

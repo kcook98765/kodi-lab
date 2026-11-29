@@ -92,6 +92,9 @@ class StorageInventory:
             "profiles": broker.get("profiles", []),
             "snapshots": broker.get("snapshots", {"state": "unavailable", "items": []}),
             "workers": broker.get("workers", {"state": "unavailable"}),
+            "acquisition_staging": broker.get(
+                "acquisition_staging", {"state": "unavailable"}
+            ),
             "prepare": broker.get("prepare", {"state": "unavailable"}),
             "engine": broker.get("engine", {"state": "unavailable", "images": []}),
             "unattributed_profiles": broker.get(
