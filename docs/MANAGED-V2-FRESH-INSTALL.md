@@ -245,12 +245,11 @@ reviewed runtime image separately. Keep these artifacts and their credentials
 private. See the [Credential Vault and recovery guide](CREDENTIAL-VAULT.md)
 for separate vault backup and credential-bearing profile handling.
 
-An unclean exit remains visible as `exited_unconfirmed`. For an identified
-exited container, explicitly choose Reset or load a compatible snapshot to
-replace the working profile. Both actions discard the old working profile,
-so preserve unsaved data before proceeding. Snapshot Load validates the
-snapshot before removing the exited container. A pending operation may still
-require an administrator to use Recover first.
+An unclean exit remains visible as `exited_unconfirmed`. Use
+[Recover working profile](#recover-a-working-profile-after-an-abnormal-exit)
+to continue with the verified stopped profile. Choose Reset or load a
+compatible snapshot only to replace a profile. Snapshot Load validates the
+snapshot before removing the exited container.
 
 ## Approve dependencies for native installs
 
