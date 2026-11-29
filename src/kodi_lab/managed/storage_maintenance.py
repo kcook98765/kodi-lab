@@ -198,8 +198,8 @@ class StorageMaintenance:
             if state.current:
                 if not book.index_matches(state.current):
                     result["reason"] = (
-                        "The current index could not be verified against its publication "
-                        "receipt. Cleanup eligibility is unavailable."
+                        "The current index could not be verified against its "
+                        "publication receipt. Cleanup eligibility is unavailable."
                     )
                     return result
                 result["publication"] = {
