@@ -25,7 +25,7 @@ Use the normal installed deployment bundle and its configured Compose project.
 From an administrator terminal, import by streaming the reviewed archive:
 
 ```sh
-docker compose --profile lab -f compose.release.yaml exec -T broker \
+docker compose --profile lab -f compose.release.yaml exec -T -u 1000:1000 broker \
   python -m kodi_lab.managed.sample_media_admin import ARCHIVE_SHA256 < OUTPUT.zip
 ```
 
