@@ -184,6 +184,7 @@ class Controller:
             self.runtime,
             self.checkpoint,
             directory=self.actor_directory(actor) / "snapshots",
+            sample_media=self.sample_media,
         )
 
     def snapshot_limit(self) -> int:

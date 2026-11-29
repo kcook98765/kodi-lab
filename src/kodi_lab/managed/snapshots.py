@@ -133,7 +133,6 @@ def validate_profile(path: Path) -> None:
 
 class ProfileVolumes(Protocol):
     root: Path
-    sample_media: SampleMedia | None
 
     @property
     def image(self) -> str: ...
@@ -156,8 +155,10 @@ class Snapshots:
         checkpoint: Checkpoint | None = None,
         *,
         directory: Path | None = None,
+        sample_media: SampleMedia | None = None,
     ) -> None:
         self.runtime = runtime
+        self.sample_media = sample_media
         self.checkpoint = checkpoint or (lambda _event, **_data: None)
         self.root = directory if directory is not None else runtime.root / "snapshots"
 
@@ -343,9 +344,9 @@ class Snapshots:
         sync_dir(self.root)
 
     def require_sample(self, reference: Reference) -> None:
-        if self.runtime.sample_media is None:
+        if self.sample_media is None:
             raise Refusal("sample_pack_unavailable")
-        self.runtime.sample_media.require(reference)
+        self.sample_media.require(reference)
 
     def read_metadata(self, path: Path) -> tuple[ProfileSources, Reference | None]:
         meta = path.with_suffix(".json")

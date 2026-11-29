@@ -85,6 +85,11 @@ def test_managed_pack_requires_outer_and_member_identity(tmp_path: Path) -> None
     assert install(store, "small-1") == reference
     with pytest.raises(Refusal, match="sample_pack_identity_mismatch"):
         install(store, "small-1", changed=True)
+    (movie,) = (store.root / "small-1").rglob("Movies/*/*.mp4")
+    movie.chmod(0o644)
+    movie.write_bytes(b"drift")
+    with pytest.raises(Refusal, match="sample_pack_installed_media_changed"):
+        install(store, "small-1")
     assert install(store, "small-1-offline").id == "small-1-offline"
     assert [(item["movies"], item["episodes"]) for item in store.inventory()] == [
         (1, 1),

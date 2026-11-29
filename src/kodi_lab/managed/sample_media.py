@@ -237,6 +237,20 @@ class SampleMedia:
                     destination = self.root / manifest.id
                     if destination.exists() or destination.is_symlink():
                         self.require(reference)
+                        for row in manifest.files:
+                            path = destination / row.path
+                            if (
+                                path.resolve() != path
+                                or not path.is_file()
+                                or path.stat().st_size != row.bytes
+                            ):
+                                raise Refusal("sample_pack_installed_media_changed")
+                            with path.open("rb") as stream:
+                                if (
+                                    hashlib.file_digest(stream, "sha256").hexdigest()
+                                    != row.sha256
+                                ):
+                                    raise Refusal("sample_pack_installed_media_changed")
                         return reference
                     if len(self.inventory()) >= MAX_PACKS:
                         raise Refusal("sample_pack_capacity")
@@ -320,6 +334,9 @@ def validate_reference(value: object) -> Reference:
 
 
 def read_reference(root: Path, slot: str) -> Reference | None:
+    directory = root / "sample-pack-references"
+    if not directory.exists() and not directory.is_symlink():
+        return None
     path = reference_file(root, slot)
     if not path.exists() and not path.is_symlink():
         return None

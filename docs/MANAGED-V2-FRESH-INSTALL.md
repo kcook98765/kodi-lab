@@ -97,6 +97,12 @@ recognizes internal managed bridges, start and stop each previously enabled
 generation once with access off. Verify that the ordinary internal bridge is
 in use and retain the usual application and managed-state recovery inputs.
 
+## Optional sample libraries
+
+Use [Managed sample libraries](MANAGED-SAMPLE-LIBRARIES.md) to import a
+reviewed pack, select it for a stopped working profile, and populate it
+through Kodi's native scanning. No sample pack is selected by default.
+
 ## Reviewed runtimes
 
 | Managed runtime | Qualification and limits |
