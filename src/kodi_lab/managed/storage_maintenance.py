@@ -187,6 +187,7 @@ class StorageMaintenance:
             "generation": generation,
             "page": page,
             "automatic": self.automatic(),
+            "publication": None,
             "items": [],
             "history": [self.summarize(item) for item in reversed(self.history())],
             "reason": None,
@@ -194,7 +195,27 @@ class StorageMaintenance:
         try:
             state = book.read()
             result["count"] = len(state.pending)
-            if not state.current or not state.pending:
+            if state.current:
+                if not book.index_matches(state.current):
+                    result["reason"] = (
+                        "The current index could not be verified against its publication "
+                        "receipt. Cleanup eligibility is unavailable."
+                    )
+                    return result
+                result["publication"] = {
+                    "digest": state.current.index,
+                    "copies": [
+                        item.model_dump(exclude={"source"})
+                        for item in state.current.copies
+                    ],
+                }
+            if state.current is None and (state.planned or state.pending):
+                result["reason"] = (
+                    "A tracked publication could not be verified. "
+                    "Cleanup eligibility is unavailable."
+                )
+                return result
+            if not state.pending:
                 result["reason"] = "No tracked superseded feed copies were found."
                 return result
             if page > 1:
@@ -258,8 +279,9 @@ class StorageMaintenance:
                         token=self.token(plan),
                         expires=plan.expires,
                         reason=(
-                            "The current index does not use this path. "
-                            "The approved ZIP remains available."
+                            "This superseded copy is reconstructible from the exact "
+                            "approved ZIP. The verified current index has no reference "
+                            "to this path."
                         ),
                         estimated_bytes=estimated_size(proof.target, proof.sidecar),
                     )
