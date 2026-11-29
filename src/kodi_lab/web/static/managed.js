@@ -112,7 +112,12 @@ async function refresh() {
     stopWatching();
     viewStatus.textContent = "Kodi screen unavailable.";
   }
-  recover.hidden = operation?.state !== "pending" || (operation.generation || "omega") !== panel.dataset.managedKodi;
+  const recoveryPending = operation?.state === "pending"
+    && (operation.generation || "omega") === panel.dataset.managedKodi;
+  const preservesProfile = data.profile.abnormal_exit_recovery
+    || (recoveryPending && operation.event === "abnormal_exit_recorded");
+  recover.hidden = !recoveryPending && !preservesProfile;
+  recover.textContent = preservesProfile ? "Recover working profile" : "Recover";
   const phase = {starting: "Starting", stopping: "Stopping", retired: "Retired"}[state] ?? state.replaceAll("_", " ");
   statusLine.textContent = watching ? phase : `${phase} · ${owner === "admin" ? "Administrator" : owner ? "Agent in control" : "Available"}`;
   if (retired) statusLine.textContent += " · Review retirement to re-enable this runtime.";
@@ -168,14 +173,19 @@ async function apply(button) {
       managed_runtime_retired: "Review runtime retirement to re-enable this runtime.",
       managed_network_policy_invalid: "Save the network setting again before starting Kodi.",
       managed_network_change_unavailable: "Kodi Lab could not safely replace the stopped runtime’s bridge. Check the managed network and retry.",
+      unclean_native_exit: "Kodi exited abnormally. Use Recover working profile when available.",
       disk_headroom: "There is too little free space for this operation. Open Storage & Maintenance for details.",
       disk_headroom_unavailable: "Kodi Lab could not verify available space. Open Storage & Maintenance for details.",
     };
     const errorText = body.message ?? errors[body.code] ?? (body.code || "Kodi action failed.").replaceAll("_", " ");
     if (response.ok && operation === "managed_network_access") networkSettingEdited = false;
-    feedback.textContent = response.ok
-      ? operation === "managed_network_access" ? "Network setting saved for the next Start." : "Done."
-      : errorText;
+    const result = body.result;
+    let success = "Done.";
+    if (operation === "managed_network_access") success = "Network setting saved for the next Start.";
+    if (result?.state === "profile_preserved") {
+      success = `Working profile preserved. Kodi exit code ${result.native_exit_code}. Receipt ${result.recovery_receipt}. Select Start to resume.`;
+    }
+    feedback.textContent = response.ok ? success : errorText;
 
     await refresh();
   } catch {

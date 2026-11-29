@@ -934,6 +934,11 @@ class Controller:
         status["view_control"] = self.input_attempt is not None
         status["view_target"] = str(self.runtime.target)
         if self.actor == "admin":
+            status["abnormal_exit_recovery"] = bool(
+                obj
+                and self.runtime.abnormal_exit(obj)
+                and self.can_recover_exit(previous)
+            )
             try:
                 status["network_access_configured"] = self.omega.network_access()
             except Refusal:
@@ -963,12 +968,104 @@ class Controller:
             }
         return status
 
+    def can_recover_exit(self, record: Document | None) -> bool:
+        if self.runtime.public.session.exists() or self.runtime.public_slot.exists():
+            return False
+        if not record or record["state"] == "complete":
+            return True
+        return (
+            record.get("generation", "omega") == self.runtime.generation
+            and record["name"] in {"managed_start", "managed_stop"}
+            and record.get("event")
+            in {"begin", "runtime_created", "runtime_quit_requested"}
+        )
+
+    def exit_receipt_path(self, operation: str) -> Path:
+        if re.fullmatch(r"[0-9a-f]{32}", operation) is None:
+            raise Refusal("exit_recovery_receipt_invalid")
+        return self.runtime.root / f"exit-recovery-{operation}.json"
+
+    def begin_exit_recovery(self, obj: Document, previous: Document | None) -> Document:
+        evidence = self.runtime.exit_evidence(obj)
+        if (
+            previous
+            and previous["state"] == "pending"
+            and previous.get("stop_container", evidence["container"])
+            != evidence["container"]
+        ):
+            raise Refusal("exit_recovery_identity")
+        operation = uuid4().hex
+        receipt = self.exit_receipt_path(operation)
+        atomic(
+            receipt,
+            json.dumps(
+                {"native_exit": evidence, "previous_operation": previous}
+            ).encode(),
+        )
+        record = {
+            "id": operation,
+            "name": "managed_recover",
+            "generation": self.runtime.generation,
+            "actor": "admin",
+            "state": "pending",
+            "event": "abnormal_exit_recorded",
+            "native_exit": evidence,
+        }
+        if previous and "prepare_cleanup" in previous:
+            record["prepare_cleanup"] = previous["prepare_cleanup"]
+        self.write_operation(record)
+        self.interrupt("abnormal_exit_recorded")
+        return self.finish_exit_recovery(record)
+
+    def finish_exit_recovery(self, record: Document) -> Document:
+        receipt_path = self.exit_receipt_path(record["id"])
+        try:
+            receipt = json.loads(receipt_path.read_text())
+        except (OSError, ValueError, RecursionError) as error:
+            raise Refusal("exit_recovery_receipt_invalid") from error
+        evidence = record.get("native_exit")
+        if (
+            not isinstance(evidence, dict)
+            or not isinstance(receipt, dict)
+            or (receipt.get("native_exit") != evidence)
+        ):
+            raise Refusal("exit_recovery_receipt_invalid")
+        # Both identities must be durable before removing the exact container.
+        sync_dir(receipt_path.parent)
+        sync_dir(self.record.parent)
+        self.runtime.recover_exit(evidence)
+        self.interrupt("abnormal_exit_container_retired")
+        result = {
+            "state": "profile_preserved",
+            "completion": "unconfirmed",
+            "recovery_receipt": record["id"],
+            "native_exit_code": evidence["exit_code"],
+            "native_oom_killed": evidence["oom_killed"],
+        }
+        record.update(event="recovered", state="complete", result=result)
+        self.write_operation(record)
+        return result
+
     def recover(self) -> Document:
         record = self.last_operation()
+        if (
+            record
+            and record["state"] == "pending"
+            and (record.get("generation", "omega") != self.runtime.generation)
+        ):
+            raise Refusal("managed_recovery_generation_mismatch")
+        if (
+            record
+            and record["state"] == "pending"
+            and record.get("event") == "abnormal_exit_recorded"
+        ):
+            return self.finish_exit_recovery(record)
+        if self.runtime.pointer.exists() and self.can_recover_exit(record):
+            obj = self.runtime.inspect()
+            if obj is not None and self.runtime.abnormal_exit(obj):
+                return self.begin_exit_recovery(obj, record)
         if not record or record["state"] != "pending":
             return {"state": "no_recovery_required"}
-        if record.get("generation", "omega") != self.runtime.generation:
-            raise Refusal("managed_recovery_generation_mismatch")
         try:
             self.reconcile(record)
         except Refusal as exc:
