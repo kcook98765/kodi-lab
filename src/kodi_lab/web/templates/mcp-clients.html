@@ -9,7 +9,7 @@
 {% set inspection_presets = presets | rejectattr('builtin') | selectattr('assignable') | selectattr('permissions', 'equalto', ('target.inspect',)) | list %}
 {% set managed_targets = targets | selectattr('target_class', 'equalto', 'managed') | list %}
       <h1>Agents</h1>
-      <p>Create agents, issue connection credentials and manage their Kodi access.</p>
+      <p>Create agents and issue connection tokens. For managed development, deliberately grant Trusted Managed Lab once.</p>
       <p class="error" data-error role="alert" hidden></p>
       <noscript><p>Enable JavaScript to create clients, issue tokens, change connection method and use copy controls. The configuration templates are available for manual copying; the selected example does not change without JavaScript.</p></noscript>
       {% if clients %}{% include 'agent-clients.html' %}{% endif %}
