@@ -77,6 +77,7 @@ class Controller:
         reviewed_image: Path | None = None,
         handoff_root: Path | None = None,
         audio_image: str | None = None,
+        omega_flathub_pilot: bool = False,
         interrupt: Callable[[str], None] | None = None,
     ) -> None:
         self.sample_media = SampleMedia(root, daemon_root)
@@ -87,6 +88,7 @@ class Controller:
             reviewed_image=reviewed_image,
             audio_image=audio_image,
             sample_media=self.sample_media,
+            omega_flathub_pilot=omega_flathub_pilot,
         )
         self.omega = self.runtime
         self.snapshot_quotas_file = self.omega.root / "snapshot-quotas.json"

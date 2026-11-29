@@ -28,24 +28,25 @@
         <button type="button" data-install-cancel>Cancel review</button>
       </section>
       <p class="notice">Installation downloads packages and may use several GB of Docker storage while building.</p>
+      <p>Each card shows the configured recipe for that version. Installation records show the source associated with each saved image.</p>
       <p>The technical matrix describes recorded runtime eligibility. Installation also requires a compatible, reachable broker and verified local runtime files.</p>
       <p class="error" role="alert" data-runtime-install-error hidden></p>
       <div class="runtime-install-grid" data-runtime-installations>
         {% for item in installations %}
-        <section class="runtime-install-card" data-generation="{{ item.generation }}" data-state="{{ item.status }}" data-operation-id="{{ item.operation_id or '' }}" data-instance-name="{{ item.managed_instance_name }}" data-version="{{ item.version }}">
+        <section class="runtime-install-card" data-generation="{{ item.generation }}" data-state="{{ item.status }}" data-operation-id="{{ item.operation_id or '' }}" data-instance-name="{{ item.managed_instance_name }}" data-version="{{ item.version }}" data-source-name="{{ item.source.distribution if item.source else '' }}" data-provenance-recipe="{{ item.provenance_recipe_digest or '' }}">
           <h2>{{ item.display_name }}</h2>
           <p class="secondary">{{ item.version }}</p>
-          {% with source=item.source, runtime_version=item.version, runtime_image=item.image_id, preview=item.preview_acknowledgement %}
+          {% with source=item.source, runtime_version=item.version, runtime_image=item.image_id, preview=item.preview_acknowledgement, signatures_verified=item.artifact_signatures_verified %}
           {% include "runtime-source.html" %}
           {% endwith %}
           {% if item.generation == 'matrix' %}
           {% include "matrix-legacy-notice.html" %}
           {% endif %}
           {% if item.preview_acknowledgement %}
-          <p class="secondary">Stock TagLib has a known Matroska metadata limitation.</p>
+          {% if item.generation == "piers" %}<p class="secondary">Stock TagLib has a known Matroska metadata limitation.</p>{% endif %}
           <p class="secondary" data-install-duration{% if item.status in ('pending', 'acquiring', 'assembling', 'validating', 'ready') %} hidden{% endif %}>Initial runtime installation usually takes several minutes. Estimated time: 5–15 minutes, a provisional estimate supported by two cold-installation measurements. Kodi Lab downloads, verifies, builds and validates the runtime.</p>
           <p class="secondary" data-install-progress{% if item.status not in ('pending', 'acquiring', 'assembling', 'validating') %} hidden{% endif %}>Installation is in progress. This page updates automatically. You can leave and return later; installation continues even if you close the browser.</p>
-          <label><input type="checkbox" autocomplete="off" data-preview-acknowledgement data-scope='{{ item.preview_acknowledgement|tojson }}'> I understand {{ item.display_name }} is prerelease development software. I approve only the action under review for this exact release and recipe.</label>
+          <label><input type="checkbox" autocomplete="off" data-preview-acknowledgement data-scope='{{ item.preview_acknowledgement|tojson }}'> I understand {{ item.display_name }} is {% if item.generation == "omega" %}a development pilot{% else %}prerelease development software{% endif %}. I approve only the action under review for this exact release and recipe.</label>
           <p class="secondary">Open the action review, then check this box. Each Install, Retry or Reacquire action needs a fresh confirmation. Status and history do not grant approval.</p>
           {% endif %}
           <p class="runtime-install-phase" aria-live="polite">{{ item.phase }}</p>
@@ -78,7 +79,7 @@
         <article>
           <h3>{{ record.managed_instance_name }}</h3>
           <p>{{ record.phase }} · {{ record.note or '' }}</p>
-          {% with source=record.source, runtime_version=record.version, runtime_image=record.image_id, preview=record.preview_acknowledgement %}
+          {% with source=record.source, runtime_version=record.version, runtime_image=record.image_id, preview=record.preview_acknowledgement, signatures_verified=record.artifact_signatures_verified %}
           {% include "runtime-source.html" %}
           {% endwith %}
           {% if record.failure_message %}<p class="error">{{ record.failure_message }}</p>{% endif %}
