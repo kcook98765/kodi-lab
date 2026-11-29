@@ -376,22 +376,19 @@ with sanitized versions/endpoints; do not relax trust checks or grants.
 
 ## First managed Kodi, agent and everyday use
 
-From **Overview** (`/kodi`), open **Managed Kodi** (`/managed-kodi`) for Kodi hosted
-by the Lab. Follow [first-run setup](HOST-INSTALLER.md#first-run-and-authorized-inspection):
-open **Advanced → Reviewed runtime installations**, select Omega 21.3, then
-review and approve **Install**. Once Ready, open **Managed Kodi**, select Omega,
-then **Prepare** and **Start**. Preparation leaves Kodi stopped. Select **View**
-for live noVNC; it starts view-only. **Take Control** enables human input and
-**Release Control** returns to viewing. No workspace or Bridge pairing is
-needed. **Stop** retains that version's profile; **Reset** deliberately discards its settings and
-installed add-ons. See [retention and recovery](MANAGED-V2-FRESH-INSTALL.md).
+In **Kodi Runtimes**, review and approve Omega 21.3 and wait for **Ready**.
+For manual operation, open **Managed Kodi**, select Omega, then **Prepare**
+and **Start**. Preparation leaves Kodi stopped. **View** starts passive
+noVNC. **Take Control** enables human input and **Release Control** returns
+to viewing. **Stop** retains the profile. **Reset** deliberately replaces it.
 
-For add-on work, issue the agent a Trusted Managed Lab credential in **Agents**
-and follow the [current MCP workflow](MCP-TOOLS-AND-PERMISSIONS.md). Local Windows
+For agent development, issue a Trusted Managed Lab credential in **Agents**.
+A connected agent can acquire, Prepare and Start the runtime. Local Windows
 and WSL clients can use `http://127.0.0.1:18100/mcp` with the bearer credential.
 Use the [explicit LAN MCP configuration](NATIVE-LAN-MCP.md) for another computer.
 External Production and External Development Kodi use their own registrations
-and target grants.
+and target grants. See the [managed MCP workflow](MCP-TOOLS-AND-PERMISSIONS.md)
+and [recovery guide](MANAGED-V2-FRESH-INSTALL.md).
 
 The maintained installer checks its loopback repository listener before install
 initialization and `start`. For a manual bundle, run `python3 linux-v1-bundle
