@@ -41,6 +41,7 @@ function disconnect() {
 
 function updateViewerControls() {
   view.disabled = !ready && !watching;
+  view.setAttribute("aria-expanded", String(watching));
   takeControl.disabled = !ready || control;
   releaseControl.disabled = !control;
 }
@@ -151,10 +152,11 @@ async function refresh() {
     running_unconfirmed: "Running · Readiness unconfirmed",
     exited_unconfirmed: "Exited · Shutdown unconfirmed",
   }[state] ?? "Kodi state unavailable";
-  statusLine.textContent = `${phase} · Owner: ${owner === "admin" ? "Administrator" : owner ? "Agent" : "None"}`;
-  if (retired) statusLine.textContent += " · Review retirement to re-enable this runtime.";
-  if (profile_version) statusLine.textContent += ` · Working profile: Kodi ${profile_version}`;
-  if (public_repository_test) statusLine.textContent += " · Disposable public repository test";
+  let summary = `${phase} · Owner: ${owner === "admin" ? "Administrator" : owner ? "Agent" : "None"}`;
+  if (retired) summary += " · Review retirement to re-enable this runtime.";
+  if (profile_version) summary += ` · Working profile: Kodi ${profile_version}`;
+  if (public_repository_test) summary += " · Disposable public repository test";
+  if (statusLine.textContent !== summary) statusLine.textContent = summary;
   if (data.snapshot_capacity) {
     const {used, capacity, remaining} = data.snapshot_capacity;
     const summary = `${used} of ${capacity} snapshot slots used · ${remaining} remaining`;

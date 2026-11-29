@@ -20,7 +20,7 @@
       <button type="button" data-action="managed_prepare">Prepare profile</button>
       <button type="button" data-action="managed_start">Start</button>
       <button type="button" data-action="managed_stop">Stop</button>
-      <button type="button" id="managed-view" aria-describedby="managed-view-status" disabled>View</button>
+      <button type="button" id="managed-view" aria-controls="managed-viewer" aria-expanded="false" aria-describedby="managed-view-status" disabled>View</button>
       <button type="button" data-action="managed_recover" hidden>Recover</button>
       <button type="button" data-action="managed_release" hidden>Release managed ownership</button>
     </div>
@@ -73,9 +73,7 @@
     <p id="managed-snapshot-capacity" role="status">Checking snapshot capacity…</p>
     <div class="managed-field">
       <label for="managed-snapshot">Saved snapshot</label>
-      <select id="managed-snapshot" aria-describedby="managed-snapshot-capacity" disabled>
-        <option value="">Checking snapshots…</option>
-      </select>
+      <select id="managed-snapshot" aria-describedby="managed-snapshot-capacity" disabled></select>
       <button type="button" data-action="snapshot_load" disabled>Load snapshot</button>
       <button type="button" data-action="snapshot_delete" disabled>Delete snapshot</button>
     </div>
