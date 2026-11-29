@@ -40,7 +40,11 @@ from kodi_lab.broker.worker_replay import record_terminal_operation
 from kodi_lab.domain import RuntimeRecipeInstallationState
 from kodi_lab.managed import reviewed_image_file
 from kodi_lab.runtime.install import _installation_lock, _maintenance_gate
+from kodi_lab.runtime.ostree import STAGING_OWNER
+from kodi_lab.runtime.ostree_worker import STAGING_ROOT
+from kodi_lab.runtime.preview import PreviewAcknowledgement
 from kodi_lab.runtime.recipes import (
+    PIERS_RC2_INSTALLATION_DIGEST,
     load_inactive_ostree_recipe,
     load_installation_recipe,
 )
@@ -1786,3 +1790,84 @@ def test_existing_diagnostics_must_sync_again_after_broker_restart(
     retired = restarted._receipts.directory("retired") / pending.name
     assert restarted._receipts.read(retired) == receipt
     assert "private-fixture-diagnostic" not in caplog.text
+
+
+def test_interrupted_piers_stage_retires_after_restart_only_under_acquisition_lock(
+    backend: tuple[DockerReviewedInstallationWorker, FakeContainers],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    worker, containers = backend
+    engine = worker._client()
+    original_inspect = engine.api.inspect_image
+    engine.api.inspect_image = lambda name: {
+        **original_inspect(name),
+        "Config": {"Labels": {"io.kodi-lab.reviewed-ostree-worker": "v1"}},
+    }
+    engine.api.containers = lambda **_: []
+    original_broker = engine.api.inspect_container
+
+    def inspect_broker(selector: str) -> dict[str, Any]:
+        result: dict[str, Any] = original_broker(selector)
+        result["Id"] = "b" * 64
+        next(m for m in result["Mounts"] if m.get("Name") == "socket-volume")[
+            "Source"
+        ] = "/var/lib/docker/volumes/socket-volume/_data"
+        return result
+
+    engine.api.inspect_container = inspect_broker
+    original_list = containers.list
+
+    def list_containers(
+        *, filters: dict[str, Any], limit: int, **keywords: object
+    ) -> list[FakeContainer]:
+        if isinstance(filters["label"], list):
+            return []
+        return original_list(filters=filters, limit=limit, **keywords)
+
+    monkeypatch.setattr(containers, "list", list_containers)
+    monkeypatch.setattr(worker, "_admit_preview", lambda *_: None)
+    consent = PreviewAcknowledgement.model_validate(
+        {
+            "recipe_id": "piers-22.0-rc2-r4",
+            "recipe_revision": 4,
+            "recipe_digest": PIERS_RC2_INSTALLATION_DIGEST,
+            "release": "22.0-rc.2",
+            "support_tier": "preview",
+            "acknowledgement": "development-only-prerelease",
+        }
+    )
+    operation = uuid4()
+    assert worker.launch("piers", operation, preview_acknowledgement=consent)
+    (item,) = containers.items
+    next(mount for mount in item.attrs["Mounts"] if mount["Name"] == "socket-volume")[
+        "Source"
+    ] = "/var/lib/docker/volumes/socket-volume/_data"
+    (pending,) = worker._receipts.pending()
+    receipt = worker._receipts.read(pending)
+    staging_root = worker._runtime_root / STAGING_ROOT.name
+    staging_root.mkdir(mode=0o700)
+    stage = staging_root / ("ostree-" + operation.hex)
+    stage.mkdir(mode=0o700)
+    os.setxattr(stage, STAGING_OWNER, receipt.nonce.bytes)
+    (stage / "partial-package").write_bytes(b"synthetic fixture")
+
+    worker.retire_terminal_workers()
+    assert stage.is_dir() and not containers.removed
+    item.exit(137)
+    containers.terminal(operation, ready=False, generation="piers")
+    containers.rows[operation].recipe_digest = receipt.recipe_digest
+
+    restarted = DockerReviewedInstallationWorker(
+        client_factory=worker._client_factory,
+        runtime_root=worker._runtime_root,
+        session_factory=worker._session_factory,
+    )
+    monkeypatch.setattr(restarted, "_recorded_operation", containers.rows.get)
+    with _installation_lock(worker._runtime_root):
+        restarted.retire_terminal_workers()
+        assert stage.is_dir() and not containers.removed
+
+    restarted.retire_terminal_workers()
+    restarted.retire_terminal_workers()
+    assert not stage.exists() and containers.removed == [item.id]
+    assert restarted._receipts.contains_retired(operation)

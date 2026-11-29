@@ -2,12 +2,15 @@
 
 import json
 import os
+import select
 import shutil
+import signal
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from docker.errors import NotFound  # type: ignore[import-untyped]
 
 from kodi_lab.runtime import ostree
 from kodi_lab.runtime.ostree import (
@@ -25,6 +28,7 @@ from kodi_lab.runtime.ostree import (
     _write_file,
     signed_component_metadata,
 )
+from kodi_lab.runtime.ostree_worker import retire_staging
 from kodi_lab.runtime.recipes import (
     FLATHUB_PRIMARY_KEY,
     FLATHUB_SIGNING_SUBKEY,
@@ -110,7 +114,11 @@ def test_pinned_acquisition_evidence_and_owned_cleanup(
     worker_root: Path, mocked_payload: None
 ) -> None:
     runner = FakeRunner()
-    with OstreeAcquirer(worker_root, runner=runner).acquire(uuid4()) as result:
+    launch = uuid4()
+    with OstreeAcquirer(worker_root, runner=runner).acquire(
+        uuid4(), launch=launch
+    ) as result:
+        assert os.getxattr(result.stage, ostree.STAGING_OWNER) == launch.bytes
         proof = json.loads(result.evidence.canonical_bytes())
         assert proof["installation_status"] == "inactive"
         assert proof["scope"] == "three-reviewed-ostree-components"
@@ -411,3 +419,52 @@ def test_wrong_upstream_source_is_rejected(tmp_path: Path) -> None:
 def test_exact_embedded_release_is_accepted(tmp_path: Path) -> None:
     write_release_fixture(tmp_path)
     _application_release(tmp_path)
+
+
+def test_sigkill_leaves_an_exactly_recoverable_stage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "ostree-staging"
+    root.mkdir(mode=0o700)
+    operation, launch = uuid4(), uuid4()
+    read_fd, write_fd = os.pipe()
+
+    def interrupted(_acquirer: OstreeAcquirer, stage: Path) -> None:
+        (stage / "interrupted-data").write_bytes(b"reviewed stage fixture")
+        os.write(write_fd, b"1")
+        signal.pause()
+
+    monkeypatch.setattr(OstreeAcquirer, "_acquire", interrupted)
+    monkeypatch.setattr(
+        shutil,
+        "disk_usage",
+        lambda _path: SimpleNamespace(free=ostree.MIN_FREE_BYTES),
+    )
+    pid = os.fork()
+    if pid == 0:
+        os.close(read_fd)
+        try:
+            with OstreeAcquirer(root).acquire(operation, launch=launch):
+                pass
+        finally:
+            os._exit(2)
+    os.close(write_fd)
+    try:
+        assert select.select([read_fd], [], [], 4)[0] == [read_fd]
+        assert os.read(read_fd, 1) == b"1"
+    finally:
+        os.close(read_fd)
+        os.kill(pid, signal.SIGKILL)
+        _, status = os.waitpid(pid, 0)
+    assert os.waitstatus_to_exitcode(status) == -signal.SIGKILL
+    stage = root / ("ostree-" + operation.hex)
+    assert os.getxattr(stage, ostree.STAGING_OWNER) == launch.bytes
+
+    def absent(_name: str) -> None:
+        raise NotFound("no helper in the fixture")
+
+    engine = SimpleNamespace(
+        containers=SimpleNamespace(get=absent, list=lambda **_options: [])
+    )
+    retire_staging(tmp_path, operation, launch, engine)
+    assert not stage.exists()

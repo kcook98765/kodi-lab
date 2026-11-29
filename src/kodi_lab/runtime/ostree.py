@@ -858,6 +858,9 @@ class AcquiredOstree:
         return self.stage / "checkout" / role
 
 
+STAGING_OWNER = "user.kodi_lab.installation_launch"
+
+
 class OstreeAcquirer:
     """One fixed recipe, one private operation directory, one acquisition lock."""
 
@@ -873,7 +876,9 @@ class OstreeAcquirer:
         self._definition = load_inactive_ostree_recipe(release)
 
     @contextmanager
-    def acquire(self, operation_id: UUID) -> Iterator[AcquiredOstree]:
+    def acquire(
+        self, operation_id: UUID, *, launch: UUID | None = None
+    ) -> Iterator[AcquiredOstree]:
         """Yield verified staging only; clean our operation on success or failure."""
 
         root_fd = lock_fd = None
@@ -912,6 +917,14 @@ class OstreeAcquirer:
                 created = True
             except FileExistsError as error:
                 raise OstreeAcquisitionError("partial_staging_not_reusable") from error
+            if launch is not None:
+                stage_fd = _directory(stage)
+                try:
+                    os.setxattr(stage_fd, STAGING_OWNER, launch.bytes, os.XATTR_CREATE)
+                    os.fsync(stage_fd)
+                    os.fsync(root_fd)
+                finally:
+                    os.close(stage_fd)
             for directory in ("home", "gnupg", "tmp", "checkout", "signatures"):
                 (stage / directory).mkdir(mode=0o700)
             result = self._acquire(stage)
