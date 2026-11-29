@@ -57,8 +57,16 @@ def test_unauthorized_request_produces_bounded_audit_event(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO, logger=AUDIT_LOGGER_NAME)
-    with run_broker(socket_config, expected_uid=os.getuid() + 1):
-        raw_round_trip(socket_config.socket_path, raw_request())
+    with (
+        run_broker(socket_config, expected_uid=os.getuid() + 1),
+        socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection,
+    ):
+        # Peer authorization rejects the connection before reading a request.
+        connection.settimeout(3)
+        connection.connect(os.fspath(socket_config.socket_path))
+        response = decode_json_object(receive_frame(connection))
+        error = response["error"]
+        assert isinstance(error, dict) and error["code"] == "unauthorized_peer"
 
     records = audit_records(caplog)
     assert len(records) == 1
