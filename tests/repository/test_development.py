@@ -351,6 +351,32 @@ def test_retention_keeps_current_and_two_prior(
         service.prepare_import(fixture_zip("1.0.0", body=b"changed\n"), ("matrix",))
 
 
+def test_approval_preserves_unique_original_uploads(
+    service: DevelopmentRepositoryService,
+) -> None:
+    retained = None
+    for version in ("1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4"):
+        body = fixture_zip(version)
+        pending = service.prepare_import(body, ("matrix",))
+        service.approve(UUID(pending.id), observed_sha256=sha256(body))
+        if version == "1.0.0":
+            retained = pending.id
+        elif version == "1.0.3":
+            assert retained is not None
+            with service.sessions.begin() as session:
+                oldest = session.get(DevelopmentPublicationRow, retained)
+                assert oldest is not None and oldest.status == "superseded"
+                oldest.superseded_at = (
+                    datetime.now(UTC) - timedelta(days=9)
+                ).isoformat(timespec="seconds")
+    assert retained is not None
+    oldest = service.get_publication(UUID(retained))
+    assert oldest is not None and oldest.status == "superseded"
+    path = service.root / "packages" / ADDON_ID / f"{ADDON_ID}-1.0.0.zip"
+    assert sha256(path.read_bytes()) == oldest.zip_sha256
+    assert len(cast(list[dict[str, str]], service.reconcile()["packages"])) == 5
+
+
 def test_evidence_hold_protects_prior_version(
     service: DevelopmentRepositoryService,
 ) -> None:

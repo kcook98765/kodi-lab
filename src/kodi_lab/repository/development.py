@@ -886,7 +886,6 @@ class DevelopmentRepositoryService:
         observed_sha256: str,
         approval_identity: str = "local_admin",
     ) -> DevelopmentPublicationRow:
-        self.prune()
         with publication_lock(self.root), self.sessions() as session:
             self.reconcile_unlocked(session)
             record = session.get(DevelopmentPublicationRow, str(publication_id))
