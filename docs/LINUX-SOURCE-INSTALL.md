@@ -83,9 +83,8 @@ Record the source commit and preserve a trusted copy of the BUNDLE.json hash.
 other Kodi Lab add-ons from this address. Enter this server's reachable private
 LAN IPv4 address (on your home network), not `127.0.0.1`. Choose an unused port;
 this example uses `18120`. It does not serve Kodi executables.
-Check that ports `18100` and `18120` are available and that Kodi Lab's private
-container network (`10.250.0.0/24`) does not conflict with your LAN, VPN or Docker
-networks.
+Check that ports `18100` and `18120` are available and Docker has free
+bridge subnets for managed Kodi and runtime installation.
 
 ```sh
 read -r -p "This server's private LAN IPv4 address: " repository_ip
@@ -109,9 +108,7 @@ docker compose -f compose.release.yaml run --rm --no-deps \
   --entrypoint kodi-lab-admin web initialize
 docker compose -f compose.release.yaml run --rm --no-deps \
   --entrypoint kodi-lab-admin web set-password
-docker compose -f compose.release.yaml --profile lab run --rm --no-deps \
-  --entrypoint kodi-lab-runtime broker network-ensure
-docker compose -f compose.release.yaml -f compose.lab.yaml --profile lab \
+docker compose -f compose.release.yaml --profile lab \
   up -d --wait --no-build web broker repository
 ```
 
@@ -129,31 +126,25 @@ administrator operation.
 
 ## Create your first managed Kodi
 
-From **Overview** (`/kodi`), open **Managed Kodi** (`/managed-kodi`). On Omega's
-card, select **Create Managed Kodi for this version…**, review the checks and
-select **Install and prepare** once. Setup downloads and prepares Kodi, leaving
-it stopped by default. Select **Return to Managed Kodi versions**, then **Start
-Kodi**. When **Running** and **View Screen** are available, choose **View Screen →
-Start Viewing**. Viewing starts view-only and needs no agent, Bridge pairing or
-development workspace. See the [managed walkthrough](MANAGED-V2-FRESH-INSTALL.md) for
-Stop, Reset and recovery. If you return to a paused setup,
-choose **Check status**, then **Resume setup** for that same operation.
+Open **Kodi Runtimes** (`/runtimes`) and choose **Install** on the Omega card.
+Review and approve the setup, then wait for **Ready**. Open **Managed Kodi**
+(`/managed-kodi`), select Omega, and choose **Prepare profile**. Select
+**Start**, then **View** once Kodi is ready. View opens the passive viewer
+without an agent or development workspace. Use **Take Control** when you
+need to send input. For Stop, snapshots and recovery, see the
+[managed walkthrough](MANAGED-V2-FRESH-INSTALL.md).
 
 ### Advanced runtime administration
 
-If you followed the remote-only startup in the bundle guide, enable the existing
-managed network and broker overlay from the configured bundle directory. The
-README Quick Start already performs this step:
+If your bundle is currently running remote-only, enable the broker from the
+configured bundle directory. The Quick Start above already does this:
 
 ```sh
-docker compose -f compose.release.yaml --profile lab run --rm --no-deps \
-  --entrypoint kodi-lab-runtime broker network-ensure
-docker compose -f compose.release.yaml stop web
-docker compose -f compose.release.yaml -f compose.lab.yaml --profile lab \
-  up -d --wait --no-build web broker
+docker compose -f compose.release.yaml --profile lab \
+  up -d --wait --no-build web broker repository
 ```
-Open **Managed Kodi → Advanced managed administration → Runtime approval and
-installation**. Legacy Matrix 19.5 on Linux amd64, Nexus 20.5 and Omega 21.3 are available.
+
+Open **Advanced → Kodi Runtimes**. Legacy Matrix 19.5 on Linux amd64, Nexus 20.5 and Omega 21.3 are available.
 Kodi **22 Piers RC2** is **Preview / Prerelease**, Development-only, Linux amd64;
 it requires acknowledgement of the exact recipe and revision. Retained RC1
 profiles keep their existing pins; a new recipe does not replace an occupied slot.
