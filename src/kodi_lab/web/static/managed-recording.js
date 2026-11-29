@@ -34,13 +34,14 @@ function render() {
   start.disabled = busy || active || !incarnation;
   preset.disabled = start.disabled;
   stop.disabled = busy || !recording;
-  state.textContent = error || {
+  const status = error || {
     starting: "Starting recording…",
     recording: "Recording",
     finalizing: "Finalizing recording…",
     ready: "Recording ready",
     failed: messages[own?.error] || "Recording failed.",
-  }[own?.state] || (active ? "Recording in progress" : "");
+  }[own?.state] || (active ? "Recording in progress" : incarnation ? "Ready to record" : "Start Kodi to enable recording.");
+  if (state.textContent !== status) state.textContent = status;
   elapsed.hidden = own?.state !== "recording" || !own.started_at;
   ageAnchor = elapsed.hidden ? null : Date.parse(own.started_at);
   download.hidden = own?.state !== "ready";

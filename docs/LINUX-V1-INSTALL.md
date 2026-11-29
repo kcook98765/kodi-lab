@@ -23,8 +23,8 @@ are not qualified. Windows installation uses the separate
 [WSL2 guide](https://github.com/kcook98765/kodi-lab/blob/main/docs/WINDOWS-WSL2-INSTALL.md).
 Use native Linux amd64 Docker Engine with Compose V2 (2.24.4 or newer), Docker
 administrator access, Python 3.12 and `sha256sum`. The application supports Python 3.12
-(`>=3.12,<3.13`); its container images provide their own interpreter. Check that `10.250.0.0/24` conflicts with
-neither host routes nor another Docker network before enabling the managed lab.
+(`>=3.12,<3.13`); its container images provide their own interpreter. Check
+that Docker has free bridge subnets for managed Kodi and runtime installation.
 The Web port defaults to `127.0.0.1:18100`.
 
 The private listener bind and advertised base URL serve different purposes.
@@ -59,7 +59,7 @@ provider, private archive, or source build fallback.
 Reviewed runtime acquisition creates a short-lived, non-internal Docker bridge
 for package assembly so the build can reach its reviewed package provider.
 Validation uses a different short-lived, internal bridge for the test Kodi
-container. Managed Kodi later uses `kodi-lab-managed-v1`; the application and
+container. Managed Kodi uses its own per-target bridge. The application and
 repository Compose networks are separate. The temporary bridges are named and
 labeled for their exact installation operation and removed after normal success
 or failure. On a later installation, a terminal operation's abandoned bridge
@@ -151,8 +151,8 @@ After signing in, **Overview** (`/kodi`) links to **Managed Kodi** (`/managed-ko
 for Kodi hosted by the Lab, **External Production Kodi** (`/production-targets`)
 for a household device, and **External Development Kodi** (`/external-targets`)
 for another development device. For hosted Kodi, follow the
-[managed first-use walkthrough](https://github.com/kcook98765/kodi-lab/blob/main/docs/MANAGED-KODI-WEB.md)
-after enabling the managed network and broker as described below. Installation
+[managed first-use walkthrough](https://github.com/kcook98765/kodi-lab/blob/main/docs/MANAGED-V2-FRESH-INSTALL.md)
+after enabling the broker as described below. Installation
 prepares stopped Kodi by default; Start and viewing need no agent or workspace.
 
 ## Install and pair a remote Kodi bridge
@@ -363,12 +363,10 @@ operation, stop Web and start it with only `compose.release.yaml`; the existing
 source records remain listed but registration and source-backed operations are
 unavailable.
 
-To start the Lab broker before any Kodi acquisition, create or verify its fixed
-managed runtime network. This still downloads no Kodi image:
+Enable the Lab broker before acquiring Kodi. The broker creates the target
+bridge when needed. Starting the broker downloads no Kodi image:
 
 ```sh
-docker compose -f compose.release.yaml --profile lab run --rm --no-deps \
-  --entrypoint kodi-lab-runtime broker network-ensure
 docker compose -f compose.release.yaml --profile lab \
   up -d --wait --no-build web broker
 ```
