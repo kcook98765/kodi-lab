@@ -216,5 +216,5 @@ def test_packaged_migration_from_other_cwd_is_fresh_and_idempotent(
         text=True,
     )
     assert re.fullmatch(
-        r"Kodi Lab 1\.0\.0rc1 package-sha256=[0-9a-f]{64}\n", identity.stdout
+        r"Kodi Lab 1\.0\.0rc2 package-sha256=[0-9a-f]{64}\n", identity.stdout
     )
