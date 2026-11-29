@@ -20,7 +20,11 @@ See [Credential Vault](CREDENTIAL-VAULT.md).
 
 An administrator enables **Trusted Managed Lab** for the agent. The agent uses
 `managed_acquire` before mutating the environment and `managed_release` when
-finished. A conflicting human or agent owner blocks mutation. Before saving,
+finished. An administrator acquires reviewed runtime files in **Kodi Runtimes**.
+The agent then calls `managed_prepare` for an acquired generation on first
+use, `managed_start` when it needs native Kodi, and `managed_stop` before
+stopped-profile work or closeout. Web preparation and startup are available
+for manual use. A conflicting human or agent owner blocks mutation. Before saving,
 loading or resetting a profile, stop Kodi through the managed lifecycle.
 
 Check `managed_status` for the available generations. Runtime-scoped tools
@@ -52,6 +56,11 @@ installation and dependency resolution. Use the same operation for updates
 and same-version replacements. Direct source deployment updates the installed
 tree while Kodi is stopped. Follow it with Start and execute the add-on.
 An add-on may still need first-run configuration after native installation.
+Missing dependency ZIPs need [host catalog approval](MANAGED-V2-FRESH-INSTALL.md#approve-dependencies-for-native-installs).
+Service activation needs explicit task consent. Reset and Snapshot Load replace
+the working profile and require task authorization. The administrator manages
+runtime acquisition, network policy, abnormal-exit recovery and Vault grants.
+See the [setup comparison](DEVELOPMENT-SETUP.md#when-someone-needs-to-act).
 
 ### Managed package transfer
 

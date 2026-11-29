@@ -123,21 +123,21 @@ chosen password. Fresh installation records `local-http`; no certificate or
 proxy is needed. Standard noVNC works over HTTP/WebSocket. Cookies retain
 HttpOnly and SameSite=Strict; HTTP does not encrypt network traffic.
 
-1. From **Advanced → Reviewed runtime installations**, acquire the exact reviewed
-   Omega 21.3 runtime and wait for **Ready**.
-2. Open **Managed Kodi**, select the generation, and choose **Prepare** and
-   **Start**. Preparation creates the independent working profile and Bridge.
-3. Select **View Screen** for view-only noVNC. **Take Control** requests human
-   input ownership. Release it before agent mutations. **Stop** retains the
-   profile. Save a named snapshot before a destructive Reset if needed.
+In **Kodi Runtimes**, review and approve Omega 21.3, then wait for **Ready**.
+Install one version to get started.
 
-For agents, issue a private credential with Trusted Managed Lab and use
-[the managed workflow and MCP reference](MCP-TOOLS-AND-PERMISSIONS.md).
-Set up the [Kodi Agent Toolkit](https://github.com/kcook98765/kodi-agent-toolkit)
-and [approve the dependency catalog](MANAGED-V2-FRESH-INSTALL.md#approve-dependencies-for-native-installs)
-before a managed native add-on install.
-The local endpoint remains available in LAN Web mode. External credentials and
-target grants are administered separately.
+For agent-driven development, grant **Trusted Managed Lab** in **Agents** and
+issue a private bearer token. Follow the
+[Toolkit connection and role setup](https://github.com/kcook98765/kodi-agent-toolkit/blob/main/docs/opencode-agents.md).
+The agent can acquire ownership, Prepare the working profile and Start it.
+If the package needs a dependency missing from the catalog, use the
+[host approval procedure](MANAGED-V2-FRESH-INSTALL.md#approve-dependencies-for-native-installs).
+The local MCP endpoint remains available in LAN Web mode.
+
+For manual use, open **Managed Kodi**, select the generation, then use
+**Prepare** and **Start**. Use **View** for passive noVNC and **Take Control**
+for human input. **Release Control** hands input back. **Stop** retains the
+profile. A named snapshot can keep a checkpoint before a deliberate Reset.
 
 To connect an existing Kodi instead, choose **External Production Kodi** for a
 household device or **External Development Kodi** for another development device

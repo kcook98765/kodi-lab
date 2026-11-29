@@ -8,6 +8,9 @@ server version, role, and exact grants. The
 [V1 specification](V1-SPEC.md#21-current-normative-v1-mcp-and-production-contract)
 records an earlier scoped baseline, while later work adds capabilities.
 
+See [current project responsibilities](DEVELOPMENT-SETUP.md#project-responsibilities)
+for the Lab server contract and independent Kodi Agent Toolkit.
+
 The original stable V1 runtime scope covered Matrix 19.4, Nexus 20.5, and
 Omega 21.3, with disposable managed instances. Current Kodi also supports
 explicitly retained per-version development profiles and a reviewed

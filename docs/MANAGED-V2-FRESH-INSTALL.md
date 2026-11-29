@@ -9,16 +9,19 @@ from the retired pre-alpha architecture is unsupported.
 Configure the approved repository bundle and deployment address with the
 [normal installer](HOST-INSTALLER.md). After starting the services, sign in
 and use **Kodi Runtimes** to acquire a reviewed runtime. Piers RC2 remains a
-preview and requires exact recipe approval. Wait for **Ready**, then open
-**Managed Kodi** to choose the version and prepare its working profile.
-The broker prepares the authenticated Narrow Bridge. Use the managed page
-for status, noVNC viewing, Take Control, Stop, Reset and named snapshots.
-Prepare leaves the selected working profile stopped. Start checks native Kodi
-and authenticated Bridge readiness. There is one independent working profile
-per runtime version and one running managed instance per site. Stop preserves
-the profile. Reset replaces it with a clean baseline. Stop the current instance
-before switching versions. Use **Release Control** when the agent should
-resume native input.
+preview and requires exact recipe approval. Wait for **Ready**. Acquisition
+installs the runtime files. Prepare sets up that version's working profile
+and authenticated Narrow Bridge, leaving Kodi stopped.
+
+For agent-driven work, grant **Trusted Managed Lab** and issue a private token
+under **Agents**. The connected agent can acquire the shared owner, Prepare
+on first use, Start and Stop. For manual work, use the same actions in
+**Managed Kodi**. Hand back any administrator ownership before agent work.
+Start checks native Kodi and authenticated Bridge readiness. Stop preserves
+the profile. Reset replaces it with a clean baseline. There is one working
+profile per version and one running managed instance per site. Stop the
+current instance before switching versions.
+[Setup comparison](DEVELOPMENT-SETUP.md) · [Managed MCP workflow](MCP-TOOLS-AND-PERMISSIONS.md)
 
 ### Recover a working profile after an abnormal exit
 
@@ -38,12 +41,6 @@ or mismatched identity requires separate diagnosis. Use **Reset** or
 **Snapshot Load** only when you intend to replace the working profile.
 Recovery receipts are held in private managed state. Treat the retained
 profile and its backups as sensitive if Kodi or an add-on stores credentials.
-
-Under **Agents**, issue credentials and explicitly enable Trusted Managed Lab.
-Agents use [bounded ZIP admission](MCP-TOOLS-AND-PERMISSIONS.md#managed-package-transfer), acquire exclusive use and call the native installer.
-For ordinary edits, stop Kodi, deploy from the private workspace, then start
-and execute the changed add-on. Release exclusive use when finished.
-Administer external registrations and grants independently under **External Kodi**.
 
 ## Watch managed Kodi during development
 
@@ -285,7 +282,10 @@ development and submits one native install request. The broker exposes the
 approved archives through the private feed. Kodi selects the dependencies the
 add-on needs, and the broker verifies newly installed dependencies against the
 approved archives and repository origin. If an approved archive is missing,
-provide the add-on ID and version to the operator. Workspace deployment of
+provide the add-on ID and version to the operator. Get explicit consent before
+requesting service activation, including when the catalog contains service
+code. The Trusted Managed Lab role authorizes the operation, while task
+consent determines when the agent may activate the service. Workspace deployment of
 ordinary source edits needs no dependency approval or native reinstall.
 
 ### Native install dialogs after package application

@@ -1,5 +1,9 @@
 # Credential Vault
 
+The Vault is optional. Ordinary development and Toolkit static checks can
+begin without adding a Vault entry. The Lab administrator stores and approves
+the alias. The agent can apply the exact granted alias through MCP.
+
 ## Source audit and design for #488
 
 The managed-v2 broker owns one working profile per Kodi generation. The default

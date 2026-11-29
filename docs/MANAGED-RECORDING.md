@@ -5,6 +5,10 @@ encoder from its exact packaged image for each recording. That worker has a
 private network namespace, an explicit resource budget and one writable output
 file. Recording uses the selected native Xvfb display in managed Kodi and leaves the runtime image and profile pin unchanged. It produces a silent H.264 MP4. An issuing MCP credential is sufficient for recording.
 
+Toolkit can compose compatible local media independently and can preserve
+receipt provenance for verified Lab exports. See the
+[Toolkit recording guide](https://github.com/kcook98765/kodi-agent-toolkit/blob/main/docs/recording.md).
+
 ## Record and retrieve
 
 Discover the tools with the authorized MCP credential. Prepare and start the intended managed generation before recording. The recording API uses the same managed profile read authority as `managed_gui`.

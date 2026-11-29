@@ -32,41 +32,38 @@ cold acquisition or application upgrade alongside normal operating usage.
    services.
 2. In **Kodi Runtimes**, select the reviewed Omega recipe. Read the source
    details, start acquisition, and wait for **Ready**.
-3. In **Managed Kodi**, select Omega, **Prepare**, and **Start**. Wait for
-   native Kodi and the authenticated Bridge. Open **View Screen** to watch.
-   Use **Take Control** for input and **Release Control** before agent input.
+3. For agent-driven work, open **Agents**, create a client, grant **Trusted
+   Managed Lab**, and issue a bearer token. Configure your agent using the
+   [Toolkit's OpenCode setup](https://github.com/kcook98765/kodi-agent-toolkit/blob/main/docs/opencode-agents.md)
+   or a compatible authenticated MCP client. Verify skill and tool discovery.
+   Keep the token in private configuration.
 
 ## First add-on task
 
-1. Choose an inert Python program example or a new project. Give it its own
-   add-on ID and a script that writes a distinctive benign log message inside
-   Kodi. Keep the source and ZIP outside the runtime profile.
-2. Set up the [Kodi Agent Toolkit](https://github.com/kcook98765/kodi-agent-toolkit).
-   Use its locked static environment for the intended Kodi generation. Validate
-   manifest, Python API use and package layout. For Kodi repository submission,
-   include the official checker result and resolve or explain each diagnostic.
-3. In **Agents**, create a client with **Trusted Managed Lab**. Connect
-   OpenCode with the Toolkit's
-   [managed profile](https://github.com/kcook98765/kodi-agent-toolkit/blob/main/docs/opencode-agents.md).
-   Check skill discovery and the authenticated tool list. Keep the bearer
-   credential out of project files, prompts, recordings and screenshots.
-4. Ask the agent to select Omega, acquire ownership, and use the Toolkit's
-   binary upload to obtain an admitted ZIP digest. Install by exact ID, version
-   and digest through the native managed repository. Have the administrator
-   approve dependency catalog inputs where needed. Check the receipt and
-   confirm actual behavior with a launch and fresh log or UI observation.
-5. Change the benign log message. Use the private workspace tools to edit
-   and check the file digest. Stop Kodi, deploy, Start, and observe the new
-   message. Stop and release ownership at the end.
+Choose a project or use a small Python Program add-on that writes a distinctive
+log message. Ask the agent to test it on Omega, make one change, confirm the
+change inside Kodi, then Stop and release ownership. The agent can acquire the
+shared owner, Prepare the acquired runtime if needed, and Start it. Use the
+Toolkit's matching static lane to check source and Kodi API use. For repository
+submission, review the official checker diagnostics separately from native tests.
 
-[Tool contracts and permissions](MCP-TOOLS-AND-PERMISSIONS.md) ·
+The agent admits the exact ZIP and requests native repository installation.
+A host operator approves missing dependencies, and service activation requires
+explicit consent. The agent can then edit and deploy from its private workspace
+while Kodi is stopped, Start, and check a fresh log or UI result.
+[Tool contracts](MCP-TOOLS-AND-PERMISSIONS.md) ·
 [Dependency approval](MANAGED-V2-FRESH-INSTALL.md#approve-dependencies-for-native-installs)
+
+For manual testing, open **Managed Kodi**, select Omega, then use **Prepare**
+and **Start**. To watch a running agent session, use passive **View**. Use
+**Take Control** for exclusive input and **Release Control** to return it.
+[Setup comparison](DEVELOPMENT-SETUP.md)
 
 ## Operator workflows
 
 | Task | Procedure |
 | --- | --- |
-| Use another Kodi release | Stop the current runtime. Select the reviewed version, prepare it once and start it. [Runtime matrix and sources](MANAGED-V2-FRESH-INSTALL.md#reviewed-runtimes) |
+| Use another Kodi release | Acquire the reviewed version. The agent or Web administrator stops the current runtime, prepares the new profile on first use and starts it. [Runtime matrix and sources](MANAGED-V2-FRESH-INSTALL.md#reviewed-runtimes) |
 | Retain or restore a profile | Save a named snapshot after Stop. Load with the exact reviewed runtime image and referenced optional sample pack. [Snapshots and recovery](MANAGED-V2-FRESH-INSTALL.md#state-and-recovery) |
 | Allow Kodi outbound access | Enable **Allow network access** explicitly, then Stop and Start. The default is isolated. [Network policy](MANAGED-V2-FRESH-INSTALL.md#managed-kodi-network-access) |
 | Review storage | Use **Storage & Maintenance** for inventory, feed retirement, recording storage, snapshot quotas and sample-pack references. Retain rollback inputs. [Feed retirement](qualification/MANAGED-FEED-RETIREMENT.md) |
