@@ -52,3 +52,26 @@ including a login using the same administrator password, cannot retrieve it.
 Download and verify a finalized recording while that login is valid.
 Logout or expiration ends the capture authority. An administrator can still
 inspect recording inventory and retire artifacts through Storage & Maintenance.
+
+## Optional native HD display
+
+Stop the intended managed Kodi runtime before changing its display. In Managed
+Kodi, choose **HD · 1280×720** before selecting **Start**. An authorized MCP
+client can use `managed_start` with `display="1280x720"` for the selected
+generation. Another running incarnation stays in place. If your target image
+does not have a reviewed HD contract, use its standard display.
+
+Start recording with `preset="hd-demonstration"` for 10 FPS or
+`preset="hd-demonstration-5"` for 5 FPS. Both require an active native HD
+display. Web recording picks the corresponding HD quality from the current
+incarnation. HD limits each segment to 600 seconds and keeps the 64 MiB
+per-file cap, recording-slot quota, retention time and disk reserve.
+HD timing receipts include the number of source frames and the encoder's
+frame repetitions and drops used to preserve elapsed time.
+
+Stop Kodi and select **Standard · 640×360** to return to Development or
+Demonstration. The selection applies to that Start. Snapshots preserve their
+original reviewed image pins and Kodi profile state. Start the restored
+profile with the desired display after verifying that the runtime supports it.
+The older Matrix recovery images, Piers and unreviewed images retain their
+standard display workflow.

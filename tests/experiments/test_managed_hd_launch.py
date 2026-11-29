@@ -11,7 +11,7 @@ from kodi_lab.managed.runtime import Runtime
 
 
 def test_default_and_unreviewed_display_requests(tmp_path: Path) -> None:
-    runtime = Runtime(tmp_path, generation="matrix")
+    runtime = Runtime(tmp_path, generation="piers")
     assert runtime.display_arguments(hd_launch.STANDARD) == ([], [])
     with pytest.raises(Refusal, match="managed_display_unsupported"):
         runtime.display_arguments(hd_launch.HD)

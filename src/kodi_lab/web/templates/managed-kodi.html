@@ -18,7 +18,7 @@
   <p id="managed-status" role="status">Checking Kodi…</p>
   <div>
     <button type="button" data-action="managed_prepare">Prepare</button>
-    {% if generation == "omega" %}
+    {% if generation in ("matrix", "nexus", "omega") %}
     <label for="managed-start-display">Display at Start</label>
     <select id="managed-start-display">
       <option value="640x360">Standard · 640×360</option>

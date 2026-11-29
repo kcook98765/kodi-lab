@@ -12,6 +12,8 @@ DISPLAY_LABEL = "io.kodi-lab.managed-display"
 STANDARD = "640x360"
 HD = "1280x720"
 HD_RECIPES = {
+    "matrix": "sha256:4c1c59022d790b390dce7f9c7a6e9f778874c8d31b8fc24a6cbb1deac46f502b",
+    "nexus": "sha256:b6f49665b0960a2b6c7969b627dd552d4b470ed062d2aab2f293c5baeaf31d22",
     "omega": "sha256:ddef9a2402eb1aeea483c16087e08cd6ed6af62d9a42e89f1584aa63bf81e5bf",
 }
 SUPERVISOR = Path("/usr/local/lib/kodi-lab-supervisor.py")

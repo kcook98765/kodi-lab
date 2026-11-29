@@ -1,5 +1,6 @@
 """Fixed entry point for an isolated encoder with one mounted output file."""
 
+import json
 import signal
 import subprocess
 import sys
@@ -19,13 +20,30 @@ def encode(rate: str, seconds: int, byte_limit: str, display: str = "640x360") -
     # The container also exits if an interrupted broker never closes stdin.
     signal.signal(signal.SIGALRM, lambda *_: sys.exit(1))
     signal.alarm(seconds + 15)
-    subprocess.run(
+    wall_clock = ["-use_wallclock_as_timestamps", "1"] if hd else []
+    cadence = (
+        [
+            "-fps_mode",
+            "cfr",
+            "-r",
+            rate,
+            "-nostats",
+            "-stats_period",
+            "5",
+            "-progress",
+            "pipe:1",
+        ]
+        if hd
+        else []
+    )
+    completed = subprocess.run(
         [
             "/usr/bin/ffmpeg",
             "-y",
             "-nostdin",
             "-loglevel",
             "error",
+            *wall_clock,
             "-f",
             "rawvideo",
             "-pixel_format",
@@ -37,6 +55,7 @@ def encode(rate: str, seconds: int, byte_limit: str, display: str = "640x360") -
             "-i",
             "pipe:0",
             "-an",
+            *cadence,
             "-c:v",
             "libx264",
             "-preset",
@@ -62,9 +81,9 @@ def encode(rate: str, seconds: int, byte_limit: str, display: str = "640x360") -
             OUTPUT,
         ],
         check=True,
-        stdout=subprocess.DEVNULL,
+        stdout=subprocess.PIPE if hd else subprocess.DEVNULL,
     )
-    subprocess.run(
+    metadata = subprocess.check_output(
         [
             "/usr/bin/ffprobe",
             "-v",
@@ -72,14 +91,28 @@ def encode(rate: str, seconds: int, byte_limit: str, display: str = "640x360") -
             "-f",
             "mov",
             "-show_entries",
-            "stream=codec_type,codec_name,width,height,avg_frame_rate:format=duration",
+            "stream=codec_type,codec_name,width,height,avg_frame_rate,nb_frames:format=duration",
             "-of",
             "json",
             OUTPUT,
         ],
-        check=True,
         timeout=3,
     )
+    report = json.loads(metadata)
+    if hd:
+        progress = dict(
+            line.split("=", 1) for line in completed.stdout.decode("ascii").splitlines()
+        )
+        frames = int(report["streams"][0]["nb_frames"])
+        repeated, dropped = (
+            int(progress[key]) for key in ("dup_frames", "drop_frames")
+        )
+        report["timing"] = {
+            "source_frames": frames - repeated + dropped,
+            "repeated_frames": repeated,
+            "dropped_frames": dropped,
+        }
+    print(json.dumps(report), flush=True)
 
 
 if __name__ == "__main__":

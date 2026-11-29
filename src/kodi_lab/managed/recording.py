@@ -634,6 +634,11 @@ class Recordings:
                 "reason": reason,
                 "width": width,
                 "height": height,
+                **(
+                    {"timing": video["timing"]}
+                    if binding.display == hd_launch.HD
+                    else {}
+                ),
             }
         finally:
             sampler.stdin.close()
