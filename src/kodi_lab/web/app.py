@@ -263,6 +263,8 @@ from kodi_lab.kodi.window_resolver import WindowResolver
 from kodi_lab.managed import RELEASES
 from kodi_lab.managed.broker import BrokerClient as ManagedBrokerClient
 from kodi_lab.managed.protocol import Refusal as ManagedRefusal
+from kodi_lab.managed.recording import MAX_RECORDING_CAPACITY
+from kodi_lab.managed.recording_maintenance import MAX_REVIEW_TOKEN
 from kodi_lab.managed.snapshots import MAX_SNAPSHOT_CAPACITY
 from kodi_lab.mcp.authorization import (
     McpAuthorizationService,
@@ -1881,11 +1883,15 @@ def create_app(
         authenticated: AuthenticatedWebSession,
         *,
         error: str | None = None,
+        recording_error: str | None = None,
         status_code: int = 200,
     ) -> Response:
         quotas = None
         with suppress(ManagedRefusal):
             quotas = managed.request("admin", "storage_snapshot_quotas", {})["result"]
+        recordings = None
+        with suppress(ManagedRefusal):
+            recordings = managed.request("admin", "storage_recordings", {})["result"]
         return templates.TemplateResponse(
             request,
             "storage-maintenance.html",
@@ -1897,6 +1903,9 @@ def create_app(
                 "snapshot_quotas": quotas,
                 "snapshot_quota_max": MAX_SNAPSHOT_CAPACITY,
                 "snapshot_quota_error": error,
+                "recording_storage": recordings,
+                "recording_capacity_max": MAX_RECORDING_CAPACITY,
+                "recording_error": recording_error,
             },
             status_code=status_code,
             headers={"Cache-Control": "no-store"},
@@ -1945,6 +1954,119 @@ def create_app(
                 request, authenticated, error=message, status_code=code
             )
         return RedirectResponse("/storage-maintenance#snapshot-quotas", status_code=303)
+
+    def recording_storage_action(
+        request: Request,
+        authenticated: AuthenticatedWebSession,
+        csrf_token: str,
+        command: str,
+        args: dict[str, str],
+    ) -> Response:
+        _require_same_origin(request)
+        if not context.auth.csrf_matches(authenticated, csrf_token):
+            raise HTTPException(403)
+        if command in {"storage_review_recordings", "storage_delete_recordings"}:
+            args["session"] = hashlib.sha256(
+                authenticated.csrf_token.encode()
+            ).hexdigest()
+        try:
+            result = managed.request("admin", command, args)["result"]
+        except ManagedRefusal as failure:
+            errors = {
+                "invalid_recording_capacity": (
+                    422,
+                    f"Enter a whole number from 1 to {MAX_RECORDING_CAPACITY}.",
+                ),
+                "invalid_recording_selection": (
+                    422,
+                    "Select one or more distinct recordings.",
+                ),
+                "managed_recording_in_use": (
+                    409,
+                    "A selected recording is in use. Try again after it finishes.",
+                ),
+                "managed_recording_not_found": (
+                    409,
+                    "A recording changed or expired. Review the current inventory.",
+                ),
+                "storage_maintenance_preview_expired": (
+                    409,
+                    "The confirmation is no longer valid. Review your selection again.",
+                ),
+            }
+            code, message = errors.get(
+                str(failure),
+                (
+                    503,
+                    "Recording maintenance unconfirmed. Review the current inventory.",
+                ),
+            )
+            return render_storage_maintenance(
+                request, authenticated, recording_error=message, status_code=code
+            )
+        if command == "storage_review_recordings":
+            return templates.TemplateResponse(
+                request,
+                "recording-retirement.html",
+                {
+                    "csrf_token": authenticated.csrf_token,
+                    "review": result,
+                    "byte_size": byte_size,
+                },
+                headers={"Cache-Control": "no-store"},
+            )
+        return RedirectResponse(
+            "/storage-maintenance#recording-storage", status_code=303
+        )
+
+    @app.post("/storage-maintenance/recordings/capacity", response_class=HTMLResponse)
+    def set_recording_capacity(
+        request: Request,
+        capacity: Annotated[str, Form(max_length=16)],
+        csrf_token: Annotated[str, Form(max_length=256)],
+        authenticated: AuthenticatedWebSession = Depends(current_session),
+    ) -> Response:
+        return recording_storage_action(
+            request,
+            authenticated,
+            csrf_token,
+            "storage_set_recording_capacity",
+            {"capacity": capacity},
+        )
+
+    @app.post("/storage-maintenance/recordings/review", response_class=HTMLResponse)
+    def review_recording_retirement(
+        request: Request,
+        csrf_token: Annotated[str, Form(max_length=256)],
+        recording: Annotated[
+            list[str] | None, Form(max_length=MAX_RECORDING_CAPACITY)
+        ] = None,
+        authenticated: AuthenticatedWebSession = Depends(current_session),
+    ) -> Response:
+        return recording_storage_action(
+            request,
+            authenticated,
+            csrf_token,
+            "storage_review_recordings",
+            {"recordings": ",".join(recording or [])},
+        )
+
+    @app.post("/storage-maintenance/recordings/delete", response_class=HTMLResponse)
+    def delete_recordings(
+        request: Request,
+        token: Annotated[str, Form(min_length=1, max_length=MAX_REVIEW_TOKEN)],
+        confirmed: Annotated[Literal["yes"], Form()],
+        csrf_token: Annotated[str, Form(max_length=256)],
+        authenticated: AuthenticatedWebSession = Depends(current_session),
+    ) -> Response:
+        assert confirmed == "yes"
+        return recording_storage_action(
+            request,
+            authenticated,
+            csrf_token,
+            "storage_delete_recordings",
+            {"token": token},
+        )
 
     def maintenance_page(
         request: Request,

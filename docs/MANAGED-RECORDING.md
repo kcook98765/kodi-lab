@@ -20,7 +20,15 @@ Use the issuing credential for all operations, including retrieval. The Toolkit 
 
 If a start response is interrupted, query status without an ID to recover the most recent recording from the issuing credential while the broker is still running.
 
-There is one active recorder and one artifact transfer per Lab. Each segment uses at most 30 minutes and 64 MiB. The broker keeps up to eight finalized segments for up to 24 hours and protects a 2 GiB free-disk reserve. Retrieve and, if appropriate, delete completed segments before starting more. A broker restart retires interrupted work and preserves committed artifacts until their retention expires. Store downloaded originals outside the add-on worktree.
+After a successful Toolkit download, keep the original outside the add-on worktree and record its ID and SHA-256 with any composition manifest. Once you have verified the local copy and no longer need the broker copy, call `managed_recording_delete` with the exact ID and the same issuing credential. If a download fails verification, keep the broker copy so you can retry. Export and retirement are separate operations.
+
+## Storage & Maintenance
+
+The administrator can view usage and the capture admission status under **Recording storage**. The capacity is shared by all managed Kodi versions, defaults to eight slots and accepts whole numbers from 1 to 32. The broker persists the setting locally. Each recording has a 30-minute and 64 MiB limit, so the default permits up to 512 MiB of retained video payload and the largest setting permits up to 2 GiB. Starting a recording requires space for its maximum file above the existing 2 GiB free-space reserve. One active capture reserves a slot. Lowering capacity preserves existing recordings and lets an active capture finish. New captures can start when usage falls below the limit.
+
+Each retained row shows the exact recording ID, managed generation when known, age since finalization, size and state. Project names are omitted when the broker cannot verify attribution. Select one or more finalized recordings, review the estimated space and confirm deletion. The broker rejects changed or expired selections and protects active captures and transfers. A committed deletion resumes after a broker restart. Confirmation pages expire after five minutes and require a fresh review after restarting the broker.
+
+Broker copies expire after 24 hours. A transfer already in progress can finish and the broker can then reclaim the expired copy. A broker restart retires interrupted capture state and preserves other committed recordings until their ordinary expiry or explicit deletion. The Web administrator can inspect storage metadata and retire broker copies. Viewing and downloading video still require the exact issuing MCP credential and its current permissions. Private exports, screenshots, composed videos and LAN gallery copies are independent files with their own lifecycle.
 
 ## Authority, lifecycle and troubleshooting
 

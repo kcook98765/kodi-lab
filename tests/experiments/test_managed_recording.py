@@ -7,6 +7,7 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 from threading import Thread
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -14,7 +15,13 @@ import pytest
 from kodi_lab.managed.broker import Broker, BrokerClient
 from kodi_lab.managed.controller import Controller
 from kodi_lab.managed.protocol import Document, Refusal
-from kodi_lab.managed.recording import Capture, CaptureBinding, Recordings
+from kodi_lab.managed.recording import (
+    FREE_RESERVE,
+    RETAIN_SECONDS,
+    Capture,
+    CaptureBinding,
+    Recordings,
+)
 
 ACTOR = str(uuid4())
 CREDENTIAL = str(uuid4())
@@ -44,6 +51,15 @@ def binding() -> CaptureBinding:
     return CaptureBinding("omega", "id", "start", "image", "profile", lambda: "profile")
 
 
+def create_recording(recordings: Recordings) -> str:
+    recording = str(recordings.start(IDENTITY, 2, 10, binding)["recording"])
+    recordings.request(IDENTITY, recording, "stop")
+    assert recordings.worker is not None
+    recordings.worker.join(5)
+    assert recordings.request(IDENTITY, recording, "status")["state"] == "ready"
+    return recording
+
+
 def test_recording_exact_authority_and_private_storage(recordings: Recordings) -> None:
     recording = recordings.start(IDENTITY, 2, 10, binding)["recording"]
     wrong_credential = (ACTOR, str(uuid4()))
@@ -57,14 +73,16 @@ def test_recording_exact_authority_and_private_storage(recordings: Recordings) -
     assert recordings.request(IDENTITY, recording, "stop")["state"] == "finalizing"
     assert recordings.worker is not None
     recordings.worker.join(5)
-    with pytest.raises(Refusal, match="managed_recording_not_found"):
-        recordings.open_artifact(wrong_credential, recording)
+    with (
+        pytest.raises(Refusal, match="managed_recording_not_found"),
+        recordings.open_artifact(wrong_credential, recording),
+    ):
+        pytest.fail("Different credential downloaded the recording")
     result = recordings.request(IDENTITY, recording, "status")
     assert result["state"] == "ready"
     assert result["sha256"] == hashlib.sha256(PAYLOAD).hexdigest()
     reopened = Recordings(recordings.root)
-    stream, metadata = reopened.open_artifact(IDENTITY, recording)
-    with stream:
+    with reopened.open_artifact(IDENTITY, recording) as (stream, metadata):
         assert stream.read() == PAYLOAD
     assert metadata == result
     assert reopened.request(IDENTITY, recording, "delete") == {"state": "deleted"}
@@ -72,14 +90,7 @@ def test_recording_exact_authority_and_private_storage(recordings: Recordings) -
 
 
 def test_retains_eight_recordings_and_refuses_a_ninth(recordings: Recordings) -> None:
-    retained = []
-    for _ in range(8):
-        recording = str(recordings.start(IDENTITY, 2, 10, binding)["recording"])
-        recordings.request(IDENTITY, recording, "stop")
-        assert recordings.worker is not None
-        recordings.worker.join(5)
-        assert recordings.request(IDENTITY, recording, "status")["state"] == "ready"
-        retained.append(recording)
+    retained = [create_recording(recordings) for _ in range(8)]
 
     with pytest.raises(Refusal, match="managed_recording_artifact_limit"):
         recordings.start(IDENTITY, 2, 10, binding)
@@ -87,8 +98,7 @@ def test_retains_eight_recordings_and_refuses_a_ninth(recordings: Recordings) ->
     reopened = Recordings(recordings.root)
     try:
         for recording in retained:
-            stream, metadata = reopened.open_artifact(IDENTITY, recording)
-            with stream:
+            with reopened.open_artifact(IDENTITY, recording) as (stream, metadata):
                 assert stream.read() == PAYLOAD
             assert metadata["sha256"] == hashlib.sha256(PAYLOAD).hexdigest()
     finally:
@@ -128,9 +138,111 @@ def test_broker_stream_is_bounded_and_requires_exact_credential(
                     pytest.fail("A different credential downloaded the recording")
             async with client.download(ACTOR, CREDENTIAL, recording) as (reader, size):
                 assert await reader.readexactly(size) == PAYLOAD
+                with pytest.raises(Refusal, match="managed_recording_in_use"):
+                    recordings.review_retirement([recording])
+                with pytest.raises(Refusal, match="managed_recording_in_use"):
+                    recordings.request(IDENTITY, recording, "delete")
 
         try:
             asyncio.run(download())
         finally:
             broker.shutdown()
             server.join(5)
+
+
+def test_capacity_lowering_preserves_active_and_retained_artifacts(
+    recordings: Recordings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = create_recording(recordings)
+    active = recordings.start(IDENTITY, 2, 10, binding)["recording"]
+    recordings.set_capacity("1")
+    view = recordings.inventory()
+    assert (view["used"], view["available"], view["active"]["generation"]) == (
+        1,
+        0,
+        "omega",
+    )
+    assert view["blocked"] == "managed_recording_busy"
+    with pytest.raises(Refusal, match="managed_recording_in_use"):
+        recordings.review_retirement([active])
+    recordings.request(IDENTITY, active, "stop")
+    assert recordings.worker is not None
+    recordings.worker.join(5)
+    reopened = Recordings(recordings.root)
+    view = reopened.inventory()
+    assert (view["used"], view["available"], view["retained_bytes"]) == (
+        2,
+        0,
+        2 * len(PAYLOAD),
+    )
+    assert view["blocked"] == "managed_recording_artifact_limit"
+    assert [row["recording"] for row in view["recordings"]] == [active, first]
+    for invalid in ["0", "33", "-1", "1.0", "\uff19", " 1 "]:
+        with pytest.raises(Refusal, match="invalid_recording_capacity"):
+            reopened.set_capacity(invalid)
+    assert reopened.inventory()["capacity"] == 1
+    _, identities = reopened.review_retirement([first, active])
+    reopened.execute_retirement(identities)
+    monkeypatch.setattr(
+        "kodi_lab.managed.recording.shutil.disk_usage",
+        lambda _path: SimpleNamespace(free=FREE_RESERVE),
+    )
+    assert reopened.inventory()["blocked"] == "managed_recording_storage_limit"
+    with pytest.raises(Refusal, match="managed_recording_storage_limit"):
+        reopened.start(IDENTITY, 2, 10, binding)
+
+
+def test_stale_batch_cannot_delete_other_recordings(recordings: Recordings) -> None:
+    first, second = [create_recording(recordings) for _ in range(2)]
+    _, identities = recordings.review_retirement([first, second])
+    recordings.request(IDENTITY, second, "delete")
+    with pytest.raises(Refusal, match="managed_recording_not_found"):
+        recordings.execute_retirement(identities)
+    assert recordings.request(IDENTITY, first, "status")["state"] == "ready"
+
+
+def test_retirement_recovers_after_first_receipt_is_removed(
+    recordings: Recordings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, second, kept = [create_recording(recordings) for _ in range(3)]
+    video = recordings.root / (first + ".mp4")
+    _, identities = recordings.review_retirement([first, second])
+    unlink = Path.unlink
+
+    def interrupt(path: Path, missing_ok: bool = False) -> None:
+        if path == video:
+            raise OSError("interrupted retirement")
+        unlink(path, missing_ok=missing_ok)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(Path, "unlink", interrupt)
+        with pytest.raises(OSError, match="interrupted retirement"):
+            recordings.execute_retirement(identities)
+    assert video.exists()
+    assert not video.with_suffix(".json").exists()
+    assert (recordings.root / (second + ".json")).exists()
+    restarted = Recordings(recordings.root)
+    assert not restarted.retirement.exists()
+    assert not video.exists()
+    assert not (recordings.root / (second + ".mp4")).exists()
+    assert [row["recording"] for row in restarted.inventory()["recordings"]] == [kept]
+
+
+def test_ttl_defers_physical_cleanup_during_transfer(recordings: Recordings) -> None:
+    recording = create_recording(recordings)
+    _, identities = recordings.review_retirement([recording])
+    receipt = recordings.root / (recording + ".json")
+    with recordings.open_artifact(IDENTITY, recording) as (stream, _):
+        with pytest.raises(Refusal, match="managed_recording_in_use"):
+            recordings.execute_retirement(identities)
+        expired_at = time.time() - RETAIN_SECONDS - 1
+        os.utime(receipt, (expired_at, expired_at))
+        recordings.next_cleanup = 0
+        recordings.cleanup()
+        assert receipt.exists()
+        assert stream.read() == PAYLOAD
+        with pytest.raises(Refusal, match="managed_recording_not_found"):
+            recordings.request(IDENTITY, recording, "status")
+    recordings.next_cleanup = 0
+    recordings.cleanup()
+    assert not receipt.exists()

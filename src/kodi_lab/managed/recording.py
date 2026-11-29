@@ -7,10 +7,11 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import time
-from collections.abc import Callable
-from contextlib import suppress
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,11 +21,12 @@ from typing import BinaryIO
 from uuid import uuid4
 
 from .protocol import Document, Refusal
-from .runtime import DOCKER, atomic
+from .runtime import DOCKER, atomic, sync_dir
 from .x11_recording import HEIGHT, LEASE_SECONDS, WIDTH
 
 MAX_BYTES = 64 * 1024**2
-MAX_ARTIFACTS = 8
+DEFAULT_RECORDING_CAPACITY = 8
+MAX_RECORDING_CAPACITY = 32
 RETAIN_SECONDS = 24 * 60 * 60
 FREE_RESERVE = 2 * 1024**3
 AUTHORITY_SECONDS = 6
@@ -73,6 +75,9 @@ class Recordings:
         self.latest: Capture | None = None
         self.worker: Thread | None = None
         self.lock = Lock()
+        self.quota = self.root / "capacity"
+        self.retirement = self.root / ".retirement"
+        self.transfers: set[str] = set()
         self.closed = False
         self.next_cleanup = 0.0
         self.root.mkdir(mode=0o700, exist_ok=True)
@@ -82,28 +87,182 @@ class Recordings:
         self._retire_encoders()
         # A process restart invalidates all running leases. Recover only
         # artifacts with a committed receipt and their original checksum.
+        self._resume_retirement()
         for entry in self.root.iterdir():
-            if (
-                entry.name.startswith(".stage-")
-                or entry.suffix == ".part"
-                or (entry.suffix == ".mp4" and not entry.with_suffix(".json").is_file())
+            if entry.name.startswith(".stage-") or (
+                RECORDING_ID.fullmatch(entry.stem)
+                and (
+                    entry.suffix == ".part"
+                    or (
+                        entry.suffix == ".mp4"
+                        and not entry.with_suffix(".json").is_file()
+                    )
+                )
             ):
                 entry.unlink()
         self.cleanup()
+
+    def _capacity(self) -> int:
+        try:
+            return recording_capacity(self.quota.read_text())
+        except FileNotFoundError:
+            return DEFAULT_RECORDING_CAPACITY
+        except (OSError, ValueError, Refusal):
+            raise Refusal("managed_recording_quota_unavailable") from None
+
+    def set_capacity(self, value: str) -> Document:
+        capacity = recording_capacity(value)
+        with self.lock:
+            atomic(self.quota, str(capacity).encode("ascii"))
+        return {"capacity": capacity}
+
+    def _receipts(self) -> list[Path]:
+        return [
+            path
+            for path in self.root.glob("*.json")
+            if RECORDING_ID.fullmatch(path.stem)
+        ]
 
     def cleanup(self) -> None:
         with self.lock:
             self._cleanup()
 
     def _cleanup(self) -> None:
+        self._resume_retirement()
         now = time.time()
         if now < self.next_cleanup:
             return
-        for receipt in self.root.glob("*.json"):
-            if now - receipt.stat().st_mtime >= RETAIN_SECONDS:
-                receipt.unlink()
-                receipt.with_suffix(".mp4").unlink(missing_ok=True)
+        for receipt in self._receipts():
+            if (
+                receipt.stem not in self.transfers
+                and not self._capturing(receipt.stem)
+                and now - receipt.lstat().st_mtime >= RETAIN_SECONDS
+            ):
+                self._retire([receipt.stem])
         self.next_cleanup = now + 60
+
+    def _capturing(self, recording: str) -> bool:
+        return self.active is not None and self.active.data["recording"] == recording
+
+    def _resume_retirement(self) -> None:
+        # The single committed intent authorizes replay after an interruption.
+        # Finish removing its files before clearing it or reusing their slots.
+        try:
+            recordings = recording_selection(self.retirement.read_text())
+        except FileNotFoundError:
+            return
+        except (ValueError, Refusal):
+            raise Refusal("managed_recording_retirement_unavailable") from None
+        for recording in recordings:
+            (self.root / (recording + ".json")).unlink(missing_ok=True)
+            (self.root / (recording + ".mp4")).unlink(missing_ok=True)
+        sync_dir(self.root)
+        self.retirement.unlink()
+        sync_dir(self.root)
+
+    def _retire(self, recordings: list[str]) -> None:
+        self._resume_retirement()
+        atomic(self.retirement, ",".join(recordings).encode("ascii"))
+        self._resume_retirement()
+
+    def _blocked(self, used: int, capacity: int) -> str | None:
+        if self.closed or self.active is not None:
+            return "managed_recording_busy"
+        if used >= capacity:
+            return "managed_recording_artifact_limit"
+        if shutil.disk_usage(self.root).free < FREE_RESERVE + MAX_BYTES:
+            return "managed_recording_storage_limit"
+        return None
+
+    def inventory(self) -> Document:
+        with self.lock:
+            self._cleanup()
+            receipts = sorted(
+                self._receipts(),
+                key=lambda receipt: receipt.lstat().st_mtime_ns,
+                reverse=True,
+            )
+            capacity = self._capacity()
+            rows = [self._row(receipt) for receipt in receipts]
+            active = self.active
+            return {
+                "recordings": rows,
+                "active": (
+                    {key: active.data[key] for key in ("state", "generation")}
+                    if active is not None
+                    else None
+                ),
+                "capacity": capacity,
+                "used": len(rows),
+                "available": max(0, capacity - len(rows) - int(active is not None)),
+                "retained_bytes": sum(row["bytes"] for row in rows),
+                "payload_limit": capacity * MAX_BYTES,
+                "blocked": self._blocked(len(rows), capacity),
+            }
+
+    def _row(self, receipt: Path) -> Document:
+        recording = receipt.stem
+        created = receipt.lstat().st_mtime
+        size = 0
+        try:
+            entry = receipt.with_suffix(".mp4").lstat()
+            if stat.S_ISREG(entry.st_mode):
+                size = entry.st_size
+            _, result, _, _ = self._read_artifact(recording)
+            generation = result["generation"]
+            state = "transferring" if recording in self.transfers else "ready"
+        except (Refusal, OSError, KeyError):
+            generation = None
+            state = (
+                "expired" if time.time() - created >= RETAIN_SECONDS else "unavailable"
+            )
+        if recording in self.transfers:
+            state = "transferring"
+        elif self._capturing(recording):
+            state = "finalizing"
+        return {
+            "recording": recording,
+            "created_at": datetime.fromtimestamp(created, UTC).strftime(
+                "%Y-%m-%d %H:%M:%S UTC"
+            ),
+            "age_minutes": max(0, int((time.time() - created) / 60)),
+            "bytes": size,
+            "state": state,
+            "generation": generation,
+        }
+
+    def review_retirement(
+        self, recordings: list[str]
+    ) -> tuple[list[Document], dict[str, str]]:
+        with self.lock:
+            self._cleanup()
+            rows = []
+            identities = {}
+            for recording in recordings:
+                identities[recording] = self._retirement_identity(recording)
+                rows.append(self._row(self.root / (recording + ".json")))
+            return rows, identities
+
+    def execute_retirement(self, identities: Mapping[str, str]) -> Document:
+        with self.lock:
+            self._cleanup()
+            for recording, expected in identities.items():
+                if self._retirement_identity(recording) != expected:
+                    raise Refusal("managed_recording_not_found")
+            self._retire(list(identities))
+            return {"deleted": len(identities)}
+
+    def _retirement_identity(self, recording: str) -> str:
+        self._protect(recording)
+        path, _, _, receipt = self._read_artifact(recording)
+        entry = path.lstat()
+        return hashlib.sha256(
+            receipt + f":{entry.st_dev}:{entry.st_ino}:{entry.st_ctime_ns}".encode()
+        ).hexdigest()
+
+    def _protect(self, recording: str) -> None:
+        if self._capturing(recording) or recording in self.transfers:
+            raise Refusal("managed_recording_in_use")
 
     def start(
         self,
@@ -116,10 +275,8 @@ class Recordings:
             if self.closed or self.active is not None:
                 raise Refusal("managed_recording_busy")
             self._cleanup()
-            if len(list(self.root.glob("*.json"))) >= MAX_ARTIFACTS:
-                raise Refusal("managed_recording_artifact_limit")
-            if shutil.disk_usage(self.root).free < FREE_RESERVE + MAX_BYTES:
-                raise Refusal("managed_recording_storage_limit")
+            if blocked := self._blocked(len(self._receipts()), self._capacity()):
+                raise Refusal(blocked)
             if self.encoder_image is not None:
                 self._retire_encoders()
             binding = bind()
@@ -178,9 +335,9 @@ class Recordings:
                 capture.authority_until = time.monotonic() + AUTHORITY_SECONDS
                 return {"state": "active"}
             if operation == "delete":
-                path, _ = self._artifact(identity, recording)
-                path.with_suffix(".json").unlink()
-                path.unlink(missing_ok=True)
+                self._artifact(identity, recording)
+                self._protect(recording)
+                self._retire([recording])
                 return {"state": "deleted"}
             latest = self.latest
             if (
@@ -198,31 +355,61 @@ class Recordings:
     def _artifact(
         self, identity: tuple[str, str], recording: str
     ) -> tuple[Path, Document]:
+        self._resume_retirement()
+        path, result, owner, _ = self._read_artifact(recording)
+        if owner != identity:
+            raise Refusal("managed_recording_not_found")
+        return path, result
+
+    def _read_artifact(
+        self, recording: str
+    ) -> tuple[Path, Document, tuple[str, ...], bytes]:
         if not RECORDING_ID.fullmatch(recording):
             raise Refusal("invalid_arguments")
         receipt = self.root / (recording + ".json")
         try:
-            if time.time() - receipt.stat().st_mtime >= RETAIN_SECONDS:
+            entry = receipt.lstat()
+            if (
+                not stat.S_ISREG(entry.st_mode)
+                or time.time() - entry.st_mtime >= RETAIN_SECONDS
+            ):
                 raise ValueError
-            data = json.loads(receipt.read_bytes())
-            if tuple(data["identity"]) != identity:
+            raw = receipt.read_bytes()
+            data = json.loads(raw)
+            owner = tuple(data["identity"])
+            if len(owner) != 2 or not all(isinstance(value, str) for value in owner):
                 raise ValueError
             result: Document = data["result"]
             path = receipt.with_suffix(".mp4")
-            if path.stat().st_size != result["bytes"]:
+            entry = path.lstat()
+            if (
+                not stat.S_ISREG(entry.st_mode)
+                or not 0 < entry.st_size == result["bytes"] <= MAX_BYTES
+                or result["state"] != "ready"
+                or result["recording"] != recording
+            ):
                 raise ValueError
         except (OSError, ValueError, KeyError, TypeError) as error:
             raise Refusal("managed_recording_not_found") from error
-        return path, result
+        return path, result, owner, raw
 
+    @contextmanager
     def open_artifact(
         self,
         identity: tuple[str, str],
         recording: str,
-    ) -> tuple[BinaryIO, Document]:
+    ) -> Iterator[tuple[BinaryIO, Document]]:
         with self.lock:
             path, result = self._artifact(identity, recording)
-            return path.open("rb"), result
+            self._protect(recording)
+            file = path.open("rb")
+            self.transfers.add(recording)
+        try:
+            with file:
+                yield file, result
+        finally:
+            with self.lock:
+                self.transfers.remove(recording)
 
     def close(self) -> None:
         with self.lock:
@@ -495,6 +682,23 @@ class Recordings:
                 with suppress(BlockingIOError, BrokenPipeError):
                     sampler.stdin.write(b"+")
                 check_at = now + 2
+
+
+def recording_capacity(raw: str) -> int:
+    if re.fullmatch(r"[0-9]{1,2}", raw) and 1 <= int(raw) <= MAX_RECORDING_CAPACITY:
+        return int(raw)
+    raise Refusal("invalid_recording_capacity")
+
+
+def recording_selection(raw: str) -> list[str]:
+    recordings = raw.split(",")
+    if (
+        len(recordings) > MAX_RECORDING_CAPACITY
+        or len(set(recordings)) != len(recordings)
+        or any(not RECORDING_ID.fullmatch(recording) for recording in recordings)
+    ):
+        raise Refusal("invalid_recording_selection")
+    return recordings
 
 
 def encoder_metadata(encoder: subprocess.Popen[bytes]) -> bytes:

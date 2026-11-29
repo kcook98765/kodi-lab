@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% set nav_section = "managed" %}
+{% block title %}Review recording deletion · Kodi Lab{% endblock %}
+{% block content %}
+<h1>Review recording deletion</h1>
+<p>Delete {{ review.recordings | length }} broker {{ "copy" if review.recordings | length == 1 else "copies" }} and reclaim approximately {{ byte_size(review.retained_bytes) }}. Independent exports, composed videos and LAN gallery copies stay in their own locations.</p>
+<ul>
+  {% for row in review.recordings %}
+  <li><code>{{ row.recording[:8] }}</code> · {{ row.generation | capitalize if row.generation else "Unknown" }} · {{ row.created_at }} · {{ byte_size(row.bytes) }}</li>
+  {% endfor %}
+</ul>
+<form method="post" action="/storage-maintenance/recordings/delete#recording-storage">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="token" value="{{ review.token }}">
+  <label><input type="checkbox" name="confirmed" value="yes" required> Confirm permanent deletion of the selected broker copies</label>
+  <button type="submit">Delete selected recordings</button>
+  <a href="/storage-maintenance#recording-storage">Cancel</a>
+</form>
+{% endblock %}
