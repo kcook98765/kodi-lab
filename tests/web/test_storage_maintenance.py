@@ -234,7 +234,7 @@ def test_web_confirmation_origin_csrf_and_exact_broker_scope(
     page = client.get("/storage-maintenance/review")
     assert page.status_code == 200
     assert "Current index references (1)" in page.text
-    assert "ZIP SHA-256 " + ("c" * 64) in page.text
+    assert f"ZIP SHA-256 <code>{'c' * 64}</code>" in page.text
     assert "Confirm removal of this feed copy" in page.text
     assert "Verified duplicate" in page.text
     assert len(calls) == 1
