@@ -18,7 +18,7 @@ The default login is `http://127.0.0.1:18100/login`. Local agents use `http://12
 ## Prepare Kodi and develop
 
 1. In **Kodi Runtimes**, acquire a reviewed Kodi version. Start with Omega 21.3. The [runtime matrix and limits](docs/MANAGED-V2-FRESH-INSTALL.md#reviewed-runtimes) also cover Nexus 20.5, legacy Matrix 19.5 and development-preview Piers 22.0 RC2.
-2. In **Managed Kodi**, choose the version, select **Prepare**, then **Start**. The broker prepares the independent working profile and authenticated Narrow Bridge. Use **View Screen** for view-only noVNC and **Take Control** for human input.
+2. In **Managed Kodi**, choose the version, select **Prepare**, then **Start**. The broker prepares the independent working profile and authenticated Narrow Bridge. Use **View** for passive noVNC and **Take Control** for human input.
 3. In **Agents**, create a credential with **Trusted Managed Lab** for a coding agent. An agent acquires the shared owner, then chooses a prepared generation. Each version retains one working profile. Only one managed Kodi can run at a time.
 4. Use the [Toolkit and OpenCode setup](https://github.com/kcook98765/kodi-agent-toolkit) to validate and admit a ZIP with one bounded file transfer. Provision the [reviewed dependency catalog](docs/MANAGED-V2-FRESH-INSTALL.md#approve-dependencies-for-native-installs), then request native installation with the exact approved digest. Kodi resolves dependencies. Execute the add-on and verify fresh logs or observed behavior.
 5. For ordinary edits, deploy directly from the private workspace. Stop Kodi before direct deployment, then Start and test. Save a named snapshot for a stopped environment you want to reuse. Stop and release the owner when done.
