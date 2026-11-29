@@ -71,12 +71,13 @@ Managed networking stays under its existing administrator control.
 
 ## Administrator and agent workflow
 
-On Claw itself open `http://127.0.0.1:18100/credential-vault`. From a different
-computer with existing SSH access to Claw, run this command and keep it open.
-Use your trusted SSH host key and existing SSH account.
+On the Lab host, open `http://127.0.0.1:18100/credential-vault`. For remote
+access to a loopback installation, use your existing SSH account and verify
+the host key. Replace `LAB_SSH_USER` and `LAB_HOST` below with that account
+and the Lab host's address, then keep the command running.
 
 ```sh
-ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:18188:127.0.0.1:18100 kyle@claw.home.arpa
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:18188:127.0.0.1:18100 LAB_SSH_USER@LAB_HOST
 ```
 
 Open `http://127.0.0.1:18188/credential-vault` on that computer and sign in as
