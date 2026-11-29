@@ -11,6 +11,7 @@ from kodi_lab.managed.protocol import Refusal, validate
 from kodi_lab.managed.runtime import Runtime
 from kodi_lab.runtime.flathub_omega import OMEGA_FLATHUB_DIGEST
 from kodi_lab.runtime.ostree_assembly import load_assembly_assets
+from kodi_lab.runtime.recipes import load_inactive_ostree_recipe
 
 
 def test_default_and_unreviewed_display_requests(tmp_path: Path) -> None:
@@ -50,14 +51,20 @@ def test_flathub_hd_is_limited_to_exact_installed_omega_recipe(
     pin = tmp_path / "runtime-pin"
     pin.write_text(f"sha256:{'b' * 64}")
     (tmp_path / "runtime").mkdir(mode=0o700)
-    runtime = Runtime(tmp_path / "runtime", reviewed_image=pin)
-    inspect_image = Mock(return_value=f"{runtime.image} {OMEGA_FLATHUB_DIGEST}")
+    runtime = Runtime(
+        tmp_path / "runtime", reviewed_image=pin, omega_flathub_pilot=True
+    )
+    image_label = load_inactive_ostree_recipe("21.3").digest
+    inspect_image = Mock(return_value=f"{runtime.image} {image_label}")
     monkeypatch.setattr("kodi_lab.managed.runtime.docker", inspect_image)
     flags, command = runtime.display_arguments(hd_launch.HD)
     assert flags[-1] == "/usr/bin/python3"
     assert command == ["-I", "-B", hd_launch.BOOTSTRAP, "flathub-omega"]
     assert runtime.display_arguments(hd_launch.STANDARD) == ([], [])
-    inspect_image.return_value = f"sha256:{'a' * 64} {OMEGA_FLATHUB_DIGEST}"
+    inspect_image.return_value = f"{runtime.image} {OMEGA_FLATHUB_DIGEST}"
+    with pytest.raises(Refusal, match="managed_display_unsupported"):
+        runtime.display_arguments(hd_launch.HD)
+    inspect_image.return_value = f"sha256:{'a' * 64} {image_label}"
     with pytest.raises(Refusal, match="managed_display_unsupported"):
         runtime.display_arguments(hd_launch.HD)
 
