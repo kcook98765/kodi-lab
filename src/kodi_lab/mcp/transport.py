@@ -1048,8 +1048,8 @@ def build_mcp_http_transport(
         "managed_recording_start": (
             'Record the authorized native display. Choose preset="development" '
             '(default, 640x360 at 2 FPS) or preset="demonstration" (640x360 at 5 FPS). '
-            "On a supported 1280x720 display, use hd-demonstration (10 FPS) "
-            "or hd-demonstration-5 (5 FPS) for up to 600 seconds. "
+            "On a supported 1280x720 display, use hd-demonstration (5 FPS) "
+            "for up to 600 seconds. "
             "An explicit legacy fps argument is accepted on its own "
             "for standard displays."
         ),

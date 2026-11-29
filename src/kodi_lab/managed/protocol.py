@@ -27,8 +27,7 @@ RECORDING_TOOLS = {
 RECORDING_PRESETS = {
     "development": "2",
     "demonstration": "5",
-    "hd-demonstration": "10",
-    "hd-demonstration-5": "5",
+    "hd-demonstration": "5",
 }
 RECORDING_RATES = frozenset({"2", "5"})
 

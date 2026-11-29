@@ -61,9 +61,8 @@ client can use `managed_start` with `display="1280x720"` for the selected
 generation. Another running incarnation stays in place. If your target image
 does not have a reviewed HD contract, use its standard display.
 
-Start recording with `preset="hd-demonstration"` for 10 FPS or
-`preset="hd-demonstration-5"` for 5 FPS. Both require an active native HD
-display. Web recording picks the corresponding HD quality from the current
+Start recording with `preset="hd-demonstration"` for 5 FPS. An active native
+HD display is required. Web recording picks the HD quality from the current
 incarnation. HD limits each segment to 600 seconds and keeps the 64 MiB
 per-file cap, recording-slot quota, retention time and disk reserve.
 HD timing receipts include the number of source frames and the encoder's

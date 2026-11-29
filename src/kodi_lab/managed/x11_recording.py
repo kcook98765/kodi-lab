@@ -18,7 +18,7 @@ MAX_SECONDS = 1800
 MAX_HD_SECONDS = 600
 SETTINGS = {
     "640x360": ((640, 360), frozenset({2, 5})),
-    "1280x720": ((1280, 720), frozenset({5, 10})),
+    "1280x720": ((1280, 720), frozenset({5})),
 }
 
 

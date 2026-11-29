@@ -374,7 +374,7 @@ class Broker(socketserver.ThreadingUnixStreamServer):
 
 
 def recording_display(preset: str | None) -> str:
-    if preset in {"hd-demonstration", "hd-demonstration-5"}:
+    if preset == "hd-demonstration":
         return hd_launch.HD
     return hd_launch.STANDARD
 
