@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from xml.etree import ElementTree as ET
@@ -402,3 +405,53 @@ def test_publication_refuses_when_space_cannot_be_observed(
     with pytest.raises(Refusal, match="disk_headroom_unavailable"):
         site.packages.publish(package)
     assert not path_for(site, package).exists()
+
+
+def test_repeated_workspace_packaging_reuses_exact_approval(site: Controller) -> None:
+    original = site.packages.approve(archive("1.0.0"))
+    site.packages.open_workspace(original.digest)
+    source = site.packages.workspaces / original.id / "default.py"
+    first = site.packages.workspace_package(original.id)
+    canonical = site.packages.approved / (first.digest + ".zip")
+    identity = canonical.stat().st_ino
+    os.utime(source, (1700000000, 1700000000))
+    second = site.packages.workspace_package(original.id)
+    assert second.digest == first.digest
+    assert canonical.stat().st_ino == identity
+    source.write_text("print('second revision')")
+    changed = site.packages.workspace_package(original.id)
+    assert changed.version == first.version and changed.digest != first.digest
+    assert site.packages.get(first.digest).data == first.data
+    assert site.packages.get(original.digest).data == original.data
+
+
+def test_interrupted_approval_leaves_no_named_tmpfile(site: Controller) -> None:
+    if not hasattr(os, "O_TMPFILE"):
+        pytest.skip("Linux O_TMPFILE is required")
+    try:
+        probe = os.open(site.packages.approved, os.O_TMPFILE | os.O_WRONLY, 0o600)
+    except OSError:
+        pytest.skip("test filesystem lacks O_TMPFILE")
+    else:
+        os.close(probe)
+    source = site.omega.root / "source.zip"
+    source.write_bytes(archive("1.0.0"))
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import os,sys; from pathlib import Path; "
+            "from kodi_lab.managed.packages import Packages; "
+            "os.link = lambda *args, **kw: os._exit(73); "
+            "Packages(Path(sys.argv[1]), Path(sys.argv[1])).approve("
+            "Path(sys.argv[2]).read_bytes())",
+            str(site.omega.root),
+            str(source),
+        ],
+        check=False,
+        timeout=10,
+    )
+    assert result.returncode == 73
+    assert not list(site.packages.approved.iterdir())
+    approved = site.packages.approve(source.read_bytes())
+    assert site.packages.get(approved.digest).data == source.read_bytes()

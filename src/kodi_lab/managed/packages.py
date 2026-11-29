@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import errno
 import hashlib
 import io
 import json
@@ -17,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 from xml.etree import ElementTree as ET
-from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
+from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile, ZipInfo
 
 from kodi_lab.package_hygiene import has_vcs_admin_component
 
@@ -242,6 +243,59 @@ def workspace_files(root: Path) -> list[tuple[str, Path]]:
     return result
 
 
+def _existing_approval(directory: int, name: str, data: bytes) -> bool:
+    try:
+        existing = os.open(
+            name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory
+        )
+    except FileNotFoundError:
+        return False
+    with os.fdopen(existing, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_size != len(data)
+            or stream.read(len(data) + 1) != data
+        ):
+            raise Refusal("package_digest_mismatch")
+    return True
+
+
+def _publish_approval(path: Path, data: bytes) -> None:
+    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        if _existing_approval(directory, path.name, data):
+            return
+        try:
+            fd = os.open(".", os.O_TMPFILE | os.O_WRONLY, 0o600, dir_fd=directory)
+        except OSError as error:
+            if error.errno not in (errno.EOPNOTSUPP, errno.EISDIR, errno.EINVAL):
+                raise
+            # Some backing filesystems do not support unnamed temporary files.
+            # The controller already serializes approval and workspace operations.
+            atomic(path, data)
+            return
+        # No directory entry exists during assembly. A killed publisher
+        # releases the inode when the descriptor closes.
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+            try:
+                os.link(
+                    f"/proc/self/fd/{stream.fileno()}",
+                    path.name,
+                    dst_dir_fd=directory,
+                    follow_symlinks=True,
+                )
+            except FileExistsError:
+                if not _existing_approval(directory, path.name, data):
+                    raise Refusal("package_approval_changed") from None
+        os.fsync(directory)
+    finally:
+        os.close(directory)
+
+
 class Packages:
     def __init__(
         self, root: Path, feed: Path, *, catalog_root: Path | None = None
@@ -255,7 +309,7 @@ class Packages:
     def approve(self, data: bytes) -> Package:
         """Operator intake for existing ZIPs and a captured approved repository ZIP."""
         pkg = read_zip(data)
-        atomic(self.approved / (pkg.digest + ".zip"), data)
+        _publish_approval(self.approved / (pkg.digest + ".zip"), data)
         return pkg
 
     def workspace_package(self, addon: str) -> Package:
@@ -270,7 +324,15 @@ class Packages:
             # Kodi's package reader expects a distinct top-level directory.
             archive.mkdir(addon)
             for name, path in files:
-                archive.write(path, addon + "/" + name)
+                # A checkout's mtimes are unrelated to the packaged source.
+                # Retain file mode and payload, with one fixed ZIP timestamp.
+                entry = ZipInfo.from_file(
+                    path, addon + "/" + name, strict_timestamps=False
+                )
+                entry.date_time = (1980, 1, 1, 0, 0, 0)
+                entry.compress_type = ZIP_DEFLATED
+                with path.open("rb") as source, archive.open(entry, "w") as target:
+                    shutil.copyfileobj(source, target)
         return self.approve(output.getvalue())
 
     def open_workspace(self, digest: str, replace: str = "false") -> dict[str, str]:
