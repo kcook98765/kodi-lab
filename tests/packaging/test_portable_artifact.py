@@ -41,7 +41,8 @@ def test_wheel_contains_current_web_migrations_and_cli(built_wheel: Path) -> Non
     root = Path(__file__).parents[2]
     with ZipFile(built_wheel) as archive:
         names = set(archive.namelist())
-        metadata = archive.read("kodi_lab-1.0.0rc1.dist-info/METADATA")
+        metadata = archive.read("kodi_lab-1.0.0rc2.dist-info/METADATA")
+        assert b"Version: 1.0.0rc2" in metadata
         assert b"License-Expression: MIT" in metadata
         assert b"License-File: LICENSE" in metadata
         assert (
@@ -56,7 +57,7 @@ def test_wheel_contains_current_web_migrations_and_cli(built_wheel: Path) -> Non
             b"Project-URL: Issues, https://github.com/kcook98765/kodi-lab/issues"
             in metadata
         )
-        assert "kodi_lab-1.0.0rc1.dist-info/licenses/LICENSE" in names
+        assert "kodi_lab-1.0.0rc2.dist-info/licenses/LICENSE" in names
         for path in (
             "kodi_lab/migrations/env.py",
             "kodi_lab/migrations/README.md",
@@ -69,7 +70,7 @@ def test_wheel_contains_current_web_migrations_and_cli(built_wheel: Path) -> Non
             "kodi_lab/host_bootstrap.py",
             "kodi_lab/remote_lifecycle.py",
             "kodi_lab/storage/packaged_migrations.py",
-            "kodi_lab-1.0.0rc1.dist-info/entry_points.txt",
+            "kodi_lab-1.0.0rc2.dist-info/entry_points.txt",
         ):
             assert path in names
         for tier in ("", "previous_", "retained_", "legacy_"):
@@ -116,7 +117,7 @@ def test_wheel_contains_current_web_migrations_and_cli(built_wheel: Path) -> Non
             == (root / "src/kodi_lab/web/templates/pair-kodi.html").read_bytes()
         )
         entry_points = archive.read(
-            "kodi_lab-1.0.0rc1.dist-info/entry_points.txt"
+            "kodi_lab-1.0.0rc2.dist-info/entry_points.txt"
         ).decode()
         assert "kodi-lab-admin = kodi_lab.admin_cli:main" in entry_points
         assert "kodi-lab-web = kodi_lab.web.run:main" in entry_points

@@ -1,8 +1,12 @@
-# Linux amd64 V1 local deployment candidate contract
+# Linux amd64 Alpha bundle contract
 
 The V1 bundle distributes Kodi Lab application images, the reviewed bridge
 1.1.35 ZIP, and three current reviewed runtime recipes. It distributes no Kodi binaries.
-The candidate is local and unpublished. `BUNDLE.json` records the exact source
+The proposed public release name is **Kodi Lab Alpha 1**. The package version
+and proposed Git tag are `1.0.0rc2` and `v1.0.0rc2`. Package ordering advances
+the earlier internal `1.0.0rc1` builds and retains `1.0.0` as the planned final
+version. Check source and bundle identities for upgrades.
+`BUNDLE.json` records the exact source
 Git commit/tree, application image identities, bridge artifact identity, recipe
 metadata, and every distributed file. `SHA256SUMS`
 covers each distributed file except itself. A checksum from the same untrusted
@@ -48,7 +52,7 @@ Its reviewed OSTree recipe, trust key, support closure and assembly assets are
 wheel resources rather than loose `runtime-recipes/` files. No Kodi executable
 or managed runtime image is bundled.
 
-Native Ubuntu 24.04 amd64 is the qualified baseline. Windows 11 uses the
+Ubuntu 24.04 amd64 is the Alpha baseline. Windows 11 has a
 maintained Ubuntu 24.04 WSL2/Docker Desktop Linux-engine installation path.
 [Windows acceptance #275](https://github.com/kcook98765/kodi-lab/issues/275#issuecomment-6870625793)
 passed fresh installation, Omega lifecycle/viewing/control, agent-owned development,
@@ -57,33 +61,21 @@ A changed successor-upgrade path needs its own Windows verification (#365).
 macOS and ARM64 hosts are not qualified. Historical private archive bootstrap
 resources are not release prerequisites.
 
-`0001_initial_release` is the initial database baseline. The supported forward
-chain runs from `0001_initial_release` through `0015_log_scan_capability`,
-`0016_reviewed_bridge_updates` and the current head,
-`0017_system_snapshot_capability`. Both sdist and wheel include this same
-migration tree; the
-[migration policy](https://github.com/kcook98765/kodi-lab/blob/main/migrations/README.md)
-describes each intermediate revision. Supported upgrades use the explicit administrator upgrade flow;
-ordinary Web startup requires the installed head and never migrates. Unsupported
-prerelease databases are refused; there is no conversion or stamping path.
-See the [migration policy](https://github.com/kcook98765/kodi-lab/blob/main/migrations/README.md).
+Fresh managed-v2 sites initialize at `0002_worker_replay`. Compatible older
+managed-v2 sites use the explicit administrator upgrade flow from
+`0001_foundation`. Ordinary Web startup requires the packaged head. The
+pre-alpha migration graph is historical and its databases have no supported
+conversion to the new foundation.
+[Migration policy](https://github.com/kcook98765/kodi-lab/blob/main/migrations/README.md)
 
-Managed profiles may be disposable or explicitly retained for per-version
-development. Retention keeps a container's writable profile when switching; it
-is not a backup. Provisioning creates a
-stopped container from an exact pinned runtime revision; stopping retains that
-container and its writable layer. Deprovisioning removes the container and
-layer while retaining the managed record and durable Kodi Lab state.
-**Reset permanently discards that version's writable Kodi profile**, settings and
-installed add-ons. Supported [clean Reset](https://github.com/kcook98765/kodi-lab/blob/main/docs/MANAGED-CLEAN-RESET.md) recreates a
-profile from the same approved cached image without applying a fixture. The older
-Advanced fixture-reset flow instead reapplies an assigned deterministic fixture.
-Snapshots provide bounded preservation, including the existing confirmed
-deletion/preservation policy. Retained profiles still use the container writable
-layer; deprovisioning removes that layer. There is no automatic profile
-reconstruction.
-External/production Kodi targets may be long-lived installations and remain
-under their separate registration, onboarding, and bridge policies.
+Each managed generation has one retained working profile and a pinned exact
+image. Stop retires the cleanly exited runtime container and retains the working
+profile. Recover working profile retains the profile after a verified abnormal
+exit and keeps the prior operation outcome. Reset replaces the profile with a
+clean baseline. Named snapshots preserve stopped profile contents and bind any
+selected sample pack and the original runtime image. External targets follow
+their independent registration and grants.
+[Managed lifecycle and recovery](https://github.com/kcook98765/kodi-lab/blob/main/docs/MANAGED-V2-FRESH-INSTALL.md)
 
 Kodi Lab installs from the bundle offline. First acquisition of a managed Kodi
 runtime needs the reviewed upstream packages and pinned base image unless
