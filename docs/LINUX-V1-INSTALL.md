@@ -355,23 +355,21 @@ V1. The [accepted Windows managed development workflow](https://github.com/kcook
 uses agent-owned projects without this host mount; arbitrary Windows directory
 sharing is a separate qualification claim.
 
-For a managed Lab with local development, include the overlay after the network
-overlay: `docker compose -f compose.release.yaml -f compose.lab.yaml -f
-compose.development.yaml --profile lab up -d --wait --no-build web broker`.
-Use this three-file command in place of the two-file Web/broker `up` commands
-below, and keep the same overlay list on restarts. To return to remote-only
+For a managed Lab with local development, include the development overlay:
+`docker compose -f compose.release.yaml -f compose.development.yaml
+--profile lab up -d --wait --no-build web broker`. Use this command for
+Web/broker startup below and keep the same overlay on restarts. To return to remote-only
 operation, stop Web and start it with only `compose.release.yaml`; the existing
 source records remain listed but registration and source-backed operations are
 unavailable.
 
 To start the Lab broker before any Kodi acquisition, create or verify its fixed
-network and attach Web to it. This still downloads no Kodi image:
+managed runtime network. This still downloads no Kodi image:
 
 ```sh
 docker compose -f compose.release.yaml --profile lab run --rm --no-deps \
   --entrypoint kodi-lab-runtime broker network-ensure
-docker compose -f compose.release.yaml stop web
-docker compose -f compose.release.yaml -f compose.lab.yaml --profile lab \
+docker compose -f compose.release.yaml --profile lab \
   up -d --wait --no-build web broker
 ```
 

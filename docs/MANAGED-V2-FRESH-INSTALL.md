@@ -20,6 +20,25 @@ the profile. Reset replaces it with a clean baseline. Stop the current instance
 before switching versions. Use **Release Control** when the agent should
 resume native input.
 
+### Recover a working profile after an abnormal exit
+
+Open **Managed Kodi** and select the affected generation. Wait for the
+current agent to release ownership. When **Recover working profile** is
+available, select it and keep the displayed receipt ID. Kodi Lab verifies
+the exited container and its working profile, records the original
+operation and native exit, then retires the exited container. The working
+profile, pinned runtime, named snapshots, sample-library selection and
+private recordings remain usable. Select **Start** to resume. After
+checking the profile, use **Stop** and **Snapshot Save** to create a new
+checkpoint if needed. Select **Release managed ownership** when you want
+the agent to acquire the environment.
+
+An interrupted operation remains recorded as unconfirmed. A running Kodi
+or mismatched identity requires separate diagnosis. Use **Reset** or
+**Snapshot Load** only when you intend to replace the working profile.
+Recovery receipts are held in private managed state. Treat the retained
+profile and its backups as sensitive if Kodi or an add-on stores credentials.
+
 Under **Agents**, issue credentials and explicitly enable Trusted Managed Lab.
 Agents use [bounded ZIP admission](MCP-TOOLS-AND-PERMISSIONS.md#managed-package-transfer), acquire exclusive use and call the native installer.
 For ordinary edits, stop Kodi, deploy from the private workspace, then start
@@ -227,12 +246,11 @@ reviewed runtime image separately. Keep these artifacts and their credentials
 private. See the [Credential Vault and recovery guide](CREDENTIAL-VAULT.md)
 for separate vault backup and credential-bearing profile handling.
 
-An unclean exit remains visible as `exited_unconfirmed`. For an identified
-exited container, explicitly choose Reset or load a compatible snapshot to
-replace the working profile. Both actions discard the old working profile,
-so preserve unsaved data before proceeding. Snapshot Load validates the
-snapshot before removing the exited container. A pending operation may still
-require an administrator to use Recover first.
+An unclean exit remains visible as `exited_unconfirmed`. Use
+[Recover working profile](#recover-a-working-profile-after-an-abnormal-exit)
+to continue with the verified stopped profile. Choose Reset or load a
+compatible snapshot only to replace a profile. Snapshot Load validates the
+snapshot before removing the exited container.
 
 ## Approve dependencies for native installs
 

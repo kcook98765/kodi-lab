@@ -1173,13 +1173,79 @@ class Runtime:
         for filename in ("state.json", "rpc"):
             (self.credentials / filename).unlink(missing_ok=True)
 
+    @staticmethod
+    def abnormal_exit(obj: Document) -> bool:
+        state = obj["State"]
+        exit_code = state.get("ExitCode")
+        return (
+            state.get("Running") is False
+            and state.get("Status") == "exited"
+            and type(exit_code) is int
+            and (exit_code != 0 or state.get("OOMKilled") is True)
+        )
+
+    def exit_evidence(self, obj: Document) -> Document:
+        if not self.abnormal_exit(obj):
+            raise Refusal("verified_abnormal_exit_required")
+        self.check_live_profile(obj)
+        profile_mounts = [mount for mount in obj["Mounts"] if mount["Type"] == "volume"]
+        if profile_mounts[0].get("Destination") != "/home/kodi/.kodi":
+            raise Refusal("live_profile_identity")
+        state = obj["State"]
+        identifier = obj["Id"]
+        if (
+            re.fullmatch(r"[0-9a-f]{64}", identifier) is None
+            or type(state["ExitCode"]) is not int
+            or type(state.get("OOMKilled")) is not bool
+            or not isinstance(state.get("FinishedAt"), str)
+            or not state["FinishedAt"]
+        ):
+            raise Refusal("verified_abnormal_exit_required")
+        slot = self.read_pointer()
+        profile = self.profile(slot).stat()
+        return {
+            "container": identifier,
+            "target": str(self.target),
+            "image": self.image,
+            "slot": slot,
+            "profile_device": profile.st_dev,
+            "profile_inode": profile.st_ino,
+            "exit_code": state["ExitCode"],
+            "oom_killed": state["OOMKilled"],
+            "finished_at": state["FinishedAt"],
+        }
+
+    def recover_exit(self, evidence: Document) -> None:
+        slot = self.read_pointer()
+        profile = self.require_volume(slot).stat()
+        if (
+            evidence.get("slot") != slot
+            or evidence.get("target") != str(self.target)
+            or evidence.get("image") != self.image
+            or evidence.get("profile_device") != profile.st_dev
+            or evidence.get("profile_inode") != profile.st_ino
+        ):
+            raise Refusal("exit_recovery_identity")
+        obj = self.inspect()
+        if obj is not None:
+            if self.exit_evidence(obj) != evidence:
+                raise Refusal("exit_recovery_identity")
+            docker("rm", obj["Id"])
+            if self.inspect() is not None:
+                raise Refusal("exit_recovery_identity")
+        # The durable exit receipt also permits retry after exact removal.
+        self.stop_audio()
+        for filename in ("state.json", "rpc"):
+            (self.credentials / filename).unlink(missing_ok=True)
+        sync_dir(self.credentials)
+
     def stop(self) -> Document:
         obj = self.inspect()
         stopped = None
         if obj is not None:
             self.check_live_profile(obj)
             if obj["State"]["Running"]:
-                self.checkpoint("runtime_quit_requested")
+                self.checkpoint("runtime_quit_requested", stop_container=obj["Id"])
                 self.rpc("Application.Quit")
                 wait_until(
                     lambda: self._has_exited(),
@@ -1191,6 +1257,9 @@ class Runtime:
         if obj is not None:
             if (
                 stopped is None
+                or stopped["Id"] != obj["Id"]
+                or stopped["State"]["Status"] != "exited"
+                or stopped["State"]["Running"]
                 or stopped["State"]["ExitCode"]
                 or stopped["State"]["OOMKilled"]
             ):

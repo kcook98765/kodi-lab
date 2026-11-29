@@ -757,6 +757,109 @@ def test_agent_can_explicitly_replace_exited_profile(
         )
 
 
+@pytest.mark.parametrize(
+    ("pending", "interrupt_event"),
+    [
+        (False, None),
+        (True, "abnormal_exit_recorded"),
+        (True, "abnormal_exit_container_retired"),
+    ],
+)
+def test_recover_abnormal_exit_preserves_profile_and_receipt(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    pending: bool,
+    interrupt_event: str | None,
+) -> None:
+    root = tmp_path / "trial"
+    root.mkdir(mode=0o700)
+    controller = Controller(root)
+    native = controller.runtime
+    slot = "a" * 32
+    native.pointer.write_text(slot)
+    profile = native.root / "volumes" / slot
+    (profile / "userdata").mkdir(parents=True)
+    settings = profile / "userdata/addon-settings.xml"
+    settings.write_text("<settings/>")
+    monkeypatch.setattr(Runtime, "image", property(lambda _: Volumes.image))
+    monkeypatch.setattr(native, "require_volume", native.profile)
+    monkeypatch.setattr(native, "ready", lambda: None)
+    container: Document = {
+        "Id": "b" * 64,
+        "State": {
+            "Status": "exited",
+            "Running": False,
+            "ExitCode": 137,
+            "OOMKilled": False,
+            "FinishedAt": "2026-11-29T10:00:00Z",
+        },
+        "Mounts": [
+            {
+                "Type": "volume",
+                "Name": native.volume(slot),
+                "Destination": "/home/kodi/.kodi",
+            }
+        ],
+    }
+    removed: list[str] = []
+
+    def remove_container(*args: str) -> str:
+        assert args == ("rm", container["Id"])
+        assert len(list(root.glob("exit-recovery-*.json"))) == 1
+        removed.append(args[1])
+        return ""
+
+    monkeypatch.setattr(native, "inspect", lambda: None if removed else container)
+    monkeypatch.setattr("kodi_lab.managed.runtime.docker", remove_container)
+    original: Document = {
+        "id": "c" * 32,
+        "name": "managed_stop",
+        "generation": "omega",
+        "state": "pending" if pending else "complete",
+        "event": "runtime_quit_requested" if pending else "refused",
+        "stop_container": container["Id"],
+        "error": "unclean_native_exit",
+    }
+    controller.write_operation(original)
+    with pytest.raises(Refusal, match="managed_admin_required"):
+        controller.perform("managed_recover", {}, actor=str(uuid4()))
+    container["Mounts"][0]["Destination"] = "/incorrect"
+    with pytest.raises(Refusal, match="live_profile_identity"):
+        controller.perform("managed_recover", {}, actor="admin")
+    assert controller.last_operation() == original
+    assert not removed
+    container["Mounts"][0]["Destination"] = "/home/kodi/.kodi"
+    assert controller.status()["abnormal_exit_recovery"] is True
+
+    if interrupt_event is not None:
+
+        def interrupt(event: str) -> None:
+            if event == interrupt_event:
+                raise RuntimeError("broker interrupted")
+
+        controller.interrupt = interrupt
+        with pytest.raises(RuntimeError, match="broker interrupted"):
+            controller.perform("managed_recover", {}, actor="admin")
+        with pytest.raises(Refusal, match="managed_recovery_required"):
+            controller.perform("managed_start", {}, actor="admin")
+        controller.interrupt = lambda _: None
+
+    result = controller.perform("managed_recover", {}, actor="admin")["result"]
+    assert isinstance(result, dict)
+    assert result["state"] == "profile_preserved"
+    assert result["completion"] == "unconfirmed"
+    assert result["native_exit_code"] == 137
+    receipt = root / f"exit-recovery-{result['recovery_receipt']}.json"
+    assert receipt.stat().st_mode & 0o777 == 0o600
+    saved = json.loads(receipt.read_text())
+    assert saved["previous_operation"] == original
+    assert saved["native_exit"]["slot"] == slot
+    assert saved["native_exit"]["image"] == Volumes.image
+    assert removed == [container["Id"]]
+    assert native.read_pointer() == slot and settings.read_text() == "<settings/>"
+    assert controller.status()["state"] == "stopped"
+
+
 def test_snapshot_strips_managed_rpc_password(tmp_path: Path) -> None:
     native = Volumes(tmp_path)
     userdata = native.source / "userdata"

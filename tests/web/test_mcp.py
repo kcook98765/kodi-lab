@@ -139,6 +139,32 @@ def _legacy_post(
     )
 
 
+def test_managed_tool_list_advertises_display_and_recording_presets(
+    client: TestClient,
+) -> None:
+    administration = _administration(client)
+    principal = administration.create_client(
+        display_name="Managed media schema",
+        preset_id=READ_ONLY_INSPECTION_PRESET_ID,
+        trusted_managed_lab=True,
+    )
+    credential = administration.issue_credential(principal.id)
+    response = _post(client, credential.token, "tools/list")
+    assert response.is_success
+    schemas = {
+        tool["name"]: tool["inputSchema"] for tool in response.json()["result"]["tools"]
+    }
+    start = schemas["managed_start"]["properties"]["display"]
+    assert start["enum"] == ["640x360", "1280x720"]
+    recording = schemas["managed_recording_start"]["properties"]
+    assert recording["preset"]["enum"] == [
+        "development",
+        "demonstration",
+        "hd-demonstration",
+    ]
+    assert recording["fps"]["enum"] == ["2", "5"]
+
+
 def test_external_target_list_is_unprobed_even_when_previously_verified_offline(
     client: TestClient,
     database: sessionmaker[Session],

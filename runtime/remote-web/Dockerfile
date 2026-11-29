@@ -1,4 +1,4 @@
-FROM python:3.12-slim-bookworm@sha256:392307d22300de8b5986851a12d9176dfc0fc073e65bf6523ebd7dcbeb23564e AS wheel-build
+FROM python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS wheel-build
 
 WORKDIR /build
 RUN python -m pip install --no-cache-dir uv==0.11.7 hatchling==1.29.0
@@ -11,7 +11,17 @@ RUN uv export --locked --no-dev --no-emit-project --format requirements-txt --ou
     && uv export --locked --no-dev --extra preview --no-emit-project --format requirements-txt --output-file /build/preview-requirements.txt >/dev/null \
     && uv build --wheel --no-build-isolation --out-dir /wheels
 
-FROM python:3.12-slim-bookworm@sha256:392307d22300de8b5986851a12d9176dfc0fc073e65bf6523ebd7dcbeb23564e AS installed-runtime
+FROM python:3.12.16-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS installed-runtime
+
+# These security updates postdate the pinned Bookworm base. Keep newer signed
+# versions eligible while rejecting a mirror with older packages.
+RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --only-upgrade \
+         libpam0g libpam-modules libpam-modules-bin libpam-runtime libzstd1 \
+    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libpam0g)" ge 1.5.2-6+deb12u3 \
+    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libzstd1)" ge 1.5.4+dfsg2-5+deb12u1 \
+    && rm -rf /var/lib/apt/lists/*
 
 ARG KODI_LAB_SOURCE_TREE=unknown
 ARG KODI_LAB_RELEASE_VERSION=unknown
