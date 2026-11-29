@@ -196,7 +196,8 @@ def test_web_recording_requires_authenticated_issuing_session(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     recording = uuid4().hex
-    receipt = {"owned": "", "calls": 0}
+    issuer = ""
+    calls: list[str] = []
     data = b"private web recording"
     base = f"/api/managed-recordings/{recording}"
 
@@ -205,8 +206,8 @@ def test_web_recording_requires_authenticated_issuing_session(
         _client: BrokerClient, actor: str, key: str, requested: str, *, web: bool
     ) -> AsyncIterator[tuple[asyncio.StreamReader, int]]:
         assert actor == "admin" and web and requested == recording and len(key) == 64
-        receipt["calls"] = int(receipt["calls"]) + 1
-        if key != receipt["owned"]:
+        calls.append(key)
+        if key != issuer:
             raise Refusal("managed_recording_not_found")
         reader = asyncio.StreamReader()
         reader.feed_data(data)
@@ -218,20 +219,20 @@ def test_web_recording_requires_authenticated_issuing_session(
     ) -> OperationReply:
         assert actor == "admin"
         assert action == "web_recording_stop"
-        if args["credential"] != receipt["owned"]:
+        if args["credential"] != issuer:
             raise Refusal("managed_recording_not_found")
         return {"result": {"state": "finalizing"}, "elapsed_seconds": 0}
 
     monkeypatch.setattr(BrokerClient, "download", transfer)
     monkeypatch.setattr(BrokerClient, "request", request)
     assert client.get(base + "/download").status_code == 401
-    assert receipt["calls"] == 0
+    assert not calls
     login(client)
     issuing = dict(client.cookies)
     ((_, value),) = issuing.items()
     from kodi_lab.auth.service import WebAuthenticationService
 
-    receipt["owned"] = WebAuthenticationService.token_digest(value)
+    issuer = WebAuthenticationService.token_digest(value)
     response = client.get(base + "/download")
     assert response.status_code == 200 and response.content == data
     assert response.headers["Cache-Control"] == "no-store"
