@@ -101,7 +101,7 @@ def test_repository_page_does_not_trust_origin_from_wrong_candidate(
     login(client)
     page = client.get("/kodi-repository")
     assert "Repository address mismatch" not in page.text
-    assert "Stable repository is not configured or verified" in page.text
+    assert "Stable repository could not be verified" in page.text
     assert BASE not in page.text
 
 

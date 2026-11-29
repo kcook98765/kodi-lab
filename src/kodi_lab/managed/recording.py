@@ -278,7 +278,7 @@ class Recordings:
         self, identity: tuple[str, str], generation: str, recording: str | None
     ) -> Document:
         with self.lock:
-            active = bool(self.active and self.active.binding.generation == generation)
+            active = self.active is not None
             latest = self.latest
             current = latest is not None and (
                 latest.identity == identity and latest.binding.generation == generation

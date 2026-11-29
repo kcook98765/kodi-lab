@@ -87,7 +87,7 @@ function renderNetwork(profile) {
   networkSave.disabled = false;
   const savedMode = configured === true ? "Allowed" : configured === false ? "Isolated" : "Unavailable";
   const effectiveMode = {
-    outbound: "Allowed", isolated: "Isolated", public_test: "Disposable repository test", stopped: "Kodi is stopped",
+    outbound: "Allowed", isolated: "Isolated", public_test: "Disposable repository test", stopped: "Kodi is stopped", inactive: "Exited · no active connection",
   }[effective] ?? "Unavailable";
   networkStatus.textContent = `Saved policy: ${savedMode} · Current: ${effectiveMode}`;
 }
@@ -122,7 +122,8 @@ async function refresh() {
     sampleLibrary.hidden = !sample;
     if (sample) {
       sampleLibrary.textContent = {
-        unavailable: "Sample library unavailable.",
+        unavailable: "The selected sample library could not be verified.",
+        mount_unconfirmed: `Sample library ${sample.pack} · Mount could not be verified`,
         selected: `Sample library ${sample.pack} · Selected for next Start`,
         mounted: `Sample library ${sample.pack} · Media mounted at ${sample.native_path}`,
       }[sample.state] ?? "";
@@ -131,16 +132,25 @@ async function refresh() {
 
   ready = state === "ready";
   if (!ready && watching) stopWatching();
-  if (!watching) {
-    viewStatus.textContent = ready ? "View opens Kodi in passive mode." : "Start Kodi to enable viewing and input.";
-  }
-  updateViewerControls();
   const recoveryPending = operation?.state === "pending"
     && (operation.generation || "omega") === panel.dataset.managedKodi;
   const preservesProfile = data.profile.abnormal_exit_recovery
     || (recoveryPending && operation.event === "abnormal_exit_recorded");
   recover.hidden = !recoveryPending && !preservesProfile;
   recover.textContent = preservesProfile ? "Recover working profile" : "Recover";
+  if (!watching) {
+    viewStatus.textContent = ({
+      ready: "View opens Kodi in passive mode.",
+      unprepared: "Prepare a working profile, then start Kodi to enable viewing.",
+      stopped: "Start Kodi to enable viewing and input.",
+      starting: "Viewing will be available when Kodi and its Bridge are ready.",
+      stopping: "Kodi is stopping.",
+      retired: "Review runtime retirement to re-enable viewing.",
+      running_unconfirmed: "Kodi is running. Native Kodi and Bridge readiness could not be verified.",
+      exited_unconfirmed: "Kodi exited unexpectedly. Review recovery before starting it again.",
+    })[state] ?? "Screen availability could not be verified.";
+  }
+  updateViewerControls();
   releaseOwner.hidden = owner !== "admin" || data.profile.view_control || public_repository_test;
   const phase = {
     unprepared: "Working profile not prepared",
@@ -153,6 +163,9 @@ async function refresh() {
     exited_unconfirmed: "Exited · Shutdown unconfirmed",
   }[state] ?? "Kodi state unavailable";
   let summary = `${phase} · Owner: ${owner === "admin" ? "Administrator" : owner ? "Agent" : "None"}`;
+  if (data.profile.recovery_required) {
+    summary += recoveryPending ? " · Recovery required" : " · Another managed version requires recovery";
+  }
   if (retired) summary += " · Review retirement to re-enable this runtime.";
   if (profile_version) summary += ` · Working profile: Kodi ${profile_version}`;
   if (public_repository_test) summary += " · Disposable public repository test";
@@ -175,6 +188,11 @@ async function refresh() {
     }
     saved.disabled = !names.length;
     for (const action of snapshotActions) action.disabled = saved.disabled;
+  } else if (data.snapshot_unavailable) {
+    saved.replaceChildren(new Option("Snapshot list unavailable", ""));
+    saved.disabled = true;
+    for (const action of snapshotActions) action.disabled = true;
+    snapshotCapacity.textContent = "Snapshot inventory could not be verified.";
   }
 }
 

@@ -25,9 +25,9 @@
     const box = root.querySelector("[data-token-result]");
     box.querySelector("[data-token-client]").textContent = `For ${card.querySelector("summary strong").textContent}`;
     box.querySelector("[data-token]").textContent = payload.token;
-    const onboarding = box.closest("[data-agent-onboarding]");
-    if (onboarding) onboarding.open = true;
+    box.closest("details").open = true;
     box.hidden = false;
+    box.focus();
   };
   root.querySelectorAll("[data-create-client], [data-create-advanced-client]").forEach(clientForm => clientForm.addEventListener("submit", (event) => run(async () => {
     event.preventDefault();

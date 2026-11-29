@@ -21,7 +21,15 @@ from kodi_lab.storage.inventory_snapshot import read_file
 
 from .packages import ADDON_ID, HEX, MAX_ZIP, VERSION, Package, addon_id
 from .protocol import Refusal, actor_key
-from .runtime import LABEL, Runtime, atomic, require_unmounted_tree, sync_dir
+from .runtime import (
+    FEED_COMMAND,
+    FEED_ENTRYPOINT,
+    LABEL,
+    Runtime,
+    atomic,
+    require_unmounted_tree,
+    sync_dir,
+)
 
 FEED_RETIREMENT_FILE = "feed-retirement.json"
 CATALOG_LIMIT = 128
@@ -539,9 +547,8 @@ def idle_feed(
         and observed["Image"] == native.image
         and observed["HostConfig"]["ReadonlyRootfs"] is True
         and observed["Config"]["Labels"].get(LABEL) == str(native.target)
-        and observed["Config"]["Entrypoint"] == ["/usr/bin/python3"]
-        and observed["Config"]["Cmd"]
-        == ["-u", "-B", "-m", "http.server", "8090", "--directory", "/feed"]
+        and observed["Config"]["Entrypoint"] == [FEED_ENTRYPOINT]
+        and observed["Config"]["Cmd"] == list(FEED_COMMAND)
         and len(mounts) == 1
         and mounts[0]["Type"] == "bind"
         and mounts[0]["Source"] == str(native.daemon_path(native.private_feed))

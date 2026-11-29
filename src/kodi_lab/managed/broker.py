@@ -345,6 +345,7 @@ class Broker(socketserver.ThreadingUnixStreamServer):
                     }:
                         raise
                     result["incarnation"] = None
+                    result["unavailable_reason"] = str(error)
             else:
                 preset = arguments["preset"]
                 if not isinstance(preset, str):
