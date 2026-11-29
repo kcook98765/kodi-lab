@@ -34,12 +34,14 @@ real-title manifests and larger archives are optional evaluation fixtures
 with no public distribution for this Alpha. Core installation and managed
 development work without a sample pack.
 
-Use the normal installed deployment bundle and its configured Compose project.
+Use the saved installer to target the site’s configured Compose project.
 From an administrator terminal, import by streaming the reviewed archive:
 
 ```sh
-docker compose --profile lab -f compose.release.yaml exec -T -u 1000:1000 broker \
-  python -m kodi_lab.managed.sample_media_admin import ARCHIVE_SHA256 < OUTPUT.zip
+installation="$HOME/kodi-lab-install"
+python3 "$installation/kodi-lab.py" compose --directory "$installation" -- \
+  exec -T -u 1000:1000 broker python -m kodi_lab.managed.sample_media_admin \
+  import ARCHIVE_SHA256 < OUTPUT.zip
 ```
 
 Replace `ARCHIVE_SHA256` and `OUTPUT.zip` with the checksum and ZIP path
