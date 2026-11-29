@@ -12,6 +12,7 @@ import logging
 import os
 import re
 import secrets
+import shlex
 import shutil
 import stat
 import subprocess
@@ -35,7 +36,7 @@ from kodi_lab.kodi.bridge import (
 from kodi_lab.kodi.external import ValidatedExternalEndpoint
 from kodi_lab.runtime.recipes import MATRIX_CANDIDATE_DIGEST, MATRIX_RECOVERY_DIGESTS
 
-from . import RELEASES, hd_launch
+from . import RELEASES, feed_probe, hd_launch
 from .prepare import PrepareResources
 from .protocol import Checkpoint, Document
 from .protocol import Refusal as Refusal
@@ -58,6 +59,12 @@ ALLOCATION_LABEL = "io.kodi-lab.profile-allocation"
 ALLOCATION_XATTR = "user.kodi_lab.allocation"
 DOCKER = ["docker", "--host", "unix:///var/run/docker.sock"]
 OPENER = build_opener(ProxyHandler({}))
+FEED_ENTRYPOINT = "/usr/bin/python3"
+FEED_COMMAND = ("-u", "-B", "-m", "http.server", "8090", "--directory", "/feed")
+FEED_HEALTH_COMMAND = shlex.join(
+    [FEED_ENTRYPOINT, "-I", "-B", "-c", Path(feed_probe.__file__).read_text()]
+)
+FEED_HEALTH_TEST = ["CMD-SHELL", FEED_HEALTH_COMMAND]
 
 
 def atomic(path: Path, data: bytes, *, mode: int = 0o600) -> None:
@@ -1020,6 +1027,8 @@ class Runtime:
             if public
             else (self.network(allow_access=self.network_access()), None)
         )
+        if not public:
+            self.reconcile_feed(expected_network=network)
         rpc_password = secrets.token_urlsafe(32)
         self.configure_rpc(rpc_password, proxy=proxy)
         atomic(self.credentials / "rpc", rpc_password.encode())
@@ -1034,39 +1043,7 @@ class Runtime:
             "rollback": None,
         }
         atomic(self.credentials / "state.json", json.dumps(seed).encode())
-        feed_name = self.public.feed if public else self.feed_name
-        helper = self.inspect(feed_name)
-        if not helper:
-            docker(
-                "run",
-                "-d",
-                *self.args(),
-                "--name",
-                feed_name,
-                "--network",
-                network,
-                "--network-alias",
-                "feed",
-                "--read-only",
-                "--memory",
-                "96m",
-                "--pids-limit",
-                "32",
-                "--mount",
-                f"type=bind,src={self.daemon_path(self.feed)},dst=/feed,readonly",
-                "--entrypoint",
-                "/usr/bin/python3",
-                self.image,
-                "-u",
-                "-B",
-                "-m",
-                "http.server",
-                "8090",
-                "--directory",
-                "/feed",
-            )
-        elif not helper["State"]["Running"]:
-            docker("start", helper["Id"])
+        self.start_feed(network, public=public)
         audio = self.start_audio()
         docker(
             "run",
@@ -1127,6 +1104,122 @@ class Runtime:
         if command:
             result["display"] = hd_launch.HD
         return result
+
+    def create_feed(self, network: str, *, public: bool = False) -> None:
+        docker(
+            "run",
+            "-d",
+            *self.args(),
+            "--name",
+            self.public.feed if public else self.feed_name,
+            "--network",
+            network,
+            "--network-alias",
+            "feed",
+            "--read-only",
+            "--memory",
+            "96m",
+            "--pids-limit",
+            "32",
+            "--mount",
+            f"type=bind,src={self.daemon_path(self.feed)},dst=/feed,readonly",
+            "--health-cmd",
+            FEED_HEALTH_COMMAND,
+            "--health-interval",
+            "60s",
+            "--health-timeout",
+            "4s",
+            "--health-start-period",
+            "12s",
+            "--health-retries",
+            "2",
+            "--entrypoint",
+            FEED_ENTRYPOINT,
+            self.image,
+            *FEED_COMMAND,
+        )
+
+    def start_feed(self, network: str, *, public: bool = False) -> None:
+        helper = self.inspect(self.public.feed if public else self.feed_name)
+        if helper is None:
+            self.create_feed(network, public=public)
+        elif not helper["State"]["Running"]:
+            docker("start", helper["Id"])
+
+    def private_feed_status(self) -> str:
+        helper = self.inspect(
+            self.public.feed if self.public.session.exists() else self.feed_name
+        )
+        if helper is None:
+            return "not_created"
+        if not helper["State"]["Running"]:
+            return "stopped"
+        if (helper["Config"].get("Healthcheck") or {}).get("Test") != FEED_HEALTH_TEST:
+            return "probe_pending"
+        health = helper["State"].get("Health") or {}
+        if health.get("Status") == "unhealthy":
+            return "listener_failed"
+        if entries := health.get("Log"):
+            status = entries[-1]["Output"].strip()
+            if status in {"empty", "published", "invalid_catalog", "listener_failed"}:
+                return str(status)
+        return "checking"
+
+    def reconcile_feed(self, *, expected_network: str | None = None) -> None:
+        """Replace only the inherited probe on an idle, exactly owned private helper."""
+        from .runtime_retirement import OBSERVATION_ERRORS, observe_assets
+
+        try:
+            if (
+                self.retired()
+                or self.public.session.exists()
+                or self.public.session.is_symlink()
+                or (helper := self.inspect(self.feed_name)) is None
+                or self.inspect() is not None
+                or (expected_network is None and not helper["State"]["Running"])
+                or (helper["Config"].get("Healthcheck") or {}).get("Test")
+                == FEED_HEALTH_TEST
+            ):
+                return
+            directory = self.private_feed.lstat()
+            if (
+                not stat.S_ISDIR(directory.st_mode)
+                or directory.st_uid != os.getuid()
+                or directory.st_mode & 0o077
+            ):
+                return
+            inherited = json.loads(docker("image", "inspect", self.image))[0]
+            if inherited["Id"] != self.image or helper["Config"].get(
+                "Healthcheck"
+            ) != inherited["Config"].get("Healthcheck"):
+                return
+            assets = observe_assets(self, None, for_network_change=True)
+            feed_id = assets.feed
+            if (
+                feed_id is None
+                or feed_id != helper["Id"]
+                or assets.network is None
+                or (expected_network and assets.network != expected_network)
+            ):
+                return
+            if helper["State"]["Running"]:
+                docker("stop", "-t", "2", feed_id)
+            if observe_assets(self, assets.engine, for_network_change=True) != assets:
+                return
+            current = self.private_feed.lstat()
+            if (current.st_dev, current.st_ino, current.st_uid, current.st_mode) != (
+                directory.st_dev,
+                directory.st_ino,
+                directory.st_uid,
+                directory.st_mode,
+            ):
+                return
+            docker("rm", feed_id)
+            self.create_feed(assets.network)
+        except (Refusal, *OBSERVATION_ERRORS, AttributeError):
+            logging.warning(
+                "Private feed health reconciliation deferred for %s", self.generation
+            )
 
     def sample_arguments(self, slot: str) -> list[str]:
         reference = read_reference(self.root, slot)

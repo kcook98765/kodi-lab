@@ -9,15 +9,15 @@
 {% set inspection_presets = presets | rejectattr('builtin') | selectattr('assignable') | selectattr('permissions', 'equalto', ('target.inspect',)) | list %}
 {% set managed_targets = targets | selectattr('target_class', 'equalto', 'managed') | list %}
       <h1>Agents</h1>
-      <p>Connect a coding agent and deliberately grant Trusted Managed Lab once. It can manage its own add-on projects across installed managed versions. External Kodi keeps separate device permissions.</p>
+      <p>Create agents and issue connection tokens. For managed development, deliberately grant Trusted Managed Lab once.</p>
       <p class="error" data-error role="alert" hidden></p>
       <noscript><p>Enable JavaScript to create clients, issue tokens, change connection method and use copy controls. The configuration templates are available for manual copying; the selected example does not change without JavaScript.</p></noscript>
       {% if clients %}{% include 'agent-clients.html' %}{% endif %}
       <details data-agent-onboarding{% if not clients %} open{% endif %}>
         <summary>{{ 'Connect another agent' if clients else 'Connect your first agent' }}</summary>
       <section aria-labelledby="agent-create-heading">
-        <h2 id="agent-create-heading">1. Connect a coding agent</h2>
-        <p>Use a separate client for each agent. If you already have one, open it in <a href="#agent-clients-heading">Your agents</a>.</p>
+        <h2 id="agent-create-heading">Create an agent</h2>
+        <p>Use a separate client for each agent.</p>
         <form data-create-client>
           <label>Client name <input name="display_name" required maxlength="120" placeholder="My coding assistant"></label>
           <label>Agent access type <select name="preset_id" required aria-describedby="agent-preset-help">
@@ -33,20 +33,16 @@
             </optgroup>
           </select></label>
           <p id="agent-preset-help" class="secondary"><strong>Production Inspection</strong> is External Production Kodi only, for read-only health, add-on and UI-state inspection. Screenshots follow <strong>Allow screenshots</strong> on each external Kodi. This production preset does not authorize Kodi created by Kodi Lab.</p>
-          <p>For a coding agent, select <strong>Managed Kodi agent</strong> and enable <strong>Trusted Managed Lab</strong> below. A basic client has no device access until authority is granted. Limited <a href="#managed-inspection" data-open-managed>Managed Kodi — Read-only inspection</a> and other permissions remain under <a href="#agent-advanced">Advanced administration</a>.</p>
+          <p>For add-on development, select <strong>Managed Kodi agent</strong> and grant <strong>Trusted Managed Lab</strong>. For limited access, use <a href="#managed-inspection" data-open-managed>Managed Kodi — Read-only inspection</a>.</p>
           <label><input type="checkbox" name="trusted_managed_lab"> Trusted Managed Lab — Full Development</label>
           <p>One deliberate grant authorizes all installed managed versions, including future prepared versions, GUI control and autonomous Reset of idle profiles. External Kodi still needs separate explicit permissions and exact device grants.</p>
           <button type="submit">Create client</button>
         </form>
       </section>
-      <section aria-labelledby="agent-config-heading">
-        <h2 id="agent-config-heading">2. Review Kodi access</h2>
-        <p>Trusted Managed Lab covers installed managed versions, including ones installed later. No per-version grants or Web project selection are needed.</p>
-        <p>For <strong>External Production Kodi</strong>, open your client in <a href="#agent-clients-heading">Your agents</a>. Under <strong>Kodi access</strong>, select <strong>Grant</strong>, then <strong>Grant current inspect scope</strong>. For managed development, deliberately enable Trusted Managed Lab when creating the client or grant it on the client card. Read-only clients use the managed inspection guide under Advanced. A token uses the client's current authority.</p>
-      </section>
-      <section aria-labelledby="agent-copy-heading">
-        <h2 id="agent-copy-heading" tabindex="-1">3. Issue a token and copy configuration</h2>
-        <p>In your client, choose a <strong>Token lifetime</strong> and select <strong>Issue token</strong>. The configuration below will include the new token. Copy and store it securely before leaving or reloading this page: the token is shown only once and cannot be recovered.</p>
+      </details>
+      <details class="agent-connection-details" data-agent-connection>
+        <summary id="agent-copy-heading" tabindex="-1">Token and connection setup</summary>
+        <p>Open your client in <a href="#agent-clients-heading">Your agents</a>, choose a <strong>Token lifetime</strong> and select <strong>Issue token</strong>. Save the configuration from this page before leaving or reloading. The token is shown once.</p>
         <p><strong>On the Kodi Lab computer:</strong> the default Linux installation already provides <code>http://127.0.0.1:18100/mcp</code>. Use your client's bearer token, not your Web password. No stdio adapter or LAN listener setup is needed. If you chose another published Web port, use it in this URL.</p>
         <details class="agent-connection-details">
           <summary>OpenCode localhost HTTP example</summary>
@@ -73,7 +69,7 @@
         <p data-agent-http-status>{% if mcp_lan_http is defined %}{{ mcp_lan_http.message }}{% else %}Trusted LAN HTTP is disabled in this running server.{% endif %}</p>
         <details class="agent-connection-details">
           <summary>Administrator connection setup</summary>
-          <p>Keep Web administration on its existing local address. Configure a separate MCP-only listener for the chosen private interface and allowed subnet. HTTPS requires a matching certificate trusted by each agent. Trusted LAN HTTP requires explicit enablement and sends credentials and traffic unencrypted; it can coexist with HTTPS. The administrator setup guide is <code>docs/NATIVE-LAN-MCP.md</code> in the Kodi Lab package or checkout. Settings alone do not start a listener or grant access.</p>
+          <p>Keep Web administration on its existing local address. Configure a separate MCP-only listener for the chosen private interface and allowed subnet. HTTPS requires a matching certificate trusted by each agent. Trusted LAN HTTP requires explicit enablement and sends credentials and traffic unencrypted; it can coexist with HTTPS. See the <a href="https://github.com/kcook98765/kodi-lab/blob/main/docs/NATIVE-LAN-MCP.md">LAN MCP setup guide</a>. Settings alone do not start a listener or grant access.</p>
         </details>
         {% if mcp_lan is defined and mcp_lan.url %}
         <p>{% if lan_ready %}Verified MCP endpoint{% else %}Configured endpoint — verification failed{% endif %}: <code id="agent-endpoint" data-agent-url>{{ mcp_lan.url }}</code></p>
@@ -122,17 +118,12 @@
         <button type="button" data-copy-agent-config hidden>Copy configuration template</button>
         <p data-agent-copy-status role="status" aria-live="polite"></p>
         <p class="secondary">You can also select and copy the configuration manually. Protect settings containing your token as you would a password. Keep HTTP tokens in authorization headers and stdio tokens in <code>env</code>; never put tokens in URLs, command arguments or shared project files.</p>
-      </section>
-      <section aria-labelledby="agent-add-heading">
-        <h2 id="agent-add-heading">4. Add configuration to your agent</h2>
-        <p>Open your agent's MCP server settings and add the configuration for your selected connection method. The HTTP example uses <code>type: http</code>, <code>url</code> and <code>headers</code>, as in Claude Code or VS Code. The stdio example uses <code>command</code>, <code>args</code> and <code>env</code>. Your agent may require a server name or an outer configuration wrapper; follow its own instructions. Save in protected user settings, then reconnect or restart the agent.</p>
-      </section>
-      <section aria-labelledby="agent-verify-heading">
-        <h2 id="agent-verify-heading">5. Verify the connection</h2>
-        <p>For managed development, ask your agent to list installed managed versions and create a harmless add-on project. No Web source, workspace or project selection is required. For device inspection, ask: <q>List the Kodi instances I can access, then inspect the health of my Kodi.</q> It can use <code>target_list</code>, then <code>target_status</code> with that Kodi's <code>target_id</code>. Both external production inspection presets also support <code>addon_list</code> and <code>inspect_ui_state</code>; screenshots follow Allow screenshots on the individual Kodi.</p>
-        <p>For External Production Kodi, Allow remote navigation on the individual Kodi permits only Up, Down, Left, Right, Back, Home and Info using this inspection access. No control preset or navigate scope is needed. The legacy Production Remote Kodi preset is retained for separately approved playback and volume controls.</p>
-        <p class="secondary">If connection fails, check the selected transport, supported MCP version and token expiry. For either LAN method, check endpoint and network access; HTTPS also requires certificate trust. For stdio, check the installed command and local port. If access is denied, check the client preset, Kodi policy and current scopes in your client's Kodi access section. A token alone does not authorize a Kodi.</p>
-      </section>
+      </details>
+      <details class="agent-connection-details">
+        <summary>Verify access and troubleshoot</summary>
+        <p>Add the configuration to your agent’s protected MCP settings, then reconnect. Ask a managed development agent to list installed versions and create a harmless add-on project. For inspection, ask the agent to list accessible Kodi devices and check the health of one.</p>
+        <p>For External Production Kodi, open your client in <a href="#agent-clients-heading">Your agents</a>. Under <strong>External Kodi access</strong>, choose <strong>Grant</strong> and then <strong>Grant current inspect scope</strong>. Screenshots and navigation follow the individual Kodi policy.</p>
+        <p>For connection errors, check the MCP version, token expiry and endpoint. HTTPS also requires certificate trust. For stdio, check the installed command and local port. If access is denied, check the client preset, Kodi policy and exact-device grants.</p>
       </details>
       {% if not clients %}{% include 'agent-clients.html' %}{% endif %}
       <details id="agent-advanced" data-agent-advanced class="agent-advanced">
@@ -167,7 +158,7 @@
       <section>
         <h2>Create custom preset</h2>
         <p>For ordinary external production inspection, choose an existing Production Inspection preset above. The managed inspection shortcut can prefill this form with exactly <code>target.inspect</code>; review and save it explicitly. Other custom presets are for advanced use. The permission ceiling limits the available choices; checkboxes start unselected unless you use the managed inspection shortcut. A saved preset is immutable.</p>
-        <p><a href="https://github.com/kcook98765/kodi-lab/blob/main/docs/TRUSTED-LOCAL-DEVELOPMENT.md">Configure a trusted local development agent</a> with separate managed Start/Stop and selected-project launch permissions.</p>
+        <p>For normal managed development, use the agent setup above and explicitly grant Trusted Managed Lab.</p>
         <form data-create-preset>
           <label>Name <input name="display_name" required maxlength="120"></label>
           <label>Permission ceiling <select name="template_preset_id" required><option value="" selected data-permissions="">Choose a permission ceiling…</option>{% for preset in presets if preset.builtin and preset.assignable and preset.display_name not in ['Production Inspection','Production Visual Inspection','Production Remote Kodi'] %}<option value="{{ preset.id }}" data-permissions="{{ (preset.permissions + ('development_source.inspect', 'workspace.capture', 'managed.lifecycle', 'managed.versions', 'managed.reset', 'addon.install', 'development.settings.write', 'development.launch')) | join(',') if preset.id in capture_permission_template_ids else preset.permissions | join(',') }}">{{ preset.display_name }}</option>{% endfor %}</select></label>

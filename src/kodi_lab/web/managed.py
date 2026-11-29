@@ -109,15 +109,21 @@ def managed_router(
                 return JSONResponse(
                     {"profile": result}, headers={"Cache-Control": "no-store"}
                 )
+        except Refusal as exc:
+            return refused(exc)
+        try:
             saved = broker.request(
                 "admin", "snapshot_list", {"include_capacity": "true"}
             )["result"]
-            if not isinstance(saved, dict):
-                raise Refusal("snapshot_listing_unavailable")
-        except Refusal as exc:
-            return refused(exc)
+        except Refusal:
+            saved = None
         return JSONResponse(
-            {"profile": result, **saved},
+            {
+                "profile": result,
+                **(
+                    saved if isinstance(saved, dict) else {"snapshot_unavailable": True}
+                ),
+            },
             headers={"Cache-Control": "no-store"},
         )
 

@@ -7,13 +7,27 @@
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 {% if review %}
 <p>Retirement disables this runtime and removes eligible private services. An administrator can re-enable it from this page. The working profile, snapshots, and image stay on disk.</p>
-<p>Runtime state {{ review.state | capitalize }}.</p>
+<p>Runtime retirement: {{ {'available': 'Enabled', 'pending': 'Recovery required', 'retired': 'Retired'}.get(review.state, 'Unavailable') }}.</p>
+{% set feed_labels = {
+  'published': 'HTTP is serving. The published catalog and its checksum match.',
+  'empty': 'HTTP is serving. The feed is empty and unpublished.',
+  'invalid_catalog': 'HTTP is serving. The published catalog or its checksum is invalid.',
+  'listener_failed': 'The local HTTP listener failed its health check.',
+  'checking': 'Waiting for the first HTTP health result.',
+  'probe_pending': 'The helper has a legacy or unrecognized health check. Its HTTP health is unverified.',
+  'stopped': 'The HTTP helper is stopped.',
+  'not_created': 'No private repository helper is present.',
+  'unavailable': 'The HTTP helper could not be verified.'
+} %}
+<p>Private repository: {{ feed_labels.get(review.feed_health, feed_labels.unavailable) }}</p>
 {% if review.reason %}<p role="status">{{ review.reason }}</p>{% endif %}
 <h2>Recovery and dependencies</h2>
 <ul>
   <li>Reviewed runtime image {% if review.image %}<code>{{ review.image }}</code>{% else %}Unknown{% endif %}. The image is retained.</li>
   <li>{% if review.working_profile is none %}Working profile information is unavailable.{% elif review.working_profile %}The working profile and its volume are retained.{% else %}No working profile was observed.{% endif %}</li>
-  <li>All named snapshots, automatic rollback assets, manual backups and unique source stay protected.</li>
+  <li>Named snapshots need their original runtime image to restore. Only matching administrator snapshots are listed here.</li>
+  <li>Private repository contents and original uploaded ZIPs stay available for future starts and installs.</li>
+  <li>Historical application bundles and verified backups support application rollback and remain protected.</li>
   {% if review.shared_versions %}<li>The image is also referenced by {{ review.shared_versions | map("capitalize") | join(", ") }}.</li>{% endif %}
 </ul>
 {% if review.snapshots %}

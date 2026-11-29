@@ -182,7 +182,7 @@ def test_agents_requires_deliberate_preset_and_supported_config(
     assert custom.status_code == 201
     page = client.get("/mcp-clients").text
     assert "<h1>Agents</h1>" in page
-    assert page.index("Connect a coding agent") < page.index("Create custom preset")
+    assert page.index("Create an agent") < page.index("Create custom preset")
     assert '<option value="" selected>Choose agent access' in page
     recommended = re.search(
         r'<optgroup label="Read-only External Production Kodi inspection">'

@@ -12,12 +12,17 @@ const messages = {
   managed_recording_storage_limit: "Available disk space is too low to record.",
   managed_recording_runtime_changed: "The managed Kodi runtime changed. Reconnect before recording.",
   managed_recording_authority_lost: "The recording session ended before the export was finalized.",
+  managed_recording_unavailable: "The recording service is unavailable.",
+  managed_recording_public_profile: "Recording is disabled during a public repository test.",
+  managed_busy: "Waiting for the current Kodi operation to finish…",
+  kodi_stopped: "Start Kodi to enable recording.",
 };
 
 const previousKey = "managed-recording:" + panel.dataset.managedKodi;
 let observation = {};
 let busy = false;
 let error = "";
+let observationError = "";
 let ageAnchor = null;
 
 function render() {
@@ -40,7 +45,8 @@ function render() {
     finalizing: "Finalizing recording…",
     ready: "Recording ready",
     failed: messages[own?.error] || "Recording failed.",
-  }[own?.state] || (active ? "Recording in progress" : incarnation ? "Ready to record" : "Start Kodi to enable recording.");
+  }[own?.state] || observationError || (active ? "Recording in progress" : incarnation ? "Ready to record" :
+    messages[observation.unavailable_reason] || "Recording readiness could not be verified.");
   if (state.textContent !== status) state.textContent = status;
   elapsed.hidden = own?.state !== "recording" || !own.started_at;
   ageAnchor = elapsed.hidden ? null : Date.parse(own.started_at);
@@ -58,13 +64,21 @@ function clock() {
 async function refresh() {
   const previous = sessionStorage.getItem(previousKey);
   const path = previous ? endpoint + "?recording=" + encodeURIComponent(previous) : endpoint;
-  const response = await fetch(path, {cache: "no-store"});
-  if (response.status === 401) {
+  try {
+    const response = await fetch(path, {cache: "no-store"});
+    const result = await response.json();
+    if (response.ok) {
+      observationError = "";
+      observation = result;
+      if (observation.own?.recording) sessionStorage.setItem(previousKey, observation.own.recording);
+    } else {
+      observation = {};
+      observationError = response.status === 401 ? "Sign in to record or download." :
+        messages[result.code] || "Recording status could not be confirmed.";
+    }
+  } catch {
     observation = {};
-    error = "Sign in to record or download.";
-  } else if (response.ok) {
-    observation = await response.json();
-    if (observation.own?.recording) sessionStorage.setItem(previousKey, observation.own.recording);
+    observationError = "Recording status could not be confirmed.";
   }
   render();
   clock();

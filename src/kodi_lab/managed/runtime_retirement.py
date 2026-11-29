@@ -134,7 +134,12 @@ class RuntimeRetirement:
             "shared_versions": [],
             "eligible": [],
             "reason": None,
+            "feed_health": "unavailable",
         }
+        try:
+            result["feed_health"] = native.private_feed_status()
+        except (Refusal, *OBSERVATION_ERRORS):
+            pass
         try:
             record = self.read(native)
             if record and record.state != "enabled":
@@ -206,7 +211,8 @@ class RuntimeRetirement:
                     "The reviewed services changed or have other dependents."
                 ),
                 "managed_retirement_dependencies_unknown": (
-                    "The Engine could not confirm service dependencies."
+                    "Dependencies could not be confirmed within the preview limit. "
+                    "No private service is eligible in this preview."
                 ),
             }.get(
                 str(error),
@@ -385,7 +391,11 @@ def observe_assets(
     engine = expected or observed_engine(deadline)
     helper = idle_feed(native, engine, deadline=deadline)
     if helper is None:
-        raise Refusal("managed_retirement_runtime_active")
+        if docker_read(
+            "ps", "-aq", "--filter", f"name=^/{native.name}$", deadline=deadline
+        ):
+            raise Refusal("managed_retirement_runtime_active")
+        raise Refusal("managed_retirement_assets_changed")
     names = docker_read(
         "ps",
         "-aq",

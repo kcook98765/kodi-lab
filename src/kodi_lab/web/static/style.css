@@ -325,8 +325,9 @@ dd { margin: 0; }
 .responsive-forms summary { min-height: 2.75rem; padding: .65rem 0; cursor: pointer; }
 /* Preserve source whitespace while wrapping long previews within the workspace. */
 .workspace-page pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-.repository-table-scroll { max-width: 100%; overflow-x: auto; }
-.admin-content .repository-table-scroll table { display: table; width: 100%; }
+.repository-publications { list-style: none; padding: 0; }
+.repository-publications > li { border-top: 1px solid var(--admin-border); }
+.repository-publications dd { overflow-wrap: anywhere; margin: 0; }
 @media (max-width: 600px) {
   .agents-page label:not([data-permission-choice]) { display: grid; gap: .35rem; }
   .agents-page .agent-transport label { display: flex; gap: .6rem; }

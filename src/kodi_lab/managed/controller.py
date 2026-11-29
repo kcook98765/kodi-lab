@@ -15,6 +15,7 @@ import time
 from bisect import bisect_right
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
+from threading import Event
 from typing import TypedDict, cast
 from uuid import UUID, uuid4
 from xml.etree import ElementTree as ET
@@ -470,6 +471,27 @@ class Controller:
         except OSError:
             self.warn_prepare_cleanup("prepare_cleanup_journal_io")
 
+    def reconcile_feed_health(self, stopped: Event) -> None:
+        """Check legacy private helpers once per broker boot under the site lock."""
+        for native in self.runtimes.values():
+            if stopped.is_set():
+                return
+            try:
+                with self.omega.exclusive():
+                    pending = self.last_operation()
+                    if (
+                        self.owner()
+                        or self.input_attempt is not None
+                        or (pending and pending["state"] == "pending")
+                    ):
+                        return
+                    native.reconcile_feed()
+            except (Refusal, OSError, ValueError, KeyError, TypeError):
+                logging.warning(
+                    "Private feed health reconciliation deferred for %s",
+                    native.generation,
+                )
+
     def resume_feed_cleanup(self) -> None:
         """Offer at most one stopped generation's redundant feed copy per pass."""
         runtimes = tuple(self.runtimes.values())
@@ -880,10 +902,11 @@ class Controller:
 
     def status(self) -> Document:
         obj = self.runtime.inspect()
-        status = (self.runtime.ready() if obj else None) or {
+        running = bool(obj and obj["State"]["Running"])
+        status = (self.runtime.ready() if running else None) or {
             "state": (
                 "running_unconfirmed"
-                if obj and obj["State"]["Running"]
+                if running
                 else "exited_unconfirmed"
                 if obj
                 else "stopped"
@@ -918,14 +941,20 @@ class Controller:
                             and item.get("RW") is False
                             for item in obj.get("Mounts", [])
                         )
-                        if obj and obj["State"]["Running"]
+                        if running and obj
                         else False
                     )
                     status["sample_library"] = {
                         "pack": sample.id,
                         "variant": pack.variant,
                         "native_path": target,
-                        "state": "mounted" if mount else "selected",
+                        "state": (
+                            "mounted"
+                            if mount
+                            else "mount_unconfirmed"
+                            if running
+                            else "selected"
+                        ),
                     }
             except (Refusal, ValueError, OSError):
                 status["sample_library"] = {"state": "unavailable"}
@@ -945,8 +974,13 @@ class Controller:
                 status["network_access_configured"] = None
             status["network_access_effective"] = (
                 self.runtime.effective_network(obj)
-                if obj and obj["State"]["Running"]
+                if running and obj
                 else "stopped"
+                if obj is None
+                else "inactive"
+            )
+            status["recovery_required"] = bool(
+                previous and previous["state"] == "pending"
             )
         if self.runtime.public.session.exists():
             status["public_repository_test"] = True

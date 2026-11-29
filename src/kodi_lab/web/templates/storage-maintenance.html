@@ -87,7 +87,7 @@
 
 <section aria-labelledby="storage-protected">
   <h2 id="storage-protected">Protected recovery assets</h2>
-  <p>Persistent profiles, named snapshots, manual backups, original imports, unique source and required rollback assets are protected. Backup and rollback usage outside this inventory is unknown.</p>
+  <p>Working profiles, named snapshots, manual backups, original imports and unique source are protected. Earlier application bundles and their backups can be required to restore an installed generation. Retirement previews cover specific services or redundant feed copies. They do not measure or change the application rollback chain.</p>
   {% if inventory.snapshots.state != "measured" %}<p>Snapshot inventory is {{ inventory.snapshots.state }}.</p>{% endif %}
   {% if inventory.snapshots["items"] %}
   <p>Observed snapshot archives · {{ byte_size(inventory.snapshots["items"] | sum(attribute="bytes")) }}</p>

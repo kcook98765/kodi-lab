@@ -4,39 +4,56 @@
 {% block main_class %}responsive-forms{% endblock %}
 {% block content %}
       <h1>Kodi Repository</h1>
-      <p>Advertised address: <code>{{ base_url or 'Not configured' }}</code>. This address is embedded in repository packages. The host listener or Windows forwarding address is configured separately.</p>
+      <nav class="actions" aria-label="Repository sections">
+        <a href="#stable-repository">Stable</a>
+        <a href="#development-repository">Development</a>
+        {% if development_provenance %}<a href="#publication-history">Publication history</a>{% endif %}
+      </nav>
+      <p>Advertised address <code>{{ base_url or 'Not configured' }}</code></p>
       {% if origin_reachability == 'verified' %}<p>Advertised feed checksum verified from Lab. Also check reachability from each Kodi device.</p>
       {% elif origin_reachability in ['unreachable', 'unexpected_feed'] %}<p class="notice" role="alert">Advertised repository feed {% if origin_reachability == 'unreachable' %}is unreachable from Lab{% else %}does not match the verified current feed{% endif %}, even if internal services are healthy. Check the explicit private listener bind, DHCP reservation, DNS and Windows forwarding. Restore the existing address or follow the repository address recovery procedure; restarting or downloading a ZIP does not rewrite installed Kodi URLs.</p>{% endif %}
       {% if repository_origin_mismatch %}
       <p class="notice" role="alert">Repository address mismatch: the configured address is <code>{{ base_url }}</code>, but verified generated packages still use <code>{{ generated_base_url }}</code>. Changing the listener, forwarding or environment does not rewrite those packages. Restore the working advertised origin and its reachability before retrying; do not delete repository data or hand-edit ZIPs.</p>
       {% endif %}
       {% if literal_repository_address %}<p class="notice">This advertised address uses a literal IP. Reserve it in DHCP. For a new installation, a durable LAN hostname that every Kodi can resolve can avoid changing the embedded origin when DHCP changes.</p>{% endif %}
-      <p>A successful bootstrap ZIP download or internal service health check does not verify that Kodi can reach the feed URLs inside it. <a href="https://github.com/kcook98765/kodi-lab/blob/main/docs/REPOSITORY-ADDRESS-RECOVERY.md">Address diagnosis and recovery</a>.</p>
-      <h2>Stable · Home and reviewed Kodi Lab infrastructure</h2>
+      <details>
+        <summary>Address and reachability help</summary>
+        <p>Repository packages embed the advertised address. Confirm that each Kodi device can reach the feed at that address. See <a href="https://github.com/kcook98765/kodi-lab/blob/main/docs/REPOSITORY-ADDRESS-RECOVERY.md">Address diagnosis and recovery</a>.</p>
+      </details>
+      <h2 id="stable-repository">Stable repository</h2>
       {% if provenance %}
-      <p>Stable repository: <strong>{{ 'Serving' if healthy else 'Configured; service unavailable' }}</strong></p>
+      <p>Stable repository: <strong>{{ 'Serving internally' if healthy else 'Internal service unavailable' }}</strong></p>
       <p>LAN install source: <code>{{ base_url }}/install/</code></p>
       <p>Bootstrap ZIP: <a href="{{ base_url }}/install/repository.kodi-lab-{{ provenance.repository_version }}.zip">repository.kodi-lab-{{ provenance.repository_version }}.zip</a></p>
-      <p>Bootstrap SHA-256: <code>{{ provenance.bootstrap_zip_sha256 }}</code></p>
-      <h2>Install on Kodi</h2>
+      <details>
+      <summary>Install on Kodi</summary>
       <ol>
         <li>In Kodi File Manager, add <code>{{ base_url }}/install/</code> as a source.</li>
         <li>Choose Add-ons, Install from zip file, then select <code>repository.kodi-lab-{{ provenance.repository_version }}.zip</code>.</li>
         <li>Choose Install from repository, Kodi Lab, then Kodi Lab Narrow Bridge.</li>
       </ol>
-      <h2>Reviewed stable packages</h2>
+      </details>
+      <details>
+      <summary>Reviewed stable packages and checksums</summary>
+      <p>Bootstrap SHA-256 <code>{{ provenance.bootstrap_zip_sha256 }}</code></p>
       <ul>{% for package in provenance.packages %}<li><code>{{ package.id }}</code> {{ package.version }} — SHA-256 <code>{{ package.sha256 }}</code></li>{% endfor %}</ul>
-      {% else %}<p>Stable repository is not configured or verified.</p>{% endif %}
-      <h2>Development · optional</h2>
+      </details>
+      {% else %}<p>{{ 'Stable repository could not be verified.' if base_url else 'Configure an advertised address to use the stable repository.' }}</p>{% endif %}
+      <h2 id="development-repository">Development repository</h2>
       {% if development_provenance %}
       <p>Install only on a development or test Kodi. This feed contains operator-approved add-ons and is not a production deployment channel.</p>
       <p>Bootstrap ZIP: <a href="{{ base_url }}/install/repository.kodi-lab-dev-{{ development_provenance.repository_version }}.zip">repository.kodi-lab-dev-{{ development_provenance.repository_version }}.zip</a></p>
-      <p>Bootstrap SHA-256: <code>{{ development_provenance.bootstrap_zip_sha256 }}</code></p>
-      <p>Feed: <code>{{ base_url }}/development/addons.xml</code> · index SHA-256 <code>{{ development_provenance.addons_xml_sha256 }}</code></p>
-      <p>Storage: {{ storage_usage[0] }} / {{ development_max_artifacts }} stored artifacts; {{ storage_usage[1] }} / {{ development_max_bytes }} bytes.</p>
-      <h3>External development target setup</h3>
+      <details>
+      <summary>Development feed checksums and storage</summary>
+      <p>Bootstrap SHA-256 <code>{{ development_provenance.bootstrap_zip_sha256 }}</code></p>
+      <p>Feed <code>{{ base_url }}/development/addons.xml</code> · index SHA-256 <code>{{ development_provenance.addons_xml_sha256 }}</code></p>
+      <p>{{ storage_usage[0] }} of {{ development_max_artifacts }} stored artifacts · {{ storage_usage[1] }} of {{ development_max_bytes }} bytes</p>
+      </details>
+      <details>
+      <summary>External development target setup</summary>
       <p>Install and enable Kodi Lab Development on the target. In Kodi, confirm its repository refresh can reach <code>{{ base_url }}</code>. Kodi Lab then checks the installed repository identity through native inventory and its paired bridge.</p>
       <p>For this manual update workflow, set Kodi Settings → System → Add-ons → Updates to “Notify, but don't install updates” before confirming the target.</p>
+      {% if repository_targets %}
       <form id="development-target-confirm" data-csrf-token="{{ csrf_token }}" data-base-url="{{ base_url }}">
         <label>Target <select name="target_id" required>{% for target in repository_targets %}<option value="{{ target.id }}">{{ target.name }} · {{ target.id }}{% if target.ready %} · confirmed {{ target.confirmed_at }}{% endif %}</option>{% endfor %}</select></label>
         <label class="check-label"><input type="checkbox" name="reachable" required> I confirmed this Kodi can refresh the configured development repository.</label>
@@ -44,9 +61,12 @@
         <button type="submit">Confirm target repository</button>
       </form>
       <p id="development-target-confirm-status" role="status"></p>
-      <h3>Verify an existing approved installation</h3>
+      {% else %}<p>Register and pair a Kodi under <a href="/external-targets">External Development Kodi</a> to confirm its repository.</p>{% endif %}
+      </details>
+      <details>
+      <summary>Verify an existing approved installation</summary>
       <p>Use this only after the add-on is already installed through Kodi Lab Development. Kodi Lab did not perform that installation. This action checks the approved ZIP, native Kodi inventory, and authenticated installed tree, then records the existing installation if they match exactly.</p>
-      {% if existing_candidates and repository_targets %}
+      {% if existing_candidates and repository_targets | selectattr('ready') | list %}
       <form id="development-verify-existing" data-csrf-token="{{ csrf_token }}">
         <label>Target <select name="target_id" required>{% for target in repository_targets if target.ready %}<option value="{{ target.id }}">{{ target.name }} · {{ target.id }}</option>{% endfor %}</select></label>
         <label>Approved publication <select name="publication_id" required>{% for item in existing_candidates %}<option value="{{ item.publication_id }}" data-addon-id="{{ item.addon_id }}" data-addon-version="{{ item.version }}" data-zip-sha256="{{ item.zip_sha256 }}" data-manifest-digest="{{ item.expected_manifest_digest }}">{{ item.addon_id }} {{ item.version }} · {{ item.publication_id }}</option>{% endfor %}</select></label>
@@ -55,8 +75,10 @@
         <button type="submit">Verify existing approved installation</button>
       </form>
       <p id="development-verify-existing-status" role="status"></p>
-      {% else %}<p>No current approved workspace publication and confirmed target are available.</p>{% endif %}
-      <h3>Workspace repository deployments</h3>
+      {% else %}<p>Verification requires an approved workspace publication and a confirmed development Kodi.</p>{% endif %}
+      </details>
+      <details{% if repository_deployments | selectattr('state', 'in', ['awaiting_approval', 'publication_approved', 'awaiting_kodi_update', 'observed_identity']) | list %} open{% endif %}>
+      <summary>Workspace repository deployments</summary>
       <p>Publication is a separate step from deployment. After approval, use Kodi Add-ons → Install from repository → Kodi Lab Development for a first install. For an update, use Kodi Add-ons → Check for updates, then update the intended add-on. Return here and select Recheck installation.</p>
       {% for item in repository_deployments %}
       <section class="repository-deployment" data-csrf-token="{{ csrf_token }}" data-operation-id="{{ item.operation_id }}" data-workspace-id="{{ item.workspace_id }}" data-target-id="{{ item.target_id }}" data-generation="{{ item.generation }}" data-addon-id="{{ item.addon_id }}" data-addon-version="{{ item.addon_version }}" data-zip-sha256="{{ item.zip_sha256 }}" data-manifest-digest="{{ item.expected_manifest_digest }}">
@@ -68,7 +90,10 @@
         {% if item.failure_code %}<p>Failure: {{ item.failure_code }}</p>{% endif %}
         <p class="repository-deployment-status" role="status"></p>
       </section>
-      {% else %}<p>No workspace repository deployments.</p>{% endfor %}
+      {% else %}<p>Prepare a repository deployment from a workspace to review it here.</p>{% endfor %}
+      </details>
+      <details>
+      <summary>Import a development ZIP</summary>
       <form id="development-import" data-csrf-token="{{ csrf_token }}">
         <label>Development video-plugin ZIP <input type="file" name="zip" accept=".zip,application/zip" required></label>
         <fieldset><legend>Claimed Kodi compatibility</legend>
@@ -83,18 +108,28 @@
         <h3>Review exact publication</h3>
         <dl id="development-review-details"></dl>
         <button id="development-approve" type="button">Approve this exact ID, version and ZIP hash</button>
-        <p id="development-approval-status" role="status"></p>
       </div>
+      <p id="development-approval-status" role="status"></p>
+      </details>
+      <section aria-labelledby="publication-history">
       <h3 id="publication-history">Publication history</h3>
-      <div class="repository-table-scroll" role="region" aria-labelledby="publication-history" tabindex="0">
-      <table><thead><tr><th>Add-on</th><th>Version</th><th>Status</th><th>ZIP SHA-256</th><th>Tree SHA-256</th><th>Source</th><th>Compatibility</th><th>Approval</th></tr></thead>
-      <tbody>{% for item in publications %}<tr>
-        <td><code>{{ item.addon_id }}</code></td><td>{{ item.version }}</td><td>{{ item.status }}</td>
-        <td><code>{{ item.zip_sha256 }}</code></td><td><code>{{ item.tree_sha256 }}</code></td>
-        <td>{{ item.source_kind }} · {{ item.source_id }}</td><td>{{ item.compatible_generations }}</td>
-        <td>{{ item.approval_identity or 'pending' }} {{ item.approved_at or '' }}</td>
-      </tr>{% else %}<tr><td colspan="8">No development publications.</td></tr>{% endfor %}</tbody></table>
-      </div>
+      {% if publications %}
+      <ul class="repository-publications">
+      {% for item in publications %}
+        <li><details>
+          <summary><strong>{{ item.addon_id }}</strong> · {{ item.version }} · {{ item.status }}</summary>
+          <dl>
+            <dt>ZIP SHA-256</dt><dd><code>{{ item.zip_sha256 }}</code></dd>
+            <dt>Tree SHA-256</dt><dd><code>{{ item.tree_sha256 }}</code></dd>
+            <dt>Source</dt><dd>{{ item.source_kind }} · {{ item.source_id }}</dd>
+            <dt>Compatibility</dt><dd>{{ item.compatible_generations }}</dd>
+            <dt>Approval</dt><dd>{{ item.approval_identity or 'Pending' }} {{ item.approved_at or '' }}</dd>
+          </dl>
+        </details></li>
+      {% endfor %}
+      </ul>
+      {% else %}<p>Approved development ZIPs and workspace publications will appear here.</p>{% endif %}
+      </section>
       {% else %}<p>Development repository is unavailable{% if development_error %}: {{ development_error }}{% endif %}.</p>{% endif %}
       <p>Private-LAN HTTP does not authenticate the server or protect artifacts against a malicious LAN actor. Use only on a trusted private network.</p>
       <p><a href="/kodi">Back to Overview</a></p>
