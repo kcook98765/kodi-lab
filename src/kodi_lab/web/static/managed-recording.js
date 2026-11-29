@@ -40,7 +40,7 @@ function render() {
     finalizing: "Finalizing recording…",
     ready: "Recording ready",
     failed: messages[own?.error] || "Recording failed.",
-  }[own?.state] || (active ? "Recording in progress" : "");
+  }[own?.state] || (active ? "Recording in progress" : incarnation ? "Ready to record" : "Start Kodi to enable recording.");
   elapsed.hidden = own?.state !== "recording" || !own.started_at;
   ageAnchor = elapsed.hidden ? null : Date.parse(own.started_at);
   download.hidden = own?.state !== "ready";

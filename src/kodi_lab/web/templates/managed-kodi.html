@@ -3,7 +3,7 @@
 {% block title %}Managed Kodi · Kodi Lab{% endblock %}
 {% block content %}
 <h1>Managed Kodi</h1>
-<nav aria-label="Managed Kodi versions">
+<nav class="managed-versions actions" aria-label="Managed Kodi versions">
   {% for key, label in versions.items() %}
   <a href="/managed-kodi?generation={{ key }}"{% if key == generation %} aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
@@ -13,68 +13,94 @@
   {% if generation == 'matrix' %}
   {% include "matrix-legacy-notice.html" %}
   {% endif %}
-  <p><a href="/storage-maintenance">Storage &amp; Maintenance</a> · <a href="/storage-maintenance/runtime/{{ generation }}">Review runtime retirement</a></p>
-  <p><a href="/runtimes">Runtime installations and binary sources</a></p>
   <p id="managed-status" role="status">Checking Kodi…</p>
-  <div>
-    <button type="button" data-action="managed_prepare">Prepare</button>
-    {% if generation in ("matrix", "nexus", "omega") %}
-    <label for="managed-start-display">Display at Start</label>
-    <select id="managed-start-display">
-      <option value="640x360">Standard · 640×360</option>
-      <option value="1280x720">HD · 1280×720</option>
-    </select>
-    <p>Stop Kodi before changing the display. HD requires the reviewed runtime recipe.</p>
-    {% else %}
-    <p>This runtime uses the standard 640×360 display.</p>
-    {% endif %}
-    <button type="button" data-action="managed_start">Start</button>
-    <button type="button" data-action="managed_stop">Stop</button>
-    <button type="button" data-action="managed_reset">Reset</button>
-    <button type="button" data-action="managed_recover" hidden>Recover</button>
-    <button type="button" data-action="managed_release" hidden>Release managed ownership</button>
-  </div>
-  <p id="managed-feedback" role="status"></p>
   <p id="managed-sample-library" hidden></p>
-  <section aria-labelledby="managed-network-heading">
-    <h3 id="managed-network-heading">Network access</h3>
-    <p id="managed-network-help">Applies to all managed Kodi versions at their next Start. Enabling this reduces isolation and lets Kodi and its add-ons reach the local network and the internet.</p>
-    <label><input type="checkbox" id="managed-network-access" aria-describedby="managed-network-help" disabled> Allow network access</label>
-    <button type="button" data-action="managed_network_access" disabled>Save network setting</button>
-    <p id="managed-network-status" role="status">Checking network policy…</p>
-  </section>
-  <section aria-labelledby="managed-snapshots-heading">
-    <h3 id="managed-snapshots-heading">Snapshots</h3>
-    <p id="managed-snapshot-capacity" role="status"></p>
-    <label for="managed-snapshot">Administrator snapshots</label>
-    <select id="managed-snapshot"></select>
-    <button type="button" data-action="snapshot_load">Load</button>
-    <button type="button" data-action="snapshot_delete">Delete</button>
-    <label for="managed-snapshot-name">New snapshot name</label>
-    <input id="managed-snapshot-name" maxlength="64">
-    <button type="button" data-action="snapshot_save">Save</button>
-  </section>
-  <section aria-labelledby="managed-view-heading">
+  <div class="managed-controls">
+    <div class="actions">
+      <button type="button" data-action="managed_prepare">Prepare profile</button>
+      <button type="button" data-action="managed_start">Start</button>
+      <button type="button" data-action="managed_stop">Stop</button>
+      <button type="button" id="managed-view" aria-describedby="managed-view-status" disabled>View</button>
+      <button type="button" data-action="managed_recover" hidden>Recover</button>
+      <button type="button" data-action="managed_release" hidden>Release managed ownership</button>
+    </div>
+    <p id="managed-feedback" role="status"></p>
+    {% if generation in ("matrix", "nexus", "omega") %}
+    <div class="managed-field">
+      <label for="managed-start-display">Display at Start</label>
+      <select id="managed-start-display" aria-describedby="managed-display-help">
+        <option value="640x360">Standard · 640×360</option>
+        <option value="1280x720">HD · 1280×720</option>
+      </select>
+    </div>
+    <p class="secondary" id="managed-display-help">Stop Kodi before changing the display. HD requires the reviewed runtime recipe.</p>
+    {% else %}
+    <p class="secondary">This runtime uses the standard 640×360 display.</p>
+    {% endif %}
+  </div>
+
+  <section class="managed-section" aria-labelledby="managed-view-heading">
     <h3 id="managed-view-heading">Kodi screen</h3>
-    <button type="button" id="managed-view">View</button>
-    <button type="button" id="managed-take-control">Take Control</button>
-    <button type="button" id="managed-release-control">Release Control</button>
-    <p id="managed-view-status" role="status"></p>
+    <p id="managed-view-status" role="status">Checking whether the screen is available…</p>
+    <div class="actions">
+      <button type="button" id="managed-take-control" aria-describedby="managed-view-status" disabled>Take Control</button>
+      <button type="button" id="managed-release-control" aria-describedby="managed-view-status" disabled>Release Control</button>
+    </div>
     <div id="managed-viewer" hidden></div>
     <div data-recording>
-      <label for="managed-recording-preset">Recording quality</label>
-      <select id="managed-recording-preset">
-        <option value="development">Development</option>
-        <option value="demonstration">Demonstration</option>
-        <option value="hd-demonstration" hidden>HD demonstration · 5 FPS</option>
-      </select>
-      <button type="button" id="managed-recording-start" disabled>Start recording</button>
-      <button type="button" id="managed-recording-stop" disabled>Stop recording</button>
-      <p>Download your recording from this login session before it expires. A new login cannot retrieve it.</p>
+      <h4>Recording</h4>
       <p id="managed-recording-state" role="status"></p>
+      <div class="managed-field">
+        <label for="managed-recording-preset">Recording quality</label>
+        <select id="managed-recording-preset" disabled>
+          <option value="development">Development</option>
+          <option value="demonstration">Demonstration</option>
+          <option value="hd-demonstration" hidden>HD demonstration · 5 FPS</option>
+        </select>
+      </div>
+      <div class="actions">
+        <button type="button" id="managed-recording-start" aria-describedby="managed-recording-state" disabled>Start recording</button>
+        <button type="button" id="managed-recording-stop" aria-describedby="managed-recording-state" disabled>Stop recording</button>
+        <a id="managed-recording-download" hidden>Download recording</a>
+      </div>
       <p id="managed-recording-elapsed" hidden></p>
-      <a id="managed-recording-download" hidden>Download recording</a>
+      <p class="secondary">Download your recording from this login session before it expires. A new login cannot retrieve it.</p>
     </div>
+  </section>
+
+  <section class="managed-section" aria-labelledby="managed-snapshots-heading">
+    <h3 id="managed-snapshots-heading">Snapshots</h3>
+    <p id="managed-snapshot-capacity" role="status">Checking snapshot capacity…</p>
+    <div class="managed-field">
+      <label for="managed-snapshot">Saved snapshot</label>
+      <select id="managed-snapshot" aria-describedby="managed-snapshot-capacity" disabled>
+        <option value="">Checking snapshots…</option>
+      </select>
+      <button type="button" data-action="snapshot_load" disabled>Load snapshot</button>
+      <button type="button" data-action="snapshot_delete" disabled>Delete snapshot</button>
+    </div>
+    <div class="managed-field">
+      <label for="managed-snapshot-name">New snapshot name</label>
+      <input id="managed-snapshot-name" maxlength="64">
+      <button type="button" data-action="snapshot_save">Save snapshot</button>
+    </div>
+    <p class="secondary">Load replaces the working profile. Snapshots require their original runtime image.</p>
+  </section>
+
+  <section class="managed-section" aria-labelledby="managed-network-heading">
+    <h3 id="managed-network-heading">Network access</h3>
+    <p id="managed-network-status" role="status">Checking network policy…</p>
+    <div class="managed-field">
+      <label><input type="checkbox" id="managed-network-access" aria-describedby="managed-network-help" disabled> Allow network access</label>
+      <button type="button" data-action="managed_network_access" disabled>Save network setting</button>
+    </div>
+    <p id="managed-network-help" class="secondary">Applies to all managed Kodi versions at their next Start. It allows Kodi and its add-ons to reach the local network and the internet.</p>
+  </section>
+
+  <section class="managed-section" aria-labelledby="managed-maintenance-heading">
+    <h3 id="managed-maintenance-heading">Maintenance</h3>
+    <p class="actions"><a href="/runtimes">Kodi Runtimes</a><a href="/storage-maintenance">Storage &amp; Maintenance</a><a href="/storage-maintenance#sample-media">Sample libraries</a><a href="/storage-maintenance/runtime/{{ generation }}">Review runtime retirement</a></p>
+    <button type="button" data-action="managed_reset">Reset working profile</button>
   </section>
 </section>
 {% endblock %}
