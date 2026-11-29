@@ -3,7 +3,7 @@
 An authorized agent with the Trusted Managed Lab role can record the private Kodi display. The Linux application bundle includes FFmpeg. The broker starts a short-lived
 encoder from its exact packaged image for each recording. That worker has a
 private network namespace, an explicit resource budget and one writable output
-file. Recording uses the existing 640×360 Xvfb display in managed Kodi and leaves the runtime image and profile pin unchanged. It produces a silent H.264 MP4. An issuing MCP credential is sufficient for recording.
+file. Recording uses the selected native Xvfb display in managed Kodi and leaves the runtime image and profile pin unchanged. It produces a silent H.264 MP4. An issuing MCP credential is sufficient for recording.
 
 ## Record and retrieve
 
@@ -11,7 +11,7 @@ Discover the tools with the authorized MCP credential. Prepare and start the int
 
 | MCP tool | Arguments | Result |
 | --- | --- | --- |
-| `managed_recording_start` | Optional `generation`, `preset` (`"development"` or `"demonstration"`), `seconds` (1–1800, as a decimal string) | A recording ID, exact runtime incarnation digest and state. The default is Development, with a five-minute limit. |
+| `managed_recording_start` | Optional `generation`, `preset` (`"development"`, `"demonstration"` or `"hd-demonstration"`), `seconds` (1–1800 for standard or 1–600 for HD, as a decimal string) | A recording ID, exact runtime incarnation digest and state. The default is Development, with a five-minute limit. |
 | `managed_recording_status` | Optional `recording` | Starting, recording, finalizing, ready or failed. Recording status includes a UTC `started_at` anchor for the first captured frame. |
 | `managed_recording_stop` | `recording` | Requests finalization. Poll status for the final duration, size, stop reason and SHA-256. |
 | `managed_recording_delete` | `recording` | Retires a finalized server copy. Verify the private download first if you want to keep it. |
@@ -24,7 +24,7 @@ After a successful Toolkit download, keep the original outside the add-on worktr
 
 ## Storage & Maintenance
 
-The administrator can view usage and the capture admission status under **Recording storage**. The capacity is shared by all managed Kodi versions, defaults to eight slots and accepts whole numbers from 1 to 32. The broker persists the setting locally. Each recording has a 30-minute and 64 MiB limit, so the default permits up to 512 MiB of retained video payload and the largest setting permits up to 2 GiB. Starting a recording requires space for its maximum file above the existing 2 GiB free-space reserve. One active capture reserves a slot. Lowering capacity preserves existing recordings and lets an active capture finish. New captures can start when usage falls below the limit.
+The administrator can view usage and the capture admission status under **Recording storage**. The capacity is shared by all managed Kodi versions, defaults to eight slots and accepts whole numbers from 1 to 32. The broker persists the setting locally. Each recording has a 64 MiB limit and a 30-minute standard or 10-minute HD limit, so the default permits up to 512 MiB of retained video payload and the largest setting permits up to 2 GiB. Starting a recording requires space for its maximum file above the existing 2 GiB free-space reserve. One active capture reserves a slot. Lowering capacity preserves existing recordings and lets an active capture finish. New captures can start when usage falls below the limit.
 
 Each retained row shows the exact recording ID, managed generation when known, age since finalization, size and state. Project names are omitted when the broker cannot verify attribution. Select one or more finalized recordings, review the estimated space and confirm deletion. The broker rejects changed or expired selections and protects active captures and transfers. A committed deletion resumes after a broker restart. Confirmation pages expire after five minutes and require a fresh review after restarting the broker.
 
@@ -65,8 +65,12 @@ Start recording with `preset="hd-demonstration"` for 5 FPS. An active native
 HD display is required. Web recording picks the HD quality from the current
 incarnation. HD limits each segment to 600 seconds and keeps the 64 MiB
 per-file cap, recording-slot quota, retention time and disk reserve.
-HD timing receipts include the number of source frames and the encoder's
-frame repetitions and drops used to preserve elapsed time.
+The sampler uses its monotonic clock to assign frames to 200 ms slots.
+The encoder repeats the last available image across missed slots, including
+a missed tail. The first available image covers any initial gap. Receipts
+report actual source frames and repetitions separately. A manual Stop is
+rounded up to the next frame boundary. An incomplete or truncated HD stream
+fails finalization instead of producing a deceptively short ready file.
 
 Stop Kodi and select **Standard · 640×360** to return to Development or
 Demonstration. The selection applies to that Start. Snapshots preserve their
@@ -74,3 +78,9 @@ original reviewed image pins and Kodi profile state. Start the restored
 profile with the desired display after verifying that the runtime supports it.
 The older Matrix recovery images, Piers and unreviewed images retain their
 standard display workflow.
+
+The initial Linux HD roster uses the reviewed Matrix 19.5 r5, Nexus 20.5
+r4 and Ubuntu Omega 21.3 r6 recipes. A matching Kodi generation label alone
+does not establish compatibility. Piers RC2, the alternate Flathub Omega
+pilot and old pinned recipes use standard resolution. Supported HD runs at
+5 FPS. HD capture at 10 FPS and native 1080p remain deferred.

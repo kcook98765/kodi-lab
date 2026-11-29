@@ -24,7 +24,9 @@
       <option value="640x360">Standard · 640×360</option>
       <option value="1280x720">HD · 1280×720</option>
     </select>
-    <p>Stop Kodi before changing the display.</p>
+    <p>Stop Kodi before changing the display. HD requires the reviewed runtime recipe.</p>
+    {% else %}
+    <p>This runtime uses the standard 640×360 display.</p>
     {% endif %}
     <button type="button" data-action="managed_start">Start</button>
     <button type="button" data-action="managed_stop">Stop</button>
