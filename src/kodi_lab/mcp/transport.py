@@ -96,12 +96,15 @@ from kodi_lab.kodi.ui_state_native import (
 from kodi_lab.managed import RELEASES
 from kodi_lab.managed.broker import BrokerClient as ManagedBrokerClient
 from kodi_lab.managed.credential_vault import AGENT_OPERATIONS as VAULT_AGENT_OPERATIONS
+from kodi_lab.managed.hd_launch import HD, STANDARD
 from kodi_lab.managed.packages import HEX, MAX_ZIP
 from kodi_lab.managed.protocol import (
     ADMIN,
     FIELDS,
     OPTIONAL,
     READ,
+    RECORDING_PRESETS,
+    RECORDING_RATES,
     RECORDING_TOOLS,
     VERSION_SCOPED,
     Refusal,
@@ -1072,6 +1075,16 @@ def build_mcp_http_transport(
             "Pass expected_local_media_sha256 to verify a known local path."
         ),
     }
+    optional_arguments: dict[str, dict[str, object]] = {
+        "baseline": {"pattern": "^[0-9a-f]{64}$"},
+        "review": {"pattern": "^[0-9a-f]{64}$"},
+        "expected_local_media_sha256": {"pattern": "^[0-9a-f]{64}$"},
+        "display": {"enum": [STANDARD, HD]},
+        "preset": {"enum": list(RECORDING_PRESETS)},
+        "fps": {"enum": sorted(RECORDING_RATES)},
+        "seconds": {"pattern": "^[0-9]{1,4}$"},
+        "recording": {"pattern": "^[0-9a-f]{32}$"},
+    }
     managed_inventory = [
         Tool(
             name=public,
@@ -1099,17 +1112,8 @@ def build_mcp_http_transport(
                     **{
                         field: {
                             "type": "string",
-                            **(
-                                {"pattern": "^[0-9a-f]{64}$"}
-                                if field
-                                in {"baseline", "review", "expected_local_media_sha256"}
-                                else {"enum": ["2", "5"]}
-                                if field == "fps"
-                                else {"pattern": "^[0-9]{1,4}$"}
-                                if field == "seconds"
-                                else {"pattern": "^[0-9a-f]{32}$"}
-                                if field == "recording"
-                                else {"enum": ["true", "false"]}
+                            **optional_arguments.get(
+                                field, {"enum": ["true", "false"]}
                             ),
                         }
                         for field in OPTIONAL.get(name, ())
