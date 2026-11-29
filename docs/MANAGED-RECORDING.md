@@ -11,7 +11,7 @@ Discover the tools with the authorized MCP credential. Prepare and start the int
 
 | MCP tool | Arguments | Result |
 | --- | --- | --- |
-| `managed_recording_start` | Optional `generation`, `fps` (`"2"` or `"5"`), `seconds` (1–1800, as a decimal string) | A recording ID, exact runtime incarnation digest and state. The default is 2 FPS with a five-minute limit. |
+| `managed_recording_start` | Optional `generation`, `preset` (`"development"` or `"demonstration"`), `seconds` (1–1800, as a decimal string) | A recording ID, exact runtime incarnation digest and state. The default is Development, with a five-minute limit. |
 | `managed_recording_status` | Optional `recording` | Starting, recording, finalizing, ready or failed. Recording status includes a UTC `started_at` anchor for the first captured frame. |
 | `managed_recording_stop` | `recording` | Requests finalization. Poll status for the final duration, size, stop reason and SHA-256. |
 | `managed_recording_delete` | `recording` | Retires a finalized server copy. Verify the private download first if you want to keep it. |
@@ -39,3 +39,8 @@ Stop capture before any private settings, authentication prompt or other sensiti
 A Kodi Stop, restart or profile replacement ends the segment. Inspect terminal status and verify any partial duration. Begin another segment after checking the new managed instance, and keep its ID, incarnation and UTC start separately. A stop requested too early, an unavailable display, a full recorder or encoder failure can leave no playable artifact. Wait for finalization and check the reported error before retrying.
 
 Linux runtime qualification is recorded with the application release. Windows/WSL2 remains a separate qualification lane.
+
+Development records the native 640×360 display at 2 FPS. Demonstration uses
+the same display at 5 FPS when smoother movement matters. Existing clients
+may still send `fps` as `"2"` or `"5"`. Send at most one of `preset` and
+`fps`. Both presets share the same duration, storage and authority limits.
