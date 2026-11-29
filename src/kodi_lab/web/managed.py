@@ -194,11 +194,12 @@ def managed_router(
     def recording_status(
         request: Request,
         version: str,
-        _admin: AuthenticatedWebSession = session,
         recording: str | None = None,
     ) -> Response:
         require_version(version)
-        _, credential = identity(request)
+        token, credential = identity(request)
+        if recheck_passive_session(token) is None:
+            raise HTTPException(401)
         arguments = {"generation": version, "credential": credential}
         if recording is not None:
             require_recording(recording)
