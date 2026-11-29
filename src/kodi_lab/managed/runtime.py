@@ -33,6 +33,7 @@ from kodi_lab.kodi.bridge import (
     ExternalBridgeClient,
 )
 from kodi_lab.kodi.external import ValidatedExternalEndpoint
+from kodi_lab.runtime.flathub_omega import OMEGA_FLATHUB_DIGEST
 from kodi_lab.runtime.recipes import MATRIX_CANDIDATE_DIGEST, MATRIX_RECOVERY_DIGESTS
 
 from . import RELEASES, hd_launch
@@ -982,7 +983,11 @@ class Runtime:
             '{{.Id}} {{index .Config.Labels "io.kodi-lab.recipe-digest"}}',
             self.image,
         )
-        if observed != f"{self.image} {recipe}":
+        flathub = (
+            self.generation == "omega"
+            and observed == f"{self.image} {OMEGA_FLATHUB_DIGEST}"
+        )
+        if observed != f"{self.image} {recipe}" and not flathub:
             raise Refusal("managed_display_unsupported")
         atomic(
             self.credentials / "hd-launch.py",
@@ -994,7 +999,7 @@ class Runtime:
             f"{hd_launch.DISPLAY_LABEL}={display}",
             "--entrypoint",
             "/usr/bin/python3",
-        ], ["-I", "-B", hd_launch.BOOTSTRAP]
+        ], ["-I", "-B", hd_launch.BOOTSTRAP, *(["flathub-omega"] if flathub else [])]
 
     @staticmethod
     def container_display(obj: Document) -> str:

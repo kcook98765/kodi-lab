@@ -1,4 +1,4 @@
-"""Launch the reviewed APT supervisor with the optional native 720p display.
+"""Launch a reviewed runtime supervisor with the optional native 720p display.
 
 This file is also the fixed broker-owned bootstrap mounted into the runtime.
 It uses the original image supervisor, Xvfb guard, Kodi and shutdown behavior.
@@ -6,7 +6,9 @@ It uses the original image supervisor, Xvfb guard, Kodi and shutdown behavior.
 
 import hashlib
 import importlib.util
+import sys
 from pathlib import Path
+from typing import Any
 
 DISPLAY_LABEL = "io.kodi-lab.managed-display"
 STANDARD = "640x360"
@@ -18,10 +20,53 @@ HD_RECIPES = {
 }
 SUPERVISOR = Path("/usr/local/lib/kodi-lab-supervisor.py")
 SUPERVISOR_SHA256 = "409c5ea8cc29b5c8a117a05a9e54bc5a9f840427101daa95f3e5f23980206302"
+FLATHUB_SUPERVISOR = Path("/usr/local/lib/kodi-lab/supervisor.py")
+FLATHUB_SUPERVISOR_SHA256 = (
+    "173c8aac9b8e8f207abfa89c6b839914119986c67d39105d46f3b452ab7960f1"
+)
 BOOTSTRAP = "/managed-v2-credentials/hd-launch.py"
 
 
 def main() -> int:
+    if sys.argv[1:] == ["flathub-omega"]:
+        return launch_flathub()
+    if sys.argv[1:]:
+        raise RuntimeError("unexpected managed supervisor selection")
+    return launch_apt()
+
+
+def launch_flathub() -> int:
+    # The shipped supervisor has its Xvfb geometry inline. Change that single
+    # literal after verifying the complete installed source against its recipe.
+    source = FLATHUB_SUPERVISOR.read_bytes()
+    standard_geometry = b'"640x360x24"'
+    if (
+        hashlib.sha256(source).hexdigest() != FLATHUB_SUPERVISOR_SHA256
+        or source.count(standard_geometry) != 1
+    ):
+        raise RuntimeError("unexpected Flathub managed supervisor")
+    hd_geometry = f'"{HD}x24"'.encode("ascii")
+    runtime_path = str(FLATHUB_SUPERVISOR)
+    namespace: dict[str, Any] = {
+        "__file__": runtime_path,
+        "__name__": "reviewed_supervisor",
+    }
+    # Isolated Python ignores the script directory. Resolve the supervisor's
+    # sibling modules at the same trusted location used by the native launch.
+    sys.path.insert(0, str(FLATHUB_SUPERVISOR.parent))
+    try:
+        exec(
+            compile(
+                source.replace(standard_geometry, hd_geometry), runtime_path, "exec"
+            ),
+            namespace,
+        )
+        return int(namespace["main"]())
+    finally:
+        del sys.path[0]
+
+
+def launch_apt() -> int:
     if hashlib.sha256(SUPERVISOR.read_bytes()).hexdigest() != SUPERVISOR_SHA256:
         raise RuntimeError("unexpected managed supervisor")
     spec = importlib.util.spec_from_file_location("reviewed_supervisor", SUPERVISOR)
