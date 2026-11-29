@@ -39,6 +39,10 @@ and CSRF before forwarding an entry, bound form size, omit secrets from URLs
 and responses and apply the existing no-store policy. Claw’s existing HTTPS
 homepage is a separate service and did not serve the Lab login during audit.
 Use the installed loopback publication from Claw or through an SSH tunnel.
+Bundle configuration enables container loopback entry after identifying Docker
+Engine 28 or newer. Older or unidentified Engines leave HTTP vault entry
+disabled in the bundle. A custom deployment must preserve the protected
+loopback mapping or use configured HTTPS. [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/)
 
 A grant binds a credential alias and the approved setting to a single managed
 runtime target, working slot, pinned image, installed add-on tree, MCP client

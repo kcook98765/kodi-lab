@@ -143,6 +143,8 @@ def test_bundle_configuration_and_verification_preserve_explicit_mode(
     data = bundle_tool["verify"](bundle)
 
     def loaded(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        if command[:2] == ["docker", "version"]:
+            return subprocess.CompletedProcess(command, 0, stdout="29.9.1\n")
         return subprocess.CompletedProcess(
             command, 0, stdout=f"{command[-1]} linux/amd64"
         )
@@ -163,6 +165,11 @@ def test_bundle_configuration_and_verification_preserve_explicit_mode(
     before = (bundle / ".env").read_bytes()
     assert f"KODI_LAB_WEB_ACCESS_MODE={mode}\n".encode() in before
     assert f"KODI_LAB_WEB_PUBLISHED_BIND={bind}\n".encode() in before
+    protected_loopback = str(mode != "https").lower()
+    assert (
+        f"KODI_LAB_WEB_VAULT_LOOPBACK_PUBLISHED={protected_loopback}\n".encode()
+        in before
+    )
     bundle_tool["verify"](bundle)
     monkeypatch.undo()
     rendered = json.loads(
@@ -261,3 +268,28 @@ def test_legacy_receipt_cannot_silently_enable_http(
         )
     with pytest.raises(ValueError, match="Web security configuration differs"):
         install.load(root)
+
+
+@pytest.mark.parametrize(
+    ("version", "status", "expected"),
+    [
+        ("27.5.1", 0, False),
+        ("28.0.0", 0, True),
+        ("29.9.1", 1, False),
+        ("28.0.0-rc.1", 0, False),
+        ("unavailable", 0, False),
+    ],
+)
+def test_bundle_vault_loopback_requires_a_supported_engine(
+    monkeypatch: pytest.MonkeyPatch,
+    version: str,
+    status: int,
+    expected: bool,
+) -> None:
+    def probe(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        assert command == ["docker", "version", "--format", "{{.Server.Version}}"]
+        assert kwargs["timeout"] == 10
+        return subprocess.CompletedProcess(command, status, stdout=version)
+
+    monkeypatch.setattr(subprocess, "run", probe)
+    assert bundle_tool["protected_vault_loopback_available"]() is expected

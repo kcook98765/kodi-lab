@@ -109,8 +109,8 @@ def bundle(tmp_path: Path) -> Path:
             path.write_bytes((root / name).read_bytes())
         elif name in {"INSTALL.md", "RELEASE.md"}:
             path.write_bytes((root / "docs" / f"LINUX-V1-{name}").read_bytes())
-        elif name == "PRODUCTION-OPERATIONS.md":
-            path.write_bytes((root / "docs/PRODUCTION-OPERATIONS.md").read_bytes())
+        elif name in {"PRODUCTION-OPERATIONS.md", "CREDENTIAL-VAULT.md"}:
+            path.write_bytes((root / "docs" / name).read_bytes())
         else:
             path.write_bytes(b"release artifact\n")
     addon_root = root / "bridge/service.kodi_lab_bridge"
