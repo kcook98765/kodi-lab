@@ -246,3 +246,14 @@ def test_web_recording_requires_authenticated_issuing_session(
         ).status_code
         == 404
     )
+
+
+def test_managed_viewer_explains_recording_retrieval(client: TestClient) -> None:
+    login(client)
+    page = client.get("/managed-kodi")
+    assert page.status_code == 200
+    assert (
+        "Download your recording from this login session before it expires."
+        in page.text
+    )
+    assert "A new login cannot retrieve it." in page.text
