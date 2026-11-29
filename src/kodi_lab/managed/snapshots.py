@@ -21,6 +21,13 @@ from kodi_lab.storage.inventory_snapshot import read_file
 
 from .protocol import Checkpoint, Document
 from .runtime import BRIDGE, ProfileStage, Refusal, atomic, sync_dir
+from .sample_media import (
+    Reference,
+    SampleMedia,
+    read_reference,
+    validate_reference,
+    write_reference,
+)
 from .source_provenance import (
     MAX_SOURCE_METADATA,
     ProfileSources,
@@ -148,8 +155,10 @@ class Snapshots:
         checkpoint: Checkpoint | None = None,
         *,
         directory: Path | None = None,
+        sample_media: SampleMedia | None = None,
     ) -> None:
         self.runtime = runtime
+        self.sample_media = sample_media
         self.checkpoint = checkpoint or (lambda _event, **_data: None)
         self.root = directory if directory is not None else runtime.root / "snapshots"
 
@@ -190,7 +199,11 @@ class Snapshots:
         staging = self.root / (".stage-" + uuid4().hex)
         self.checkpoint("snapshot_staging", snapshot=name, archive=staging.name)
         source = self.runtime.profile()
-        sources = read_sources(self.runtime.root, self.runtime.read_pointer())
+        slot = self.runtime.read_pointer()
+        sources = read_sources(self.runtime.root, slot)
+        sample = read_reference(self.runtime.root, slot)
+        if sample is not None:
+            self.require_sample(sample)
         total = count = 0
         try:
             with tarfile.open(staging, "x:gz", compresslevel=3) as tar:
@@ -251,6 +264,7 @@ class Snapshots:
                         "image": self.runtime.image,
                         "sha256": digest,
                         **({"sources": sources} if sources else {}),
+                        **({"sample_pack": sample.model_dump()} if sample else {}),
                     },
                     separators=(",", ":"),
                 ).encode(),
@@ -269,7 +283,9 @@ class Snapshots:
         path = self.path(name)
         if path.is_symlink() or not path.is_file():
             raise Refusal("snapshot_not_found")
-        sources = self.read_metadata(path)
+        sources, sample = self.read_metadata(path)
+        if sample is not None:
+            self.require_sample(sample)
         staged = self.runtime.stage(clean=False)
         slot = staged.slot
         stage = self.runtime.profile(slot)
@@ -305,6 +321,8 @@ class Snapshots:
                 raise Refusal("snapshot_profile_settings_invalid")
             validate_profile(stage)
             write_sources(self.runtime.root, slot, sources)
+            if sample is not None:
+                write_reference(self.runtime.root, slot, sample)
             self.runtime.exchange(staged, replace_exited=True)
         except Exception:
             if self.runtime.read_pointer() != slot:
@@ -325,7 +343,12 @@ class Snapshots:
             self.read_metadata(path)
         sync_dir(self.root)
 
-    def read_metadata(self, path: Path) -> ProfileSources:
+    def require_sample(self, reference: Reference) -> None:
+        if self.sample_media is None:
+            raise Refusal("sample_pack_unavailable")
+        self.sample_media.require(reference)
+
+    def read_metadata(self, path: Path) -> tuple[ProfileSources, Reference | None]:
         meta = path.with_suffix(".json")
         if (
             not meta.is_file()
@@ -339,12 +362,15 @@ class Snapshots:
             raise Refusal("snapshot_metadata_invalid") from error
         if (
             not isinstance(value, dict)
-            or set(value) - {"image", "sha256", "sources"}
+            or set(value) - {"image", "sha256", "sources", "sample_pack"}
             or value.get("image") != self.runtime.image
             or value.get("sha256") != archive_digest(path)
         ):
             raise Refusal("snapshot_identity_mismatch")
-        return validate_sources(value.get("sources", {}))
+        pack = (
+            validate_reference(value["sample_pack"]) if "sample_pack" in value else None
+        )
+        return validate_sources(value.get("sources", {})), pack
 
     def delete(self, name: str) -> Document:
         path = self.path(name)

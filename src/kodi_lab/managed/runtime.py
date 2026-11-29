@@ -40,6 +40,13 @@ from .prepare import PrepareResources
 from .protocol import Checkpoint, Document
 from .protocol import Refusal as Refusal
 from .public_network import PublicNetwork
+from .sample_media import (
+    NATIVE_ROOT,
+    SampleMedia,
+    ensure_native_sources,
+    read_reference,
+    reference_file,
+)
 
 BRIDGE = "service.kodi_lab_bridge"
 ESTUARY = "skin.estuary"
@@ -208,9 +215,11 @@ class Runtime:
         generation: str = "omega",
         network_policy: Path | None = None,
         audio_image: str | None = None,
+        sample_media: SampleMedia | None = None,
     ) -> None:
         self.generation = generation
         self.audio_image = audio_image
+        self.sample_media = sample_media
         self.system = "/app/share/kodi" if generation == "piers" else "/usr/share/kodi"
         self.addons_system = self.system + "/addons"
         self.checkpoint = checkpoint or (lambda _event, **_data: None)
@@ -513,6 +522,7 @@ class Runtime:
         if path.exists() or path.is_symlink():
             shutil.rmtree(self.profile(slot))
         (self.root / "source-provenance" / (slot + ".json")).unlink(missing_ok=True)
+        reference_file(self.root, slot).unlink(missing_ok=True)
 
     def retire_staged(self, slot: str, inode: object, allocation: object) -> None:
         if not isinstance(slot, str) or not re.fullmatch(r"[0-9a-f]{32}", slot):
@@ -993,6 +1003,7 @@ class Runtime:
         self.require_stopped()
         self.require_volume(slot)
         launch, command = self.display_arguments(display or hd_launch.STANDARD)
+        sample = self.sample_arguments(slot)
         public = self.public.session.exists()
         if (
             self.public_slot.exists()
@@ -1090,6 +1101,7 @@ class Runtime:
             "--env",
             "PYTHONDONTWRITEBYTECODE=1",
             *audio,
+            *sample,
             "--tmpfs",
             "/run/kodi:rw,uid=1000,gid=1000,mode=700,size=32m",
             "--mount",
@@ -1115,6 +1127,22 @@ class Runtime:
         if command:
             result["display"] = hd_launch.HD
         return result
+
+    def sample_arguments(self, slot: str) -> list[str]:
+        reference = read_reference(self.root, slot)
+        if reference is None:
+            return []
+        if self.sample_media is None or self.public.session.exists():
+            raise Refusal("sample_pack_unavailable")
+        self.sample_media.require(reference)
+        source = self.sample_media.daemon_root / reference.id
+        if "," in str(source):
+            raise Refusal("invalid_sample_pack_mount")
+        ensure_native_sources(self.profile(slot), reference.id)
+        return [
+            "--mount",
+            f"type=bind,src={source},dst={NATIVE_ROOT}/{reference.id},readonly",
+        ]
 
     def require_stopped(self, *, allow_exited: bool = False) -> None:
         obj = self.inspect()

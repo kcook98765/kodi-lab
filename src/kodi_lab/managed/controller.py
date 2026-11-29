@@ -50,6 +50,7 @@ from .protocol import (
 from .public_repository import REPOSITORY, Approval, approval
 from .runtime import ESTUARY, REPO, Runtime, atomic, sync_dir
 from .runtime_retirement import RuntimeRetirement
+from .sample_media import NATIVE_ROOT, SampleMedia, read_reference
 from .snapshots import SnapshotQuotas, Snapshots
 from .source_provenance import (
     SourceFiles,
@@ -77,12 +78,14 @@ class Controller:
         audio_image: str | None = None,
         interrupt: Callable[[str], None] | None = None,
     ) -> None:
+        self.sample_media = SampleMedia(root, daemon_root)
         self.runtime = Runtime(
             root,
             self.checkpoint,
             daemon_root=daemon_root,
             reviewed_image=reviewed_image,
             audio_image=audio_image,
+            sample_media=self.sample_media,
         )
         self.omega = self.runtime
         self.snapshot_quotas_file = self.omega.root / "snapshot-quotas.json"
@@ -102,6 +105,7 @@ class Controller:
                     generation=generation,
                     network_policy=self.omega.network_policy,
                     audio_image=audio_image,
+                    sample_media=self.sample_media,
                 )
         self.input_attempt: UUID | None = None
         self.input_prior_lease: bytes | None = None
@@ -180,6 +184,7 @@ class Controller:
             self.runtime,
             self.checkpoint,
             directory=self.actor_directory(actor) / "snapshots",
+            sample_media=self.sample_media,
         )
 
     def snapshot_limit(self) -> int:
@@ -898,6 +903,31 @@ class Controller:
                 pass
             else:
                 status["profile_version"] = f"{major}.{minor}"
+        if self.runtime.pointer.exists():
+            try:
+                sample = read_reference(self.runtime.root, self.runtime.read_pointer())
+                if sample is not None:
+                    pack = self.sample_media.require(sample)
+                    target = f"{NATIVE_ROOT}/{sample.id}"
+                    mount = (
+                        any(
+                            item.get("Destination") == target
+                            and item.get("Source")
+                            == str(self.sample_media.daemon_root / sample.id)
+                            and item.get("RW") is False
+                            for item in obj.get("Mounts", [])
+                        )
+                        if obj and obj["State"]["Running"]
+                        else False
+                    )
+                    status["sample_library"] = {
+                        "pack": sample.id,
+                        "variant": pack.variant,
+                        "native_path": target,
+                        "state": "mounted" if mount else "selected",
+                    }
+            except (Refusal, ValueError, OSError):
+                status["sample_library"] = {"state": "unavailable"}
         status["available_generations"] = list(RELEASES)
         status["owner"] = self.owner()
         status["view_control"] = self.input_attempt is not None

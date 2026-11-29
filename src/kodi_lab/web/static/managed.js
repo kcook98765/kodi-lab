@@ -10,6 +10,7 @@ const networkSave = panel.querySelector("[data-action=managed_network_access]");
 const networkStatus = document.querySelector("#managed-network-status");
 let networkSettingEdited = false;
 const feedback = document.querySelector("#managed-feedback");
+const sampleLibrary = document.querySelector("#managed-sample-library");
 const saved = document.querySelector("#managed-snapshot");
 const snapshotCapacity = document.querySelector("#managed-snapshot-capacity");
 const viewer = document.querySelector("#managed-viewer");
@@ -94,6 +95,18 @@ async function refresh() {
   }
   const {state, owner, operation, profile_version, public_repository_test, retired} = data.profile;
   renderNetwork(data.profile);
+  const sample = data.profile.sample_library;
+  if (sampleLibrary) {
+    sampleLibrary.hidden = !sample;
+    if (sample) {
+      sampleLibrary.textContent = {
+        unavailable: "Sample library unavailable.",
+        selected: `Sample library ${sample.pack} · Selected for next Start`,
+        mounted: `Sample library ${sample.pack} · Media mounted at ${sample.native_path}`,
+      }[sample.state] ?? "";
+    }
+  }
+
   ready = state === "ready";
   if (!ready && client !== null) {
     stopWatching();

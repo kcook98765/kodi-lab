@@ -19,7 +19,13 @@ from pathlib import Path
 from threading import BoundedSemaphore, Event, Thread
 from typing import Protocol, cast
 
-from . import REVIEWED_IMAGE_FILE, hd_launch, recording_maintenance
+from . import (
+    REVIEWED_IMAGE_FILE,
+    hd_launch,
+    recording_maintenance,
+    sample_media,
+    sample_media_admin,
+)
 from .controller import Controller
 from .packages import HEX, MAX_ZIP
 from .prepare import PREPARE_CLEANUP_INTERVAL
@@ -199,6 +205,17 @@ class Broker(socketserver.ThreadingUnixStreamServer):
                     else self.controller.storage_maintenance
                 )
                 result = handler.request(operation, request["args"])
+            return {
+                "result": result,
+                "elapsed_seconds": round(time.monotonic() - started, 3),
+            }
+        if isinstance(operation, str) and operation in sample_media.OPERATIONS:
+            if actor != "admin":
+                raise Refusal("sample_pack_admin_required")
+            started = time.monotonic()
+            result = sample_media_admin.request(
+                self.controller, operation, request["args"]
+            )
             return {
                 "result": result,
                 "elapsed_seconds": round(time.monotonic() - started, 3),
