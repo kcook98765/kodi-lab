@@ -19,6 +19,9 @@ let client = null;
 let sequence = 0;
 let control = false;
 const view = document.querySelector("#managed-view");
+const takeControl = document.querySelector("#managed-take-control");
+const releaseControl = document.querySelector("#managed-release-control");
+const snapshotActions = panel.querySelectorAll('[data-action="snapshot_load"], [data-action="snapshot_delete"]');
 const recover = panel.querySelector("[data-action=managed_recover]");
 const releaseOwner = panel.querySelector("[data-action=managed_release]");
 let busy = false;
@@ -36,10 +39,18 @@ function disconnect() {
   control = false;
 }
 
+function updateViewerControls() {
+  view.disabled = !ready && !watching;
+  view.setAttribute("aria-expanded", String(watching));
+  takeControl.disabled = !ready || control;
+  releaseControl.disabled = !control;
+}
+
 function stopWatching() {
   disconnect();
   watching = false;
   view.textContent = "View";
+  updateViewerControls();
 }
 
 function connect(interactive = false) {
@@ -51,7 +62,7 @@ function connect(interactive = false) {
   const protocols = interactive ? ["novnc", "control." + panel.dataset.csrf] : ["novnc"];
   const url = scheme + "//" + location.host + base + "/view";
   viewer.hidden = false;
-  statusLine.textContent = "ready";
+  updateViewerControls();
   viewStatus.textContent = "Connecting…";
   client = new RFB(viewer, url, {wsProtocols: protocols, shared: true});
   client.scaleViewport = true;
@@ -85,13 +96,23 @@ async function refresh() {
   const response = await fetch(base, {cache: "no-store"});
   if (response.status === 401) {
     ready = false;
-    statusLine.textContent = "Sign in to view Kodi.";
+    if (watching) stopWatching();
+    updateViewerControls();
+    statusLine.textContent = "Sign in to check Kodi.";
+    viewStatus.textContent = "Sign in to view Kodi.";
     return;
   }
   const data = await response.json();
   if (!response.ok) {
-    if (data.code !== "managed_busy") ready = false;
-    statusLine.textContent = data.code === "managed_busy" ? "Kodi is busy." : "Kodi state unavailable.";
+    if (data.code === "managed_busy") {
+      if (!watching) statusLine.textContent = "Waiting for Kodi Lab to finish another operation…";
+    } else {
+      ready = false;
+      if (watching) stopWatching();
+      statusLine.textContent = "Could not check Kodi status.";
+      viewStatus.textContent = "Could not check whether the screen is available.";
+      updateViewerControls();
+    }
     return;
   }
   const {state, owner, operation, profile_version, public_repository_test, retired} = data.profile;
@@ -109,10 +130,11 @@ async function refresh() {
   }
 
   ready = state === "ready";
-  if (!ready && client !== null) {
-    stopWatching();
-    viewStatus.textContent = "Kodi screen unavailable.";
+  if (!ready && watching) stopWatching();
+  if (!watching) {
+    viewStatus.textContent = ready ? "View opens Kodi in passive mode." : "Start Kodi to enable viewing and input.";
   }
+  updateViewerControls();
   const recoveryPending = operation?.state === "pending"
     && (operation.generation || "omega") === panel.dataset.managedKodi;
   const preservesProfile = data.profile.abnormal_exit_recovery
@@ -120,11 +142,21 @@ async function refresh() {
   recover.hidden = !recoveryPending && !preservesProfile;
   recover.textContent = preservesProfile ? "Recover working profile" : "Recover";
   releaseOwner.hidden = owner !== "admin" || data.profile.view_control || public_repository_test;
-  const phase = {starting: "Starting", stopping: "Stopping", retired: "Retired"}[state] ?? state.replaceAll("_", " ");
-  statusLine.textContent = watching ? phase : `${phase} · ${owner === "admin" ? "Administrator" : owner ? "Agent in control" : "Available"}`;
-  if (retired) statusLine.textContent += " · Review retirement to re-enable this runtime.";
-  if (profile_version) statusLine.textContent += ` · Working profile: Kodi ${profile_version}`;
-  if (public_repository_test) statusLine.textContent += " · Disposable public repository test";
+  const phase = {
+    unprepared: "Working profile not prepared",
+    stopped: "Stopped",
+    ready: "Running · Ready",
+    starting: "Starting",
+    stopping: "Stopping",
+    retired: "Runtime retired",
+    running_unconfirmed: "Running · Readiness unconfirmed",
+    exited_unconfirmed: "Exited · Shutdown unconfirmed",
+  }[state] ?? "Kodi state unavailable";
+  let summary = `${phase} · Owner: ${owner === "admin" ? "Administrator" : owner ? "Agent" : "None"}`;
+  if (retired) summary += " · Review retirement to re-enable this runtime.";
+  if (profile_version) summary += ` · Working profile: Kodi ${profile_version}`;
+  if (public_repository_test) summary += " · Disposable public repository test";
+  if (statusLine.textContent !== summary) statusLine.textContent = summary;
   if (data.snapshot_capacity) {
     const {used, capacity, remaining} = data.snapshot_capacity;
     const summary = `${used} of ${capacity} snapshot slots used · ${remaining} remaining`;
@@ -132,9 +164,17 @@ async function refresh() {
   }
   if (Array.isArray(data.snapshots)) {
     const selected = saved.value;
-    const options = data.snapshots.map(({name}) => new Option(name, name));
-    saved.replaceChildren(...options);
-    if (options.some(option => option.value === selected)) saved.value = selected;
+    const names = data.snapshots.map(({name}) => name);
+    const values = names.length ? names : [""];
+    if (
+      saved.options.length !== values.length ||
+      values.some((name, index) => saved.options[index].value !== name)
+    ) {
+      saved.replaceChildren(...values.map(name => new Option(name || "No saved snapshots", name)));
+      if (names.includes(selected)) saved.value = selected;
+    }
+    saved.disabled = !names.length;
+    for (const action of snapshotActions) action.disabled = saved.disabled;
   }
 }
 
@@ -153,8 +193,8 @@ async function apply(button) {
   }
   const confirms = {
     managed_reset: "Replace the working profile with a clean profile?",
-    snapshot_load: "Replace the working profile with the selected snapshot?",
-    snapshot_delete: "Delete the selected snapshot?",
+    snapshot_load: `Replace the working profile with “${args.name}”?`,
+    snapshot_delete: `Delete the snapshot “${args.name}”?`,
   };
   if (confirms[operation] && !window.confirm(confirms[operation])) return;
   busy = true;
@@ -170,7 +210,7 @@ async function apply(button) {
     const errors = {
       managed_display_stop_required: "Stop Kodi before changing its display.",
       managed_display_unsupported: "HD is unavailable for this runtime image.",
-      managed_profile_not_prepared: "Select Prepare for this generation before starting Kodi.",
+      managed_profile_not_prepared: "Select Prepare profile for this version before starting Kodi.",
       snapshot_identity_mismatch: "This snapshot requires its original runtime image and verified archive.",
       managed_runtime_retired: "Review runtime retirement to re-enable this runtime.",
       managed_network_policy_invalid: "Save the network setting again before starting Kodi.",
@@ -195,9 +235,8 @@ async function apply(button) {
     feedback.textContent = "Kodi action outcome is unconfirmed.";
   } finally {
     busy = false;
-    button.disabled = false;
+    button.disabled = (operation === "snapshot_load" || operation === "snapshot_delete") && saved.disabled;
     if (operation === "managed_network_access") networkAccess.disabled = false;
-
   }
 }
 
@@ -210,14 +249,14 @@ view.addEventListener("click", () => {
   if (!watching && !ready) return;
   if (watching) {
     stopWatching();
-    viewStatus.textContent = "";
+    viewStatus.textContent = "View opens Kodi in passive mode.";
   } else {
     watching = true;
     view.textContent = "Close View";
     connect();
   }
 });
-document.querySelector("#managed-take-control").addEventListener("click", () => {
+takeControl.addEventListener("click", () => {
   if (!ready || control) return;
   watching = true;
   view.textContent = "Close View";
@@ -225,7 +264,7 @@ document.querySelector("#managed-take-control").addEventListener("click", () => 
   const handoff = sequence;
   window.setTimeout(() => { if (sequence === handoff && watching) connect(true); }, 600);
 });
-document.querySelector("#managed-release-control").addEventListener("click", () => {
+releaseControl.addEventListener("click", () => {
   if (!control) return;
   disconnect();
   const handoff = sequence;
