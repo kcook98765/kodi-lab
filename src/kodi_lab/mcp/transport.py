@@ -1040,6 +1040,11 @@ def build_mcp_http_transport(
             lease.cancel()
 
     managed_descriptions = {
+        "managed_recording_start": (
+            'Record the authorized native display. Choose preset="development" '
+            '(default, 640x360 at 2 FPS) or preset="demonstration" (640x360 at 5 FPS). '
+            "An explicit legacy fps argument is accepted on its own."
+        ),
         "snapshot_list": (
             'List your private snapshots. Pass include_capacity="true" for '
             "usage, capacity and remaining slots."

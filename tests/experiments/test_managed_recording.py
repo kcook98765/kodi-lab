@@ -246,3 +246,31 @@ def test_ttl_defers_physical_cleanup_during_transfer(recordings: Recordings) -> 
     recordings.next_cleanup = 0
     recordings.cleanup()
     assert not receipt.exists()
+
+
+@pytest.mark.parametrize(
+    ("arguments", "fps"),
+    [
+        ({}, "2"),
+        ({"preset": "development"}, "2"),
+        ({"preset": "demonstration"}, "5"),
+        ({"fps": "5"}, "5"),
+    ],
+)
+def test_supported_recording_presets(arguments: dict[str, str], fps: str) -> None:
+    from kodi_lab.managed.protocol import recording_rate, validate
+
+    _, settings = validate("managed_recording_start", arguments)
+    assert recording_rate(settings) == fps
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [{"preset": "publication"}, {"preset": "development", "fps": "2"}, {"fps": "10"}],
+)
+def test_refuse_unsupported_recording_presets(arguments: dict[str, str]) -> None:
+    from kodi_lab.managed.protocol import recording_rate, validate
+
+    _, settings = validate("managed_recording_start", arguments)
+    with pytest.raises(Refusal, match="invalid_arguments"):
+        recording_rate(settings)

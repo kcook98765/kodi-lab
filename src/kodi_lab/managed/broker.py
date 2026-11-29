@@ -24,11 +24,11 @@ from .controller import Controller
 from .packages import HEX, MAX_ZIP
 from .prepare import PREPARE_CLEANUP_INTERVAL
 from .protocol import (
-    RECORDING_RATES,
     RECORDING_TOOLS,
     OperationReply,
     Refusal,
     actor_key,
+    recording_rate,
     validate,
 )
 from .recording import MAX_BYTES, RECORDING_ID, CaptureBinding, Recordings
@@ -235,11 +235,10 @@ class Broker(socketserver.ThreadingUnixStreamServer):
             raise Refusal("managed_recording_unavailable")
         if operation == "managed_recording_start":
             _, settings = validate(operation, arguments)
-            rate = settings.get("fps", "2")
+            rate = recording_rate(settings)
             seconds = settings.get("seconds", "300")
             if (
-                rate not in RECORDING_RATES
-                or not seconds.isascii()
+                not seconds.isascii()
                 or not seconds.isdecimal()
                 or not 1 <= int(seconds) <= MAX_SECONDS
             ):

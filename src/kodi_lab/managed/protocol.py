@@ -1,7 +1,7 @@
 """Closed broker requests shared with the unprivileged HTTP frontend."""
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, TypedDict
 from uuid import UUID
 
@@ -24,7 +24,19 @@ RECORDING_TOOLS = {
     "managed_recording_status",
     "managed_recording_stop",
 }
-RECORDING_RATES = {"2", "5"}
+RECORDING_PRESETS = {"development": "2", "demonstration": "5"}
+RECORDING_RATES = frozenset(RECORDING_PRESETS.values())
+
+
+def recording_rate(settings: Mapping[str, str]) -> str:
+    preset = settings.get("preset")
+    if preset is None:
+        rate = settings.get("fps", RECORDING_PRESETS["development"])
+        if rate in RECORDING_RATES:
+            return rate
+    elif "fps" not in settings and preset in RECORDING_PRESETS:
+        return RECORDING_PRESETS[preset]
+    raise Refusal("invalid_arguments")
 
 
 READ = {
@@ -108,7 +120,7 @@ VERSION_SCOPED = (
 OPTIONAL = {
     "snapshot_list": ("include_capacity",),
     "managed_gui": ("include_player", "expected_local_media_sha256"),
-    "managed_recording_start": ("fps", "seconds"),
+    "managed_recording_start": ("preset", "fps", "seconds"),
     "managed_recording_status": ("recording",),
     "addon_install": ("allow_services",),
     "managed_public_install": ("allow_services",),
