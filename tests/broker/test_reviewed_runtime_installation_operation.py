@@ -1807,7 +1807,7 @@ def test_interrupted_piers_stage_retires_after_restart_only_under_acquisition_lo
     original_broker = engine.api.inspect_container
 
     def inspect_broker(selector: str) -> dict[str, Any]:
-        result = original_broker(selector)
+        result: dict[str, Any] = original_broker(selector)
         result["Id"] = "b" * 64
         next(m for m in result["Mounts"] if m.get("Name") == "socket-volume")[
             "Source"

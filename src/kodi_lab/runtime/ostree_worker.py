@@ -17,7 +17,7 @@ import stat
 import sys
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 import docker  # type: ignore[import-untyped]
@@ -229,7 +229,7 @@ def _lock_mount(worker: dict[str, Any]) -> dict[str, Any]:
         for key in ("Name", "Source")
     ):
         raise OstreeAcquisitionError("worker_lock_volume_required")
-    return mounts[0]
+    return cast(dict[str, Any], mounts[0])
 
 
 def _helper_labels(operation: UUID, launch: UUID, worker_id: str) -> dict[str, str]:
@@ -294,7 +294,7 @@ def _helper_state(
         )
     ):
         raise OstreeAcquisitionError("acquisition_helper_contract_differs")
-    return status
+    return cast(str, status)
 
 
 def _find_helpers(client: Any, operation: UUID, *, exact_id: str | None) -> None:
