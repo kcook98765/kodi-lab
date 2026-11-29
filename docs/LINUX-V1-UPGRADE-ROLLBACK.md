@@ -133,9 +133,7 @@ Keep the repository service read-only during backup; stop it as well before
 restore:
 
 ```sh
-docker compose -f compose.release.yaml -f compose.lab.yaml --profile lab \
-  exec -T web kodi-lab-lab stop
-docker compose -f compose.release.yaml -f compose.lab.yaml --profile lab \
+docker compose -f compose.release.yaml --profile lab \
   stop web broker
 # If the exact reviewed legacy A pointer defect is present, complete the
 # separately documented compatibility repair below before this backup.
@@ -234,7 +232,7 @@ from the new installed image:
 ```sh
 docker compose -f compose.release.yaml run --rm --no-deps \
   --entrypoint kodi-lab-admin web upgrade
-docker compose -f compose.release.yaml -f compose.lab.yaml --profile lab \
+docker compose -f compose.release.yaml --profile lab \
   up -d --wait --no-build web broker repository
 ```
 
@@ -262,7 +260,7 @@ The following image override selects the one-shot restore administrator without
 rewriting the new candidate's `.env` or its service images:
 
 ```sh
-docker compose -f compose.release.yaml -f compose.lab.yaml --profile lab stop web broker repository
+docker compose -f compose.release.yaml --profile lab stop web broker repository
 docker compose -f compose.release.yaml --profile repository-transition run --rm --no-deps \
   --volume /absolute/path/to/old-candidate:/previous:ro repository-transition \
   --previous-bundle /candidate --bundle /previous \
@@ -297,7 +295,7 @@ follow the reverse-transition procedure above with the original A backup.
 Do not start Web while the intermediate revision remains below B's head.
 
 ```sh
-docker compose -f compose.release.yaml -f compose.lab.yaml --profile lab \
+docker compose -f compose.release.yaml --profile lab \
   stop web broker repository
 docker compose -f compose.release.yaml run --rm --no-deps \
   --entrypoint kodi-lab-admin web restore BACKUP_ID --confirm BACKUP_ID

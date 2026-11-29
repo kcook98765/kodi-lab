@@ -83,6 +83,10 @@ cold acquisition or application upgrade alongside normal operating usage.
 - Matrix 19.5 is a legacy runtime. Windows 11/WSL2 results cover earlier
   profiles and features described in the Windows guide. Native Matrix 19.5
   and recording acceptance on Windows remain open.
+- Managed native installation supports program, video plug-in and skin roots.
+  Review mixed program and service packages before allowing their service
+  code to execute. A standalone service is outside the managed root install
+  contract.
 - A reported abnormal exit is distinct from a clean Stop. Keep the operation
   ID, exact generation, error and image identity. [Operator recovery](MANAGED-V2-FRESH-INSTALL.md#state-and-recovery)
 - If installation fails, check the native receipt, dependency approval and
