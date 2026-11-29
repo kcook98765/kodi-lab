@@ -1180,6 +1180,13 @@ class Runtime:
                 == FEED_HEALTH_TEST
             ):
                 return
+            directory = self.private_feed.lstat()
+            if (
+                not stat.S_ISDIR(directory.st_mode)
+                or directory.st_uid != os.getuid()
+                or directory.st_mode & 0o077
+            ):
+                return
             inherited = json.loads(docker("image", "inspect", self.image))[0]
             if inherited["Id"] != self.image or helper["Config"].get(
                 "Healthcheck"
@@ -1197,6 +1204,14 @@ class Runtime:
             if helper["State"]["Running"]:
                 docker("stop", "-t", "2", feed_id)
             if observe_assets(self, assets.engine, for_network_change=True) != assets:
+                return
+            current = self.private_feed.lstat()
+            if (current.st_dev, current.st_ino, current.st_uid, current.st_mode) != (
+                directory.st_dev,
+                directory.st_ino,
+                directory.st_uid,
+                directory.st_mode,
+            ):
                 return
             docker("rm", feed_id)
             self.create_feed(assets.network)

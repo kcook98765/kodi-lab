@@ -87,7 +87,9 @@ def test_feed_command_runs_standalone(
         ("foreign", []),
         ("custom_probe", []),
         ("other_network", []),
+        ("foreign_directory", []),
         ("changed_after_stop", ["stop"]),
+        ("replaced_directory", ["stop"]),
         ("already_correct", []),
     ],
 )
@@ -115,6 +117,8 @@ def test_reconciliation_only_replaces_exact_idle_legacy_helper(
         "State": {"Running": True},
     }
     acts: list[str] = []
+    if control == "foreign_directory":
+        native.private_feed.chmod(0o755)
 
     def inspect(name: str | None = None) -> Document | None:
         if name == native.feed_name:
@@ -128,6 +132,9 @@ def test_reconciliation_only_replaces_exact_idle_legacy_helper(
             )
         assert argv[-1] == helper["Id"]
         acts.append(argv[0])
+        if argv[0] == "stop" and control == "replaced_directory":
+            native.private_feed.rename(tmp_path / "original-feed")
+            native.private_feed.mkdir(mode=0o700)
         return ""
 
     def assets(_native: runtime.Runtime, engine: str | None, **_: bool) -> Assets:

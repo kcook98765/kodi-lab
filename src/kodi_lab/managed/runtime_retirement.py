@@ -391,7 +391,9 @@ def observe_assets(
     engine = expected or observed_engine(deadline)
     helper = idle_feed(native, engine, deadline=deadline)
     if helper is None:
-        if native.inspect() is not None:
+        if docker_read(
+            "ps", "-aq", "--filter", f"name=^/{native.name}$", deadline=deadline
+        ):
             raise Refusal("managed_retirement_runtime_active")
         raise Refusal("managed_retirement_assets_changed")
     names = docker_read(
