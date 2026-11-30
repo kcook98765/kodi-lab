@@ -99,7 +99,7 @@ def test_populated_production_authority_and_history_survive_reinitialization(
                 + '=\'["screenshot","system_snapshot","workspace_deployment"]\''
             )
         with pytest.raises(
-            RuntimeError, match="initial managed-v2 schema cannot be downgraded"
+            RuntimeError, match="restore the verified predecessor backup"
         ):
             command.downgrade(config, "base")
         assert _revision(database) == head

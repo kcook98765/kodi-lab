@@ -8,11 +8,51 @@ import shutil
 import sqlite3
 from contextlib import closing
 from pathlib import Path
+from typing import Any
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
+from sqlalchemy import Connection, text
+
+
+def target_policy_rows(connection: Connection) -> dict[str, dict[str, Any]]:
+    return {
+        row["target_id"]: dict(row)
+        for row in connection.execute(
+            text("SELECT * FROM external_production_policies")
+        ).mappings()
+    }
+
+
+def assert_suspended_policies_fenced(
+    connection: Connection, before: dict[str, dict[str, Any]]
+) -> None:
+    """Compare every policy column for fixtures already suspended before cutover."""
+    after = target_policy_rows(connection)
+    assert before.keys() == after.keys()
+    for target, original in before.items():
+        observed = after[target]
+        assert original["mutations_suspended"] == 1
+        assert original["remote_navigation_enabled"] == 0
+        assert original["navigation_binding_digest"] is None
+        assert observed["updated_at"] > original["updated_at"]
+        assert observed == {
+            **original,
+            "policy_revision": original["policy_revision"] + 1,
+            "updated_at": observed["updated_at"],
+        }
+    assert dict(
+        connection.execute(
+            text(
+                "SELECT target_id,maximum_policy_revision "
+                "FROM external_production_policy_revision_guards"
+            )
+        )
+        .tuples()
+        .all()
+    ) == {target: row["policy_revision"] + 1 for target, row in before.items()}
 
 
 class MigrationTemplateStore:
