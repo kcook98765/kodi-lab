@@ -6,7 +6,7 @@
   <nav id="admin-navigation" class="admin-navigation" aria-label="Main navigation" data-admin-navigation>
     <ul>
       {% set active_section = 'external' if nav_section in ['external_production', 'external_development', 'external'] else 'settings' if nav_section == 'development' else nav_section %}
-      {% for section, label, destination in [('managed', 'Managed Kodi', '/managed-kodi'), ('external', 'External Kodi', '/external-kodi'), ('agents', 'Agents', '/mcp-clients'), ('settings', 'Advanced', '/settings')] %}
+      {% for section, label, destination in [('managed', 'Managed Kodi', '/managed-kodi'), ('external', 'External Kodi', '/external-kodi'), ('agents', 'Agents', '/mcp-clients'), ('media', 'Media Review', '/media-review'), ('settings', 'Advanced', '/settings')] %}
       <li><a href="{{ destination }}"{% if active_section == section %} aria-current="page"{% endif %}>{{ label }}</a></li>
       {% endfor %}
     </ul>

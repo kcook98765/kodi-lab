@@ -430,3 +430,13 @@ dd { margin: 0; }
 @media (max-width: 700px) {
   .essential-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.media-review-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 20rem),1fr)); gap:1rem; }
+.media-review-card { margin:0; min-width:0; }
+.media-review-card img, .media-review-card video { display:block; width:100%; aspect-ratio:16 / 9; object-fit:contain; background:#151c26; }
+.media-review-full { display:block; max-width:100%; height:auto; }
+video.media-review-full { width:min(100%, 64rem); }
+.media-review-metadata { list-style:none; padding:0; }
+.media-review-card label { display:inline-flex; align-items:center; gap:.35rem; min-height:2.75rem; }
+.media-review-card button, .media-review-card .button-link { min-height:2.75rem; }
+.media-filters [aria-current="page"] { background:var(--admin-active); font-weight:700; }

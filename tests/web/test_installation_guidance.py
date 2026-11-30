@@ -24,7 +24,8 @@ def test_preview_guidance_distinguishes_installation_from_profile_start(
         assert (
             "5\u201315 minutes" in text and "two cold-installation measurements" in text
         )
-        assert "Prepare its working profile, then start Kodi." in text
+        assert "For manual use, prepare its working profile, then start Kodi." in text
+        assert "An authorized agent can prepare and start the profile" in text
         assert "It does not start your managed Kodi or grant an agent access." in text
         assert "You can leave and return later" in text
 

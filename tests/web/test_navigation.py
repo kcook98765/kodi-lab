@@ -84,6 +84,7 @@ def test_landing_pages_keep_existing_authentication(
         ("/add-kodi", "/external-kodi"),
         ("/production-targets", "/external-kodi"),
         ("/mcp-clients", "/mcp-clients"),
+        ("/media-review", "/media-review"),
         ("/development", "/settings"),
         ("/external-targets", "/external-kodi"),
         ("/pair-kodi", "/external-kodi"),
@@ -107,6 +108,7 @@ def test_shared_navigation_and_sign_out_on_existing_pages(
         "/managed-kodi",
         "/external-kodi",
         "/mcp-clients",
+        "/media-review",
         "/settings",
     ]
     header = html.split("</header>", 1)[0]

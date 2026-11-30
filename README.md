@@ -9,7 +9,7 @@ own coding agent and model.
 ## Choose your home view
 
 New installations open **Essential**, which shows the selected Kodi version,
-its state and ownership, recent results for this browser session, and storage
+its state and ownership, private review results, and storage
 notices. Open the optional first-run checklist to review one runtime, connect
 an external agent if desired, review maintenance and copy a starter prompt.
 Select **Hide checklist** when you are ready to work.
@@ -52,6 +52,13 @@ missing catalog entry needs host operator approval, and service activation
 requires explicit consent. Client permissions can also prompt for local
 validation or ZIP transfer. See the [managed development procedures](docs/MCP-TOOLS-AND-PERMISSIONS.md#managed-kodi)
 and [setup comparison](docs/DEVELOPMENT-SETUP.md).
+
+## Review an agent's results
+
+Ask your agent to submit a selected screenshot or video and include its
+private link in the task report. Open **Media Review** from either home view
+to watch, download or delete review copies. Sign in to the Lab to use a link.
+[Media Review and private handoff](docs/MEDIA-REVIEW.md)
 
 ## Use Kodi from the browser
 

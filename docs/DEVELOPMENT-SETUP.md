@@ -30,9 +30,10 @@ direct administration routes. Mode changes grant no authority.
 A credential can be issued before the client successfully authenticates.
 The home page reports the last verified authentication of a current
 credential when available. Input and lifecycle ownership come from a
-separate managed runtime observation. To review results, use this browser
-session's available recording or request the private export path from the
-issuing agent. A new Web login does not inherit the first login's recording.
+separate managed runtime observation. Ask the agent to submit selected
+evidence to **Media Review** and include the private Lab link in its report.
+A Web recording remains available to its originating browser session.
+[Media Review and private handoff](MEDIA-REVIEW.md)
 For agent-managed recording, allow the authorized recording commands in
 the external client's policy when you need them. Use the issuing credential
 for private export. [Toolkit recording workflow](https://github.com/kcook98765/kodi-agent-toolkit/blob/main/docs/recording.md)

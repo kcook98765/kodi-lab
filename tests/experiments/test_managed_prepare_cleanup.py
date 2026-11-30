@@ -112,6 +112,9 @@ class Engine:
 
     def cli(self, *args: str) -> str:
         match args:
+            case ("image", "inspect", "--format", "{{.Id}}", image):
+                assert image == IMAGE
+                return IMAGE
             case ("cp", source, dest):
                 assert source.partition(":")[0] in self.containers
                 if self.fail_copy:

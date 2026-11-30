@@ -219,4 +219,14 @@
 </section>
 
 {% include "recording-storage.html" %}
+<section class="kodi-panel" id="media-review-storage">
+  <h2>Media Review storage</h2>
+  {% if media_review.available %}
+  <p>{{ media_review.count }} of {{ media_review.slots }} review copies · {{ media_review.size }} of {{ media_review.limit }} used.{% if media_review.full %} Review storage is full.{% endif %}</p>
+  <p>Copies stay available until an administrator explicitly deletes them.</p>
+  {% else %}
+  <p>Review storage could not be measured.</p>
+  {% endif %}
+  <p><a href="/media-review">Open Media Review</a></p>
+</section>
 {% endblock %}

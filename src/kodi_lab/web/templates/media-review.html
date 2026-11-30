@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% set nav_section = "media" %}
+{% block title %}Media Review · Kodi Lab{% endblock %}
+{% block content %}
+<h1>Media Review</h1>
+<p>Review copies that an authorized agent chose to share with you.</p>
+<nav class="actions media-filters" aria-label="Filter media">
+  {% for value,label in [("all","All"),("screenshots","Screenshots"),("videos","Videos")] %}
+  <a class="button-link" href="/media-review?show={{ value }}"{% if show == value %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% if error %}
+<p class="notice" role="alert">Review storage is unavailable. Check Storage &amp; Maintenance or try again.</p>
+{% else %}
+{% if full %}<p class="notice">Review storage is full. Review and delete copies you no longer need before submitting more.</p>{% endif %}
+{% if assets %}
+<form action="/media-review/actions/preview" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="media-review-grid">
+  {% for asset in assets %}
+    <article class="kodi-panel media-review-card">
+      <h2><a href="/media-review/{{ asset.id.hex }}">{{ asset.name }}</a></h2>
+      {% if asset.kind == "screenshot" %}
+      <a href="/media-review/{{ asset.id.hex }}" aria-label="View full-resolution screenshot {{ asset.name }}">
+        <img src="/api/media-review/{{ asset.id.hex }}/content" loading="lazy" alt="Screenshot {{ asset.name }}">
+      </a>
+      {% else %}
+      <video controls playsinline preload="none" aria-label="Play {{ asset.name }}">
+        <source src="/api/media-review/{{ asset.id.hex }}/content" type="video/mp4">
+      </video>
+      {% endif %}
+      {% include "components/media-review-metadata.html" %}
+      <div class="actions">
+        <a class="button-link" href="/api/media-review/{{ asset.id.hex }}/content?download=true" aria-label="Download {{ asset.name }}">Download</a>
+        <button name="one" value="{{ asset.id.hex }}" aria-label="Review deletion of {{ asset.name }}">Review deletion</button>
+        <label><input type="checkbox" name="selected" value="{{ asset.id.hex }}" aria-label="Select {{ asset.name }}"> Select</label>
+      </div>
+    </article>
+  {% endfor %}
+  </div>
+  <div class="actions"><button>Review selected for deletion</button></div>
+</form>
+{% else %}
+<p class="notice">{% if show == "all" and page == 1 %}No review copies yet. Ask your agent to submit a selected screenshot or video for private review.{% else %}There are no review copies on this page for this filter.{% endif %}</p>
+{% endif %}
+{% if page > 1 or has_more %}
+<nav class="actions" aria-label="Media Review pages">
+  {% if page > 1 %}<a href="/media-review?show={{ show }}&amp;page={{ page-1 }}">Previous page</a>{% endif %}
+  {% if has_more %}<a href="/media-review?show={{ show }}&amp;page={{ page+1 }}">Next page</a>{% endif %}
+</nav>
+{% endif %}
+{% endif %}
+<p><a href="/storage-maintenance#media-review-storage">Review storage and limits</a></p>
+{% endblock %}

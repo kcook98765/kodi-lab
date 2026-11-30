@@ -47,6 +47,7 @@ from pydantic import (
     ValidationError,
 )
 from starlette.datastructures import Headers
+from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -73,6 +74,7 @@ from kodi_lab.application.production_transient_approvals import (
     ProductionApprovalRequiredResult,
     ProductionApprovalTerminalResult,
 )
+from kodi_lab.application.review_media import ReviewStore
 from kodi_lab.application.workspace_deployment_preflight import (
     DeploymentPreflightInput,
     DeploymentPreflightResult,
@@ -117,6 +119,8 @@ from kodi_lab.mcp.lan import MCP_INSTANCE_HEADER
 from kodi_lab.mcp.registry import (
     KODI_LAB_MCP_SCHEMA_VERSION,
 )
+from kodi_lab.mcp.review_upload import CONTENT_TYPE as REVIEW_CONTENT_TYPE
+from kodi_lab.mcp.review_upload import upload_handler as review_upload_handler
 from kodi_lab.mcp.tools import (
     AddonListResult,
     McpTargetToolService,
@@ -348,6 +352,7 @@ class ModernMcpAuthMiddleware:
         instance_id: str | None = None,
         package_upload: ASGIApp | None = None,
         recording_download: ASGIApp | None = None,
+        review_upload: ASGIApp | None = None,
     ) -> None:
         self._app = app
         self._authentication = authentication
@@ -355,6 +360,7 @@ class ModernMcpAuthMiddleware:
         self._instance_id = instance_id
         self._package_upload = package_upload
         self._recording_download = recording_download
+        self._review_upload = review_upload
         self.failed_auth = failed_auth or BoundedTokenBucketLimiter(
             rate=5.0, burst=20, maximum_buckets=1024, idle_seconds=15 * 60
         )
@@ -396,6 +402,9 @@ class ModernMcpAuthMiddleware:
                 "content-type",
                 "x-kodi-lab-package-sha256",
                 "x-kodi-lab-recording",
+                "x-kodi-lab-media-sha256",
+                "x-kodi-lab-media-name",
+                "x-kodi-lab-media-kind",
             )
         ):
             await Response(status_code=400)(scope, receive, send)
@@ -409,6 +418,7 @@ class ModernMcpAuthMiddleware:
         private_transfer = {
             "application/zip": self._package_upload,
             "application/vnd.kodi-lab.recording": self._recording_download,
+            REVIEW_CONTENT_TYPE: self._review_upload,
         }.get(content_type)
         if private_transfer is not None:
             principal = self._principal(scope, headers)
@@ -785,6 +795,7 @@ def build_mcp_http_transport(
     authenticated_limiter: BoundedTokenBucketLimiter | None = None,
     concurrency_limiter: BoundedConcurrencyLimiter | None = None,
     development_read_limiter: BoundedTokenBucketLimiter | None = None,
+    review_store: ReviewStore | None = None,
     additional_allowed_hosts: tuple[str, ...] = (),
     additional_allowed_origins: tuple[str, ...] = (),
 ) -> McpHttpTransport:
@@ -1706,6 +1717,37 @@ def build_mcp_http_transport(
             }.get(str(error), 503)
             await Response(status_code=status)(scope, receive, send)
 
+    def review_authority() -> tuple[UUID, Callable[[], None]]:
+        principal = _principal_context.get()
+
+        def live_revision() -> int:
+            try:
+                revision = authorization.managed_lab_authority_revision(principal)
+            except McpAuthorizationError as error:
+                raise PermissionError from error
+            if revision is None:
+                raise PermissionError
+            return revision
+
+        admitted = live_revision()
+
+        def recheck() -> None:
+            if live_revision() != admitted:
+                raise PermissionError
+
+        return principal.credential_id, recheck
+
+    review_handler = (
+        review_upload_handler(review_store, review_authority)
+        if review_store is not None
+        else None
+    )
+
+    async def submit_review(scope: Scope, receive: Receive, send: Send) -> None:
+        assert review_handler is not None
+        response = await review_handler(Request(scope, receive))
+        await response(scope, receive, send)
+
     protected = ModernMcpAuthMiddleware(
         sdk_app,
         authentication,
@@ -1716,6 +1758,7 @@ def build_mcp_http_transport(
         instance_id=instance_id,
         package_upload=package_upload,
         recording_download=recording_download,
+        review_upload=submit_review if review_handler is not None else None,
     )
     return McpHttpTransport(
         app=protected,

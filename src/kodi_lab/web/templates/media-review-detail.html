@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% set nav_section = "media" %}
+{% block title %}Media Review · Kodi Lab{% endblock %}
+{% block content %}
+<p><a href="/media-review">Back to Media Review</a></p>
+{% if asset %}
+<h1>{{ asset.name }}</h1>
+{% if asset.kind == "screenshot" %}
+  <a href="/api/media-review/{{ asset.id.hex }}/content" aria-label="Open original resolution">
+    <img class="media-review-full" src="/api/media-review/{{ asset.id.hex }}/content" alt="Screenshot {{ asset.name }}">
+  </a>
+{% else %}
+  <video class="media-review-full" controls playsinline preload="metadata" aria-label="Play {{ asset.name }}">
+    <source src="/api/media-review/{{ asset.id.hex }}/content" type="video/mp4">
+  </video>
+{% endif %}
+{% include "components/media-review-metadata.html" %}
+<details><summary>File integrity and submission</summary>
+  <p>SHA-256 <code>{{ asset.sha256 }}</code></p>
+  <p>Submitted with an authorized agent credential. This page records submission time and measured file details.</p>
+</details>
+<form class="actions" method="post" action="/media-review/actions/preview">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <a class="button-link" href="/api/media-review/{{ asset.id.hex }}/content?download=true">Download exact file</a>
+  <button name="one" value="{{ asset.id.hex }}">Review deletion</button>
+</form>
+{% else %}
+<h1>Review copy unavailable</h1>
+<p>The copy may have been removed. Return to Media Review or ask for a new handoff.</p>
+{% endif %}
+{% endblock %}
