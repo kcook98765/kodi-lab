@@ -185,18 +185,21 @@ def _review(identity: dict[str, str]) -> ReviewedBridge:
 
 def _verify_migration_relationship(
     database_url: str, installed_head: str, ancestor: str
-) -> None:
-    """Require one unbranched reviewed ancestry path in the installed wheel."""
+) -> bool:
+    """Verify the ancestry path and identify whether it includes target cutover."""
     with packaged_migrations.packaged_config(database_url) as config:
         scripts = ScriptDirectory.from_config(config)
         if scripts.get_current_head() != installed_head:
             raise ValueError("candidate migration head differs from installed wheel")
         current = installed_head
+        retires_global_control = False
         while current != ancestor:
+            retires_global_control |= current == "0003_target_control"
             script = scripts.get_revision(current)
             if script is None or not isinstance(script.down_revision, str):
                 raise ValueError("candidate migrations are unrelated or branched")
             current = script.down_revision
+        return retires_global_control
 
 
 def _development_records(
@@ -246,7 +249,7 @@ def transition(
     database = state_root / DATABASE
     old_revision = old["migration_revision"]
     new_revision = new["migration_revision"]
-    _verify_migration_relationship(
+    retires_global_control = _verify_migration_relationship(
         f"sqlite:///{database}",
         old_revision if rollback else new_revision,
         new_revision if rollback else old_revision,
@@ -262,6 +265,10 @@ def transition(
         backup = _verify_backup(state_root, backup_id)
         if backup["revision"] != (new_revision if rollback else old_revision):
             raise ValueError("backup revision differs from selected old candidate")
+        if retires_global_control:
+            remote_lifecycle.require_drained_target_control_backup(
+                state_root / "backups" / backup_id / DATABASE
+            )
         if revision not in {old_revision, new_revision}:
             raise ValueError("live database revision differs from candidate transition")
         if rollback:

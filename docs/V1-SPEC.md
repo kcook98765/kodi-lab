@@ -1378,6 +1378,9 @@ production-designation confirmations. Registration starts disabled/unverified;
 probe alone establishes no trust or designation. Material configuration or
 identity drift advances a monotonic generation and fails closed.
 
+The following slices record the original global-veto design. See the current
+[production controls and upgrade procedure](PRODUCTION-OPERATIONS.md#upgrade-from-the-former-global-production-block).
+
 Production mutations are globally blocked by default with a monotonic policy
 epoch and may also be suspended per target. Removing a suspension grants no
 authority. Slice 1 adds no production MCP, bridge, screenshot, remote control,

@@ -61,8 +61,10 @@ Changing this setting does not capture an image or repair Bridge trust.
 **Allow remote navigation — Off / On** also defaults OFF. With exact-target
 inspection access and verified support, On permits Up, Down, Left, Right, Back,
 Home and Info. No separate navigation scope, control preset or native-control
-HTTP acknowledgement is required for these actions. Global emergency blocking
-and target mutation suspension override the setting and prevent turning it On.
+HTTP acknowledgement is required for these actions. An administrator can
+suspend remote controls on the production connection card. Suspension
+overrides the navigation setting and prevents turning it On. Resuming
+uses the current target revision and the saved per-Kodi setting.
 Playback and volume keep their separate permissions and one-shot approval
 protections. The labeled control and its live status message show the current
 preference on the detail page; there is no duplicate recorded navigation value.

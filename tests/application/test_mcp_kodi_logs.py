@@ -130,7 +130,9 @@ def test_production_inspection_grant_reads_logs_and_rechecks_after_read(
     assert "log_read" in env.authorization.discoverable_tools(env.principal)
     assert "remote_action" in env.authorization.discoverable_tools(env.principal)
     # Discovery does not grant per-device navigation or dispatch native input.
-    with pytest.raises(McpAuthorizationError, match="production_mutations_blocked"):
+    with pytest.raises(
+        McpAuthorizationError, match="production_target_mutations_suspended"
+    ):
         env.authorization.authorize_production_navigation(
             env.principal, env.target_id, BrowserRemoteAction.HOME
         )

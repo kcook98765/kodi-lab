@@ -34,6 +34,7 @@ from kodi_lab.application.production_navigation import (
     require_navigation_preference,
     require_production_remote_unblocked,
 )
+from kodi_lab.application.production_policy import LEGACY_RECEIPT_EPOCH
 from kodi_lab.application.screenshot_preferences import (
     ScreenshotPreferenceError,
     require_screenshot_preference,
@@ -74,7 +75,6 @@ from kodi_lab.storage.models import (
     McpPresetRow,
     McpProductionTargetScopeRow,
     McpTargetPresetAssignmentRow,
-    ProductionMutationControlRow,
     TargetRow,
 )
 from kodi_lab.storage.repositories import (
@@ -262,8 +262,7 @@ class McpAuthorizationService:
             except ProductionInspectionError as error:
                 raise McpAuthorizationError(error.code) from error
             policy = session.get(ExternalProductionPolicyRow, str(target_id))
-            mutation = session.get(ProductionMutationControlRow, 1)
-            if policy is None or mutation is None:
+            if policy is None:
                 raise McpAuthorizationError("production_policy_not_confirmed")
             inspect_scope = session.scalar(
                 select(McpProductionTargetScopeRow).where(
@@ -276,12 +275,12 @@ class McpAuthorizationService:
                 )
             )
             assert inspect_scope is not None
-            # The preference check includes both production mutation vetoes.
+            # The preference check includes the target suspension.
             return ProductionNavigationAuthority(
                 native_identity_generation=policy.identity_generation,
                 bridge_trust_revision=bridge.bridge_trust_revision,
                 target_policy_revision=policy.policy_revision,
-                mutation_control_epoch=mutation.policy_epoch,
+                mutation_control_epoch=LEGACY_RECEIPT_EPOCH,
                 inspect_scope_id=UUID(inspect_scope.id),
                 navigate_scope_id=None,
                 client_preset_id=UUID(client.preset_id),

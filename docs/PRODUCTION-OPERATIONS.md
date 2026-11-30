@@ -46,8 +46,7 @@ Updating Lab does not install or upgrade external Bridges.
 
 ## Manual production bridge installation and onboarding
 
-Keep production mutations globally blocked and the target mutation suspension
-set while onboarding.
+Keep remote controls suspended on this Kodi while onboarding.
 The current reviewed candidate uses the shared `otp-1` protocol. The bridge
 displays a temporary four-character code; Kodi Lab creates a separate protected 32-byte credential.
 Use the candidate's exact reviewed ZIP and provenance for pairing.
@@ -104,16 +103,17 @@ bridge HMAC protection. Prefer normally validated HTTPS when available.
   navigation** on that Kodi. It defaults Off and uses the same exact-target
   inspection access. No control preset, navigation scope or native-control HTTP
   acknowledgement is needed for these seven actions.
-- Global emergency blocking and target mutation suspension override navigation
-  and prevent turning it On. Clearing a block never restores a disabled preference
-  or grants access; review the connection and opt in again.
+- Suspending remote controls on this Kodi overrides navigation and prevents
+  turning it On. Review the recorded navigation preference before resuming
+  controls. Resuming leaves the preference at its saved value.
 - Only separately approved playback/volume controls require the `Production
   Remote Kodi` preset, `request_transient_control` scope, exact one-shot Web
   approval and, over HTTP, the native-control risk acknowledgement.
 - Record the HTTP screenshot risk acknowledgement when using HTTP for pixels;
   prefer HTTPS. HTTP does not encrypt navigation or screenshots.
-- Keep the global mutation block and per-target suspension set by default.
-  Clearing either veto grants nothing by itself.
+- New production connections start disabled and unverified, with controls
+  suspended and navigation Off. Resume controls only on the reviewed Kodi
+  for which they are needed.
 
 Screenshots and the seven navigation actions use inspection authority plus their
 individual per-Kodi settings. Both settings default Off. Playback and volume
@@ -147,8 +147,7 @@ HTTP acknowledgement. The page shows the last accepted version and receipt ID.
 Unchanged HTTP consent and navigation preference remain valid through this receipt;
 stale in-flight operations, captures and transient-control approvals do not.
 Existing revision-specific transient-control scopes can become stale; no new scope
-or permission is issued. Emergency Block, target suspension and inspection grants
-remain unchanged. Viewing the page performs no Kodi probe.
+or permission is issued. Target suspension and inspection grants remain unchanged. Viewing the page performs no Kodi probe.
 
 Turn the setting Off to stop future adoption. Already accepted builds and valid
 retained consent remain. Off is available even if the Bridge becomes unreachable,
@@ -174,19 +173,18 @@ This remains the fallback when reviewed-update trust is Off or admission fails.
 There is no automatic software installer.
 
 1. Independently review and Web-register the exact new build before use.
-2. Block global production mutations.
-3. Suspend target mutation/control authority.
-4. As the operator, verify the new ZIP checksum and manually install it through
+2. Suspend remote controls on the Kodi being upgraded.
+3. As the operator, verify the new ZIP checksum and manually install it through
    ordinary Kodi procedures.
-5. Kodi Lab must observe drift and keep bridge-dependent authority inert. Do
+4. Kodi Lab must observe drift and keep bridge-dependent authority inert. Do
    not edit stored identity to make it match.
-6. Explicitly reverify native/bridge identity and confirm exact new provenance
+5. Explicitly reverify native/bridge identity and confirm exact new provenance
    in Web administration.
-7. Re-pair with a fresh bridge-generated four-character code if bridge UUID or secret continuity
+6. Re-pair with a fresh bridge-generated four-character code if bridge UUID or secret continuity
    changed.
-8. Revoke stale authority and issue fresh scopes bound to current native
+7. Revoke stale authority and issue fresh scopes bound to current native
    generation and bridge revision.
-9. Restore only the intended preset/grant/scopes; clear mutation vetoes only
+8. Restore only the intended preset/grant/scopes; clear mutation vetoes only
    for a deliberate bounded action.
 
 On failed upgrade, keep mutations blocked and control suspended. The operator
@@ -235,6 +233,41 @@ observers may see PNG bytes. Prefer certificate-validated HTTPS. For validation
 Stage B, put Kodi on a benign, non-sensitive screen before taking the single
 authorized screenshot.
 
+## Upgrade from the former global production block
+
+The target control migration translates an enabled predecessor block into
+suspension and navigation Off for every existing production registration.
+If the predecessor block was clear, each target keeps its saved suspension
+and navigation values. Each target revision advances once, so old navigation
+requests and stale Web changes cannot use pre-upgrade authority. Pending and
+approved one-shot requests are cancelled with audit events in both cases.
+The migration preserves scopes, grants, credentials, exact trust bindings,
+and consumed, terminal and ambiguous dispatch records. Older native HTTP
+acknowledgements for playback and volume become stale because they bind
+the target revision. Review and record a fresh acknowledgement before
+requesting those controls over HTTP. The navigation and screenshot settings
+retain their separate consent paths. Historic epoch
+columns remain for receipt integrity and older backup formats.
+
+The old control provided one atomic fleet-wide action, including protection
+for targets later resumed while the global block stayed on. Operate
+controls individually after upgrade. Suspension applies before dispatch and
+cannot cancel a command Kodi has already received. Read-only inspection
+remains available under its own authorization.
+
+Before taking a rollback backup, quiesce external mutation callers and
+finish classifying any in-flight work. Cancel pending or approved requests
+through the predecessor Web queue and verify it is empty while making the
+backup. The packaged transition refuses a rollback backup with either live
+approval state. Retain consumed and ambiguous receipts, including any
+created after the predecessor backup. Keep mutation callers quiesced through
+upgrade and rollback. Before resuming external callers after rollback,
+reconcile denials, revocations and ambiguous work recorded after the backup.
+Use the supported matching predecessor restore and preserve a separate
+stopped, approval-drained successor backup with its verified ancestry for
+clean recovery. Before reopening the recovered site to callers, reconcile
+denials, revocations and uncertain requests made after that backup too.
+
 ## Recovery and troubleshooting
 
 | Condition | Kodi Lab behavior | Operator response |
@@ -247,7 +280,7 @@ authorized screenshot.
 | Native generation changed | Old native and dependent scopes remain stale. | Reverify native identity, reconfirm production designation, then issue fresh current-generation scopes. |
 | Target reinstalled | Treat identity/build continuity as unproved. | Keep mutations blocked; redo native verification/designation and bridge pairing/provenance as applicable. |
 | HTTP acknowledgement stale | Exact configuration-bound visual/control authority is denied. | Review the current HTTP risk in Web and create a new exact acknowledgement, or migrate to validated HTTPS. |
-| Mutation blocked or suspended | No production mutation dispatch occurs. | Leave blocked unless a deliberate bounded task requires control; clearing a veto creates no grant. |
+| Remote controls suspended | New dispatch to this Kodi is denied. | Keep controls suspended until this Kodi needs them. Review the saved navigation preference before resuming. |
 | Approval expired | The old request cannot dispatch. | Reassess intent and authority; only then create a genuinely new request. Never relabel an ambiguous claimed request. |
 | Ambiguous action receipt | Receipt identity remains protected and no redispatch occurs. | Stop and reconcile evidence. Do not retry with a new UUID. |
 | Failed upgrade/rollback | Bridge-dependent authority remains inert. | Manually install an exact reviewed package, reverify/re-pair and issue fresh scopes; do not downgrade revisions. |

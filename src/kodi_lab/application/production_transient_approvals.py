@@ -33,6 +33,7 @@ from kodi_lab.application.production_navigation import (
     PRODUCTION_TRANSIENT_CONTROL_ACTIONS,
     current_native_control_acknowledgement,
 )
+from kodi_lab.application.production_policy import LEGACY_RECEIPT_EPOCH
 from kodi_lab.domain import ExternalProtocolKind, TargetType
 from kodi_lab.kodi.remote import BrowserRemoteAction
 from kodi_lab.storage.models import (
@@ -50,7 +51,6 @@ from kodi_lab.storage.models import (
     McpTargetPresetAssignmentRow,
     ProductionApprovalCreationRateRow,
     ProductionApprovalTransitionEventRow,
-    ProductionMutationControlRow,
     ProductionOperationApprovalRow,
     ProductionTransientDispatchAuditRow,
     ProductionTransientDispatchRateRow,
@@ -148,7 +148,6 @@ class ProductionApprovalRead(BaseModel):
     created_at: datetime
     expires_at: datetime
     trust_summary: str = Field(max_length=128)
-    global_mutations_blocked: bool
     target_mutations_suspended: bool
 
 
@@ -874,12 +873,11 @@ class ProductionTransientApprovalService:
         if inspect is None or transient is None:
             raise ProductionApprovalError("authority_changed")
         policy = session.get(ExternalProductionPolicyRow, str(target_id))
-        mutation = session.get(ProductionMutationControlRow, 1)
         external = session.get(ExternalKodiTargetRow, str(target_id))
         pairing = session.get(ExternalBridgePairingRow, str(target_id))
-        if policy is None or mutation is None or external is None or pairing is None:
+        if policy is None or external is None or pairing is None:
             raise ProductionApprovalError("authority_changed")
-        if mutation.production_mutations_blocked or policy.mutations_suspended:
+        if policy.mutations_suspended:
             raise ProductionApprovalError("mutation_policy_changed")
         try:
             acknowledgement = current_native_control_acknowledgement(session, target_id)
@@ -894,7 +892,7 @@ class ProductionTransientApprovalService:
             native_identity_generation=native.identity_generation,
             bridge_trust_revision=bridge.bridge_trust_revision,
             target_policy_revision=policy.policy_revision,
-            mutation_control_epoch=mutation.policy_epoch,
+            mutation_control_epoch=LEGACY_RECEIPT_EPOCH,
             client_authority_revision=client.authority_revision,
             generic_grant_id=UUID(grant.grant_id),
             generic_grant_created_at=grant.created_at,
@@ -1398,8 +1396,7 @@ class ProductionTransientApprovalService:
         target = session.get(TargetRow, row.target_id)
         client = session.get(McpClientRow, row.client_id)
         policy = session.get(ExternalProductionPolicyRow, row.target_id)
-        mutation = session.get(ProductionMutationControlRow, 1)
-        if target is None or client is None or policy is None or mutation is None:
+        if target is None or client is None or policy is None:
             raise ProductionApprovalError("approval_history_incoherent")
         expires = (
             row.approved_dispatch_expires_at
@@ -1425,7 +1422,6 @@ class ProductionTransientApprovalService:
                 f"native {policy.identity_generation}; bridge "
                 f"{row.bridge_trust_revision}; policy {policy.policy_revision}"
             ),
-            global_mutations_blocked=mutation.production_mutations_blocked,
             target_mutations_suspended=policy.mutations_suspended,
         )
 

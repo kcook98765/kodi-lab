@@ -105,10 +105,14 @@ def _authority_environment(
     preset_id: UUID = PRODUCTION_REMOTE_KODI_PRESET_ID,
     navigation_enabled: bool = True,
     native_navigation: bool = True,
+    database_url: str | None = None,
 ) -> _AuthorityEnvironment:
     tmp_path.mkdir(parents=True, exist_ok=True)
-    engine = create_database_engine(f"sqlite:///{tmp_path / f'{protocol.value}.db'}")
-    Base.metadata.create_all(engine)
+    engine = create_database_engine(
+        database_url or f"sqlite:///{tmp_path / f'{protocol.value}.db'}"
+    )
+    if database_url is None:
+        Base.metadata.create_all(engine)
     factory = create_session_factory(engine)
     capabilities_json = json.dumps(
         ["semantic_remote", "target_inspect"]
@@ -190,15 +194,16 @@ def _authority_environment(
                 updated_at=NOW,
             )
         )
-        session.add(
-            ProductionMutationControlRow(
-                id=1,
-                production_mutations_blocked=False,
-                policy_epoch=1,
-                updated_by="local_administrator",
-                updated_at=NOW,
+        if database_url is None:
+            session.add(
+                ProductionMutationControlRow(
+                    id=1,
+                    production_mutations_blocked=False,
+                    policy_epoch=1,
+                    updated_by="local_administrator",
+                    updated_at=NOW,
+                )
             )
-        )
         session.add(
             ReviewedBridgeBuildRow(
                 id=str(BUILD_ID),
@@ -818,11 +823,11 @@ def test_veto_after_claim_is_terminal_without_send(tmp_path: Path) -> None:
         nonlocal checks
         checks += 1
         if checks > 1:
-            raise McpRemoteActionReceiptError("production_mutations_blocked")
+            raise McpRemoteActionReceiptError("production_target_mutations_suspended")
         return authority
 
     with pytest.raises(
-        McpRemoteActionReceiptError, match="production_mutations_blocked"
+        McpRemoteActionReceiptError, match="production_target_mutations_suspended"
     ):
         service.invoke_production(
             client_id=uuid4(),
@@ -838,7 +843,7 @@ def test_veto_after_claim_is_terminal_without_send(tmp_path: Path) -> None:
         receipt = session.scalar(select(McpRemoteActionReceiptRow))
         assert receipt is not None
         assert receipt.state == "completed"
-        assert receipt.final_result == "production_mutations_blocked"
+        assert receipt.final_result == "production_target_mutations_suspended"
 
 
 def test_veto_after_acknowledged_send_is_historical_and_never_retried(
@@ -856,7 +861,7 @@ def test_veto_after_acknowledged_send_is_historical_and_never_retried(
         nonlocal checks
         checks += 1
         if checks > 2:
-            raise McpRemoteActionReceiptError("production_mutations_blocked")
+            raise McpRemoteActionReceiptError("production_target_mutations_suspended")
         return authority
 
     client_id, credential_id, target_id, request_id = (

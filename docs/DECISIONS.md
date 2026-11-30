@@ -8408,3 +8408,15 @@ Viewing starts only through the explicit passive viewer link. The last
 automatic feed result is a bounded display observation recorded after verified
 retirement. The feed journal remains authoritative for execution and replay.
 The optional display file makes no resource eligible for cleanup.
+
+
+## Retire the global production veto
+
+Issue #516 supersedes the earlier global-veto decision. Each external
+production Kodi retains suspension, verified exact-target authority and a
+separate navigation preference. The retirement gives up atomic fleet-wide
+containment and translates any previously blocked site into denied
+per-target state. The transition advances target revisions and cancels
+live approvals while retaining history. Package rollback requires an
+approval-drained predecessor backup. See
+[production operation and recovery guidance](PRODUCTION-OPERATIONS.md#upgrade-from-the-former-global-production-block).

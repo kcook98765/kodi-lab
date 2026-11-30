@@ -25,7 +25,6 @@ from kodi_lab.mcp.tools import McpTargetToolService
 from kodi_lab.storage.models import (
     ExternalProductionPolicyRow,
     McpProductionTargetScopeRow,
-    ProductionMutationControlRow,
     ProductionNativeControlHttpAcknowledgementRow,
 )
 from kodi_lab.storage.secrets import ExternalCredentialStore
@@ -87,30 +86,19 @@ def test_default_off_and_no_navigation_grants_or_control_consent(
         )
 
 
-def _set_block(env: Any, block: str, *, enabled: bool = True) -> None:
+def _set_suspension(env: Any, *, enabled: bool = True) -> None:
     from datetime import UTC, datetime
 
     from kodi_lab.application.production_policy import advance_production_policy
 
     with env.factory.begin() as session:
-        if block == "global":
-            control = session.get(ProductionMutationControlRow, 1)
-            assert control is not None
-            control.production_mutations_blocked = enabled
-            control.policy_epoch += 1
-        else:
-            policy = session.get(ExternalProductionPolicyRow, str(env.target_id))
-            assert policy is not None
-            policy.mutations_suspended = enabled
-            advance_production_policy(policy, now=datetime.now(UTC))
+        policy = session.get(ExternalProductionPolicyRow, str(env.target_id))
+        assert policy is not None
+        policy.mutations_suspended = enabled
+        advance_production_policy(policy, now=datetime.now(UTC))
 
 
-def _block_code(block: str) -> str:
-    return (
-        "production_mutations_blocked"
-        if block == "global"
-        else "production_target_mutations_suspended"
-    )
+SUSPENDED = "production_target_mutations_suspended"
 
 
 @pytest.mark.parametrize("action", sorted(PRODUCTION_NAVIGATION_ACTIONS, key=str))
@@ -126,37 +114,35 @@ def test_inspection_client_can_send_only_seven_actions_when_unblocked(
     assert result.outcome == "succeeded" and remote.sends == 1
 
 
-@pytest.mark.parametrize("block", ["global", "target"])
 @pytest.mark.parametrize("action", sorted(PRODUCTION_NAVIGATION_ACTIONS, key=str))
-def test_both_vetoes_deny_every_navigation_action_with_preference_on(
-    tmp_path: Path, block: str, action: BrowserRemoteAction
+def test_suspension_denies_every_navigation_action_with_preference_on(
+    tmp_path: Path, action: BrowserRemoteAction
 ) -> None:
     env = _environment(tmp_path)
-    _set_block(env, block)
+    _set_suspension(env)
     assert (
         ProductionNavigationPreferenceService(env.factory).read(env.target_id).enabled
     )
     remote = _Remote()
-    with pytest.raises(McpAuthorizationError, match=_block_code(block)):
+    with pytest.raises(McpAuthorizationError, match=SUSPENDED):
         _tools(env, remote).remote_action(
             env.principal, target_id=env.target_id, request_id=uuid4(), action=action
         )
     assert remote.calls == 0 and remote.sends == 0
 
 
-@pytest.mark.parametrize("block", ["global", "target"])
 @pytest.mark.parametrize("initially_enabled", [False, True])
 def test_toggle_on_cannot_override_blocks_and_off_remains_available(
-    tmp_path: Path, block: str, initially_enabled: bool
+    tmp_path: Path, initially_enabled: bool
 ) -> None:
     from kodi_lab.application.production_inspection import ProductionInspectionError
 
     env = _environment(tmp_path, enabled=initially_enabled)
     preference = ProductionNavigationPreferenceService(env.factory)
-    _set_block(env, block)
+    _set_suspension(env)
     before = preference.read(env.target_id)
-    assert before.blocked_reason == _block_code(block)
-    with pytest.raises(ProductionInspectionError, match=_block_code(block)):
+    assert before.blocked_reason == SUSPENDED
+    with pytest.raises(ProductionInspectionError, match=SUSPENDED):
         preference.update(
             env.target_id, enabled=True, expected_revision=before.revision
         )
@@ -165,7 +151,7 @@ def test_toggle_on_cannot_override_blocks_and_off_remains_available(
         env.target_id, enabled=False, expected_revision=before.revision
     )
     assert off.enabled is False
-    _set_block(env, block, enabled=False)
+    _set_suspension(env, enabled=False)
     current = preference.read(env.target_id)
     assert current.enabled is False and current.blocked_reason is None
     assert preference.update(
@@ -173,9 +159,8 @@ def test_toggle_on_cannot_override_blocks_and_off_remains_available(
     ).enabled
 
 
-@pytest.mark.parametrize("block", ["global", "target"])
 def test_active_blocks_deny_navigation_replay_and_do_not_revive_old_requests(
-    tmp_path: Path, block: str
+    tmp_path: Path,
 ) -> None:
     env = _environment(tmp_path)
     remote = _Remote()
@@ -196,15 +181,15 @@ def test_active_blocks_deny_navigation_replay_and_do_not_revive_old_requests(
         )
         == first
     )
-    _set_block(env, block)
-    with pytest.raises(McpAuthorizationError, match=_block_code(block)):
+    _set_suspension(env)
+    with pytest.raises(McpAuthorizationError, match=SUSPENDED):
         tools.remote_action(
             env.principal,
             target_id=env.target_id,
             request_id=request_id,
             action=BrowserRemoteAction.HOME,
         )
-    _set_block(env, block, enabled=False)
+    _set_suspension(env, enabled=False)
     with pytest.raises(McpAuthorizationError, match="production_authority_changed"):
         tools.remote_action(
             env.principal,
@@ -215,9 +200,8 @@ def test_active_blocks_deny_navigation_replay_and_do_not_revive_old_requests(
     assert remote.sends == 1
 
 
-@pytest.mark.parametrize("block", ["global", "target"])
 def test_block_applied_during_inflight_request_prevents_dispatch(
-    tmp_path: Path, block: str
+    tmp_path: Path,
 ) -> None:
     from kodi_lab.storage.models import McpRemoteActionReceiptRow
 
@@ -225,11 +209,11 @@ def test_block_applied_during_inflight_request_prevents_dispatch(
 
     class Remote(_Remote):
         def invoke(self, *args: Any, **kwargs: Any) -> Any:
-            _set_block(env, block)
+            _set_suspension(env)
             return super().invoke(*args, **kwargs)
 
     remote = Remote()
-    with pytest.raises(McpAuthorizationError, match=_block_code(block)):
+    with pytest.raises(McpAuthorizationError, match=SUSPENDED):
         _tools(env, remote).remote_action(
             env.principal,
             target_id=env.target_id,
@@ -240,15 +224,14 @@ def test_block_applied_during_inflight_request_prevents_dispatch(
     with env.factory() as session:
         receipt = session.scalar(select(McpRemoteActionReceiptRow))
         assert receipt is not None and receipt.state == "completed"
-        assert receipt.final_result == _block_code(block)
+        assert receipt.final_result == SUSPENDED
 
 
-@pytest.mark.parametrize("block", ["global", "target"])
 @pytest.mark.parametrize(
     "action", [BrowserRemoteAction.PLAY_PAUSE, BrowserRemoteAction.VOLUME_UP]
 )
 def test_blocks_guard_higher_risk_requests_and_cached_replay_without_new_permissions(
-    tmp_path: Path, block: str, action: BrowserRemoteAction
+    tmp_path: Path, action: BrowserRemoteAction
 ) -> None:
     from kodi_lab.application.production_transient_approvals import (
         ProductionApprovalRequiredResult,
@@ -273,9 +256,9 @@ def test_blocks_guard_higher_risk_requests_and_cached_replay_without_new_permiss
         )
         == first
     )
-    _set_block(env, block)
+    _set_suspension(env)
     for identity in (request_id, uuid4()):
-        with pytest.raises(McpAuthorizationError, match=_block_code(block)):
+        with pytest.raises(McpAuthorizationError, match=SUSPENDED):
             tools.remote_action(
                 env.principal,
                 target_id=env.target_id,
@@ -370,32 +353,6 @@ def test_off_during_inflight_read_blocks_dispatch(
             action=BrowserRemoteAction.HOME,
         )
     assert remote.sends == 0
-
-
-def test_emergency_block_turns_navigation_off_even_when_mutations_already_blocked(
-    tmp_path: Path,
-) -> None:
-    env = _environment(tmp_path)
-    preferences = ProductionNavigationPreferenceService(env.factory)
-    service = ExternalTargetAdministrationService(
-        env.factory,
-        endpoint_policy=ExternalEndpointPolicy(allowed_ports=(8080,)),
-        credential_store=cast(Any, None),
-        target_type=TargetType.EXTERNAL_PRODUCTION,
-    )
-    service.set_mutation_block(blocked=True)
-    assert not preferences.read(env.target_id).enabled
-    saved = preferences.read(env.target_id)
-    from kodi_lab.application.production_inspection import ProductionInspectionError
-
-    with pytest.raises(ProductionInspectionError, match="production_mutations_blocked"):
-        preferences.update(
-            env.target_id, enabled=True, expected_revision=saved.revision
-        )
-    service.set_mutation_block(blocked=True)
-    assert preferences.read(env.target_id) == saved
-    service.set_mutation_block(blocked=False)
-    assert not preferences.read(env.target_id).enabled
 
 
 @pytest.mark.parametrize("change", ["credential", "grant", "scope", "client", "target"])

@@ -30,7 +30,6 @@ from kodi_lab.storage.models import (
     ExternalKodiTargetRow,
     ExternalProductionPolicyRow,
     McpSecurityEventRow,
-    ProductionMutationControlRow,
     ProductionNativeControlHttpAcknowledgementRow,
     TargetRow,
 )
@@ -146,13 +145,10 @@ class NavigationPreferenceUpdate(BaseModel):
 
 
 def require_production_remote_unblocked(session: Session, target_id: UUID) -> None:
-    """Emergency and target vetoes apply to all remote dispatch and replay."""
+    """Target suspension applies to remote dispatch and authenticated replay."""
     policy = session.get(ExternalProductionPolicyRow, str(target_id))
-    mutation = session.get(ProductionMutationControlRow, 1)
-    if policy is None or mutation is None:
+    if policy is None:
         raise ProductionInspectionError("production_policy_not_confirmed")
-    if mutation.production_mutations_blocked:
-        raise ProductionInspectionError("production_mutations_blocked")
     if policy.mutations_suspended:
         raise ProductionInspectionError("production_target_mutations_suspended")
 

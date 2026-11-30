@@ -129,7 +129,6 @@ from kodi_lab.application.external_targets import (
     ExternalTargetError,
     ExternalTargetEventRead,
     ExternalTargetRead,
-    ProductionMutationControlRead,
 )
 from kodi_lab.application.household_onboarding import (
     HouseholdKodiOnboardingService,
@@ -651,16 +650,11 @@ class ProductionDesignationConfirmationRequest(BaseModel):
     ]
 
 
-class ProductionMutationBlockRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    blocked: StrictBool
-
-
 class ProductionTargetMutationSuspensionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     suspended: StrictBool
+    expected_revision: int = Field(ge=1, strict=True)
 
 
 class ProductionCapabilityAmendmentRequest(BaseModel):
@@ -1598,6 +1592,9 @@ def create_app(
             "connection_secret_retirement_failed": (
                 "The connection is retired, but protected Kodi credential cleanup "
                 "failed. Open Connection history and retry credential cleanup."
+            ),
+            "production_policy_changed": (
+                "Controls for this Kodi changed. Reload and review before retrying."
             ),
             "connection_retirement_incomplete": (
                 "The connection is retired, but onboarding cleanup is incomplete. "
@@ -2767,7 +2764,6 @@ def create_app(
                 ),
                 "approval_queue": context.production_transient_approvals.list_queue(),
                 "reviewed_builds": context.external_bridges.list_reviewed_builds(),
-                "mutation_control": context.production_targets.mutation_control(),
                 "allowed_ports": settings.external_target_allowed_ports,
                 "test_loopback_enabled": (
                     settings.external_target_test_loopback_enabled
@@ -4201,25 +4197,6 @@ def create_app(
             password=payload.password,
         )
 
-    @app.get(
-        "/api/production-targets/mutation-control",
-        response_model=ProductionMutationControlRead,
-    )
-    def get_production_mutation_control(
-        _authenticated: AuthenticatedWebSession = Depends(current_session),
-    ) -> ProductionMutationControlRead:
-        return context.production_targets.mutation_control()
-
-    @app.post(
-        "/api/production-targets/mutation-control",
-        response_model=ProductionMutationControlRead,
-    )
-    def set_production_mutation_control(
-        payload: ProductionMutationBlockRequest,
-        _authenticated: AuthenticatedWebSession = Depends(mutation_session),
-    ) -> ProductionMutationControlRead:
-        return context.production_targets.set_mutation_block(blocked=payload.blocked)
-
     @app.get("/api/production-targets/{target_id}", response_model=ExternalTargetRead)
     def get_production_target(
         target_id: UUID,
@@ -4361,7 +4338,9 @@ def create_app(
         _authenticated: AuthenticatedWebSession = Depends(mutation_session),
     ) -> ExternalTargetRead:
         return context.production_targets.set_target_mutation_suspension(
-            target_id, suspended=payload.suspended
+            target_id,
+            suspended=payload.suspended,
+            expected_revision=payload.expected_revision,
         )
 
     @app.post(

@@ -23,9 +23,11 @@ from kodi_lab.storage.engine import create_database_engine, create_session_facto
 from kodi_lab.storage.secrets import ExternalCredentialStore
 from tests.application.test_production_bridges import _Verifier
 from tests.migration_support import (  # noqa: F401
+    assert_suspended_policies_fenced,
     assert_worker_replay_trigger_delta,
     migration_setup,
     migration_templates,
+    target_policy_rows,
 )
 
 REVISION = "0001_foundation"
@@ -389,6 +391,7 @@ def test_reinitialization_preserves_opted_in_screenshot_authority_and_history(
         )
     with engine.connect() as connection:
         original_triggers = _triggers(connection)
+        before_policies = target_policy_rows(connection)
         tables = [
             name
             for name in inspect(engine).get_table_names()
@@ -484,9 +487,19 @@ def test_reinitialization_preserves_opted_in_screenshot_authority_and_history(
         )
         _assert_preserved(
             connection,
-            {k: v for k, v in before.items() if k != "external_screenshot_preferences"},
+            {
+                k: v
+                for k, v in before.items()
+                if k
+                not in {
+                    "external_screenshot_preferences",
+                    "external_production_policies",
+                    "external_production_policy_revision_guards",
+                }
+            },
             old_columns,
         )
+        assert_suspended_policies_fenced(connection, before_policies)
         assert_worker_replay_trigger_delta(original_triggers, _triggers(connection))
         assert {
             "external_secret_retirements",

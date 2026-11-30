@@ -1191,7 +1191,7 @@ class ProductionCapabilityAmendmentRow(Base):
 
 
 class ProductionMutationControlRow(Base):
-    """Singleton deny-only global production mutation control."""
+    """Historical predecessor state, retained for schema and backup compatibility."""
 
     __tablename__ = "production_mutation_control"
     __table_args__ = (

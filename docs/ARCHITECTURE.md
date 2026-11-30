@@ -2613,8 +2613,8 @@ condition, so concurrent contenders cannot both claim the same next revision.
 The approval is the immutable pre-dispatch intent record, while the Phase 11
 receipt remains authoritative after consumption. Intent binds exact client,
 initiating credential, target, action, canonical payload digest/revision,
-request UUID, native and bridge revisions, target policy and global mutation
-revisions, client authority revision, generic grant UUID, exact presets, inspect
+request UUID, native and bridge revisions, the target policy revision,
+client authority revision, generic grant UUID, exact presets, inspect
 and transient scope UUIDs, applicable HTTP acknowledgement and reviewed build.
 Client rename and credential administration do not perturb the client authority
 revision; enablement and preset assignment do. Grant/scope/credential changes
@@ -2625,19 +2625,18 @@ UUID.
 MCP request processing classifies prohibited actions before any receipt or
 approval work. It then resolves an existing base receipt, then an existing
 client/request approval. Only genuinely new work evaluates current production
-authority, both vetoes and durable approval admission before atomically writing
+authority, target suspension and durable approval admission before atomically writing
 one pending approval plus requested event. No receipt, native mutation or
 dispatch preflight occurs at request creation. The additive result exposes only
 approval/request/target UUIDs, exact semantic action, state and expiry.
 
 Authenticated Web administration lists bounded target/client/action/request/
 time/trust/veto projections and alone performs approve, deny and cancel.
-Approval requires the exact displayed action and clear global/target vetoes;
+Approval requires the exact displayed action and that target’s controls resumed;
 deny and cancel remain available while blocked. Pending can become approved,
 denied, cancelled or expired; approved can become consumed, cancelled or
 expired. No terminal state reopens. Pending and approved deadlines are persisted
-and never extended. A mutation block, target suspension, target disablement or
-deactivation advances its governing revision and cancels affected live
+and never extended. Target suspension, disablement or deactivation advances its governing revision and cancels affected live
 approvals in the same Web transaction.
 
 An approved retry first authenticates the bridge identity and performs native

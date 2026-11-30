@@ -95,7 +95,6 @@ from kodi_lab.storage.models import (
     ProductionBridgeAdoptionRow,
     ProductionBridgeHttpAcknowledgementRow,
     ProductionBridgeUpdatePolicyRow,
-    ProductionMutationControlRow,
     ReviewedBridgeBuildRow,
     TargetRow,
 )
@@ -1641,12 +1640,6 @@ class ExternalBridgeService:
                     key=lambda x: json.dumps(x, sort_keys=True),
                 )
             )
-        mutation = session.get(ProductionMutationControlRow, 1)
-        rows.append(
-            None
-            if mutation is None
-            else (mutation.production_mutations_blocked, mutation.policy_epoch)
-        )
         return hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
 
     def _adopt_reviewed_update(self, target_id: UUID, snapshot: _Snapshot) -> _Snapshot:

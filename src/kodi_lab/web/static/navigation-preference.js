@@ -6,7 +6,6 @@
     const status = root.querySelector("[data-navigation-status]");
     const url = `/api/production-targets/${root.dataset.navigationPreference}/navigation-preference`;
     const vetoMessages = {
-      production_mutations_blocked: "Remote navigation is blocked by the global emergency block. Clear the block, then reload this page before turning navigation On.",
       production_target_mutations_suspended: "Remote navigation is blocked by this Kodi’s target mutation suspension. Clear the suspension, then reload this page before turning navigation On.",
     };
     let saved;

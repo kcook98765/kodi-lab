@@ -44,10 +44,8 @@ from kodi_lab.storage.models import (
     ExternalProductionPolicyRow,
     HouseholdOnboardingRow,
     McpClientTargetGrantRow,
-    McpSecurityEventRow,
     McpTargetPresetAssignmentRow,
     ProductionApprovalTransitionEventRow,
-    ProductionMutationControlRow,
     ProductionOperationApprovalRow,
     TargetRow,
 )
@@ -131,15 +129,6 @@ class ProductionPolicyRead(BaseModel):
     designation_confirmed_by: str | None
     designation_confirmed_at: datetime | None
     designation_invalidated_at: datetime | None
-
-
-class ProductionMutationControlRead(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    production_mutations_blocked: bool
-    policy_epoch: int = Field(ge=1)
-    updated_by: str
-    updated_at: datetime
 
 
 class ExternalTargetEventRead(BaseModel):
@@ -712,98 +701,24 @@ class ExternalTargetAdministrationService:
             )
         return self.get(target_id)
 
-    def mutation_control(self) -> ProductionMutationControlRead:
-        with self._session_factory() as session:
-            row = session.get(ProductionMutationControlRow, 1)
-            if row is None:
-                raise ExternalTargetError("production_policy_missing")
-            updated = _from_text(row.updated_at)
-            assert updated is not None
-            return ProductionMutationControlRead(
-                production_mutations_blocked=row.production_mutations_blocked,
-                policy_epoch=row.policy_epoch,
-                updated_by=row.updated_by,
-                updated_at=updated,
-            )
-
-    def set_mutation_block(
-        self,
-        *,
-        blocked: bool,
-        administrator_reference: str = "local_administrator",
-    ) -> ProductionMutationControlRead:
-        if self._target_type is not TargetType.EXTERNAL_PRODUCTION:
-            raise ExternalTargetError("target_not_found")
-        now = self._clock()
-        administrator = administrator_reference.strip()
-        if not administrator or len(administrator) > 64:
-            raise ExternalTargetError("production_policy_missing")
-        with self._session_factory.begin() as session:
-            session.execute(text("BEGIN IMMEDIATE"))
-            row = session.get(ProductionMutationControlRow, 1)
-            if row is None:
-                raise ExternalTargetError("production_policy_missing")
-            if blocked:
-                # Emergency action, including a repeated Block: revoke routine
-                # navigation independently of the higher-risk mutation latch.
-                for policy in session.scalars(
-                    select(ExternalProductionPolicyRow).where(
-                        ExternalProductionPolicyRow.remote_navigation_enabled.is_(True)
-                    )
-                ):
-                    policy.remote_navigation_enabled = False
-                    policy.navigation_binding_digest = None
-                    advance_production_policy(policy, now=now)
-                    session.add(
-                        McpSecurityEventRow(
-                            id=str(uuid4()),
-                            event_kind="remote_navigation_emergency_disabled",
-                            actor="web_admin",
-                            target_id=policy.target_id,
-                            identity_generation=policy.identity_generation,
-                            occurred_at=_to_text(now),
-                        )
-                    )
-            if row.production_mutations_blocked != blocked:
-                row.production_mutations_blocked = blocked
-                row.policy_epoch += 1
-                row.updated_by = administrator
-                row.updated_at = _to_text(now)
-                self._cancel_live_approvals(session, now=now)
-                session.add(
-                    McpSecurityEventRow(
-                        id=str(uuid4()),
-                        event_kind=(
-                            "production_mutations_blocked"
-                            if blocked
-                            else "production_mutations_unblocked"
-                        ),
-                        actor="web_admin",
-                        client_id=None,
-                        credential_id=None,
-                        target_id=None,
-                        development_source_id=None,
-                        workspace_id=None,
-                        preset_id=None,
-                        occurred_at=_to_text(now),
-                    )
-                )
-        return self.mutation_control()
-
     def set_target_mutation_suspension(
         self,
         target_id: UUID,
         *,
         suspended: bool,
+        expected_revision: int,
     ) -> ExternalTargetRead:
         if self._target_type is not TargetType.EXTERNAL_PRODUCTION:
             raise ExternalTargetError("target_not_found")
         now = self._clock()
         with self._session_factory.begin() as session:
+            session.execute(text("BEGIN IMMEDIATE"))
             _target, _row = self._require_mutable(session, target_id)
             policy = _production_policy(session, target_id)
             if policy is None:
                 raise ExternalTargetError("production_policy_missing")
+            if policy.policy_revision != expected_revision:
+                raise ExternalTargetError("production_policy_changed")
             if policy.mutations_suspended != suspended:
                 policy.mutations_suspended = suspended
                 advance_production_policy(policy, now=now)

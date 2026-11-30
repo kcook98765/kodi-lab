@@ -11,6 +11,10 @@ from kodi_lab.storage.models import (
     ExternalProductionPolicyRow,
 )
 
+# Exact historical receipt schemas still require a positive legacy epoch.
+# Live authority after cutover is fenced by each target's policy revision.
+LEGACY_RECEIPT_EPOCH = 1
+
 
 def _to_text(value: datetime) -> str:
     return value.isoformat(timespec="microseconds").replace("+00:00", "Z")

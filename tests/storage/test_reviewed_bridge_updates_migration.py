@@ -75,7 +75,7 @@ def test_reinitialization_preserves_original_rows_and_defaults_off(
                 )
         before_downgrade = database.read_bytes()
         with pytest.raises(
-            RuntimeError, match="initial managed-v2 schema cannot be downgraded"
+            RuntimeError, match="restore the verified predecessor backup"
         ):
             command.downgrade(config, "base")
         assert _revision(database) == head and rows() == before

@@ -682,26 +682,29 @@ def test_observation_revision_semantics_are_exact_and_generation_is_independent(
     assert failed.pending_observation_id is None
 
 
-def test_global_epoch_and_per_target_suspension_are_deny_only(
+def test_target_suspension_is_revision_bound_and_deny_only(
     production_service: ProductionServiceFixture,
 ) -> None:
     service, _development, _factory, _verifier = production_service
     created = _register(service)
-    control = service.mutation_control()
-    assert control.production_mutations_blocked is True
-    assert control.policy_epoch == 1
-    cleared = service.set_mutation_block(blocked=False)
-    assert cleared.production_mutations_blocked is False
-    assert cleared.policy_epoch == 2
-    blocked = service.set_mutation_block(blocked=True)
-    assert blocked.production_mutations_blocked is True
-    assert blocked.policy_epoch == 3
-
-    resumed = service.set_target_mutation_suspension(created.target_id, suspended=False)
+    assert created.production_policy is not None
+    assert created.production_policy.mutations_suspended is True
+    assert created.production_policy.remote_navigation_enabled is False
+    revision = created.production_policy.policy_revision
+    resumed = service.set_target_mutation_suspension(
+        created.target_id, suspended=False, expected_revision=revision
+    )
     assert resumed.production_policy is not None
     assert resumed.production_policy.mutations_suspended is False
+    assert resumed.production_policy.remote_navigation_enabled is False
+    with pytest.raises(ExternalTargetError, match="production_policy_changed"):
+        service.set_target_mutation_suspension(
+            created.target_id, suspended=True, expected_revision=revision
+        )
     suspended = service.set_target_mutation_suspension(
-        created.target_id, suspended=True
+        created.target_id,
+        suspended=True,
+        expected_revision=resumed.production_policy.policy_revision,
     )
     assert suspended.production_policy is not None
     assert suspended.production_policy.mutations_suspended is True
@@ -737,24 +740,17 @@ def test_concurrent_policy_updates_have_one_revision_winner(
     fixed_now = datetime(2026, 9, 22, 20, tzinfo=UTC)
     monkeypatch.setattr(service, "_clock", lambda: fixed_now)
     barrier = Barrier(2)
-    advance = advance_production_policy
-
-    def synchronized_advance(
-        policy: ExternalProductionPolicyRow, *, now: datetime
-    ) -> None:
-        barrier.wait(timeout=5)
-        advance(policy, now=now)
-
-    monkeypatch.setattr(
-        external_targets_module,
-        "advance_production_policy",
-        synchronized_advance,
-    )
+    assert created.production_policy is not None
+    revision = created.production_policy.policy_revision
 
     def resume() -> str:
+        barrier.wait(timeout=5)
         try:
-            service.set_target_mutation_suspension(created.target_id, suspended=False)
-        except StaleDataError:
+            service.set_target_mutation_suspension(
+                created.target_id, suspended=False, expected_revision=revision
+            )
+        except ExternalTargetError as error:
+            assert error.code == "production_policy_changed"
             return "stale"
         return "committed"
 
@@ -781,7 +777,12 @@ def test_policy_is_mandatory_and_events_are_content_free(
 ) -> None:
     service, _development, factory, _verifier = production_service
     created = _register(service)
-    service.set_target_mutation_suspension(created.target_id, suspended=False)
+    assert created.production_policy is not None
+    service.set_target_mutation_suspension(
+        created.target_id,
+        suspended=False,
+        expected_revision=created.production_policy.policy_revision,
+    )
     with factory() as session:
         events = session.scalars(
             select(ExternalKodiTargetEventRow).where(

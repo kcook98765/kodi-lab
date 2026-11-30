@@ -41,7 +41,7 @@ from tests.repository.test_development import BASE as REPOSITORY_BASE
 from tests.repository.test_development import phase2_candidate
 from tests.runtime.test_ostree_installation import ready
 
-HEAD = "0002_worker_replay"
+HEAD = "0003_target_control"
 
 
 @pytest.fixture(autouse=True)

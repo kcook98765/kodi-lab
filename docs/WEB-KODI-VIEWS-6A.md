@@ -1,5 +1,9 @@
 # Kodi list and detail views — Implementation 6A
 
+> Historical record. Use the current [production controls and upgrade
+> procedure](PRODUCTION-OPERATIONS.md#upgrade-from-the-former-global-production-block)
+> for an installation with target-specific controls.
+
 This slice adds authenticated, read-only `/kodi` and `/kodi/{target_id}` pages.
 All `external_production` records appear under **Kodi in your home**, including
 existing manually registered production records. The detail route uses the

@@ -851,21 +851,21 @@ class NativeExternalKodiAdapter:
                 )
             )
             self._require_production_action_methods(client, action, started)
-            before_dispatch()
-            dispatch_semantic_remote(
-                lambda request_id, request_method, params, mutation: (
-                    self._remote_request(
-                        client,
-                        request_id,
-                        request_method,
-                        params,
-                        mutation,
-                        started,
-                    )
-                ),
-                action,
-                invocation_id,
-            )
+
+            def request(
+                request_id: str,
+                method: str,
+                params: dict[str, object] | None,
+                mutation: bool,
+            ) -> object:
+                # Player-relative actions perform a read followed by a write.
+                # Authority can change while that first network call is pending.
+                before_dispatch()
+                return self._remote_request(
+                    client, request_id, method, params, mutation, started
+                )
+
+            dispatch_semantic_remote(request, action, invocation_id)
 
     def preflight_production(
         self,

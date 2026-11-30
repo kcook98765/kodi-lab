@@ -655,13 +655,21 @@ def test_explicit_administrator_disable_is_not_undone(env: Environment) -> None:
     )
 
 
+def _suspend(env: Environment, target_id: UUID, *, suspended: bool) -> None:
+    policy = env.targets.get(target_id).production_policy
+    assert policy is not None
+    env.targets.set_target_mutation_suspension(
+        target_id, suspended=suspended, expected_revision=policy.policy_revision
+    )
+
+
 def test_final_publication_rejects_concurrent_policy_change(
     env: Environment, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     original = env.service._complete
 
     def changed(operation_id: UUID, native: Any, bridge: Any) -> Any:
-        env.targets.set_target_mutation_suspension(native.target_id, suspended=False)
+        _suspend(env, native.target_id, suspended=False)
         return original(operation_id, native, bridge)
 
     monkeypatch.setattr(env.service, "_complete", changed)
@@ -797,12 +805,14 @@ def test_original_consent_endpoint_race_rejected_before_bootstrap(
                 ).result(timeout=5)
             else:
                 pool.submit(
-                    env.targets.set_target_mutation_suspension,
+                    _suspend,
+                    env,
                     target_id,
                     suspended=False,
                 ).result(timeout=5)
                 pool.submit(
-                    env.targets.set_target_mutation_suspension,
+                    _suspend,
+                    env,
                     target_id,
                     suspended=True,
                 ).result(timeout=5)
@@ -838,10 +848,8 @@ def test_final_publication_rejects_reverified_endpoint_in_fresh_snapshot(
         if change == "endpoint":
             _reverify_endpoint(env, native.target_id)
         else:
-            env.targets.set_target_mutation_suspension(
-                native.target_id, suspended=False
-            )
-            env.targets.set_target_mutation_suspension(native.target_id, suspended=True)
+            _suspend(env, native.target_id, suspended=False)
+            _suspend(env, native.target_id, suspended=True)
         # Even matching fresh snapshots must retain the original operation binding.
         original(
             operation_id,
@@ -894,8 +902,8 @@ def test_original_native_binding_cannot_be_rebound_by_new_consent(
     first = env.start()
     assert first.target_id is not None
     if change == "policy_revision":
-        env.targets.set_target_mutation_suspension(first.target_id, suspended=False)
-        env.targets.set_target_mutation_suspension(first.target_id, suspended=True)
+        _suspend(env, first.target_id, suspended=False)
+        _suspend(env, first.target_id, suspended=True)
     else:
         _reverify_endpoint(env, first.target_id)
         _reverify_endpoint(env, first.target_id, port=8080)

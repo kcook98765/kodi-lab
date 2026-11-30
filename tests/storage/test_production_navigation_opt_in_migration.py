@@ -21,7 +21,12 @@ from tests.application.test_production_navigation import (
     _OuterLimiter,
     _Remote,
 )
-from tests.migration_support import assert_worker_replay_trigger_delta, migration_setup
+from tests.migration_support import (
+    assert_suspended_policies_fenced,
+    assert_worker_replay_trigger_delta,
+    migration_setup,
+    target_policy_rows,
+)
 from tests.migration_support import migration_templates as migration_templates
 
 REVISION = "0001_foundation"
@@ -86,7 +91,12 @@ def test_reinitialization_preserves_rows_and_receipts_with_navigation_off(
         authorize_new=lambda: authority,
     )
     with engine.connect() as connection:
-        tables = set(inspect(connection).get_table_names()) - {"alembic_version"}
+        tables = set(inspect(connection).get_table_names()) - {
+            "alembic_version",
+            "external_production_policies",
+            "external_production_policy_revision_guards",
+        }
+        before_policies = target_policy_rows(connection)
         columns = {
             table: [item["name"] for item in inspect(connection).get_columns(table)]
             for table in tables
@@ -119,12 +129,7 @@ def test_reinitialization_preserves_rows_and_receipts_with_navigation_off(
                 before[table]
                 == connection.execute(text(f'SELECT {names} FROM "{table}"')).all()
             )
-        assert connection.execute(
-            text(
-                "SELECT remote_navigation_enabled,navigation_binding_digest "
-                "FROM external_production_policies"
-            )
-        ).tuples().all() == [(0, None)]
+        assert_suspended_policies_fenced(connection, before_policies)
         after_triggers = dict(
             (name, sql)
             for name, sql in connection.execute(
@@ -165,9 +170,7 @@ def test_reinitialization_preserves_rows_and_receipts_with_navigation_off(
         action=BrowserRemoteAction.HOME,
         authorize_new=lambda: current,
     )
-    with pytest.raises(
-        RuntimeError, match="initial managed-v2 schema cannot be downgraded"
-    ):
+    with pytest.raises(RuntimeError, match="restore the verified predecessor backup"):
         command.downgrade(config, "base")
     with engine.connect() as connection:
         assert (
