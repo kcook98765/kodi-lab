@@ -194,6 +194,7 @@ from kodi_lab.application.production_transient_approvals import (
     ProductionApprovalRead,
     ProductionTransientApprovalService,
 )
+from kodi_lab.application.review_media import ReviewStore
 from kodi_lab.application.runtime_installations import (
     GENERATIONS as REVIEWED_INSTALL_GENERATIONS,
 )
@@ -314,6 +315,7 @@ from kodi_lab.web.essential import (
 )
 from kodi_lab.web.kodi_views import KodiViews
 from kodi_lab.web.managed import managed_router
+from kodi_lab.web.media_review import login_destination, owner_media_router, usage
 from kodi_lab.web.presentation import (
     ERROR_MESSAGES,
     STATE_LABELS,
@@ -1047,7 +1049,9 @@ def create_app(
         )
     ]
     managed = ManagedBrokerClient(settings.runtime_root / "managed/control.sock")
+    review_store = ReviewStore(settings.data_root)
     mcp_transport = build_mcp_http_transport(
+        review_store=review_store,
         managed=managed,
         authentication=McpAuthenticationService(session_factory),
         authorization=mcp_authorization,
@@ -1266,6 +1270,8 @@ def create_app(
             response.headers["Content-Security-Policy"] = response.headers[
                 "Content-Security-Policy"
             ].replace("img-src 'self' blob:", "img-src 'self' blob: data:")
+        if route_name == "owner_media_bytes":
+            response.headers["Content-Security-Policy"] = "sandbox; default-src 'none'"
         response.headers["Referrer-Policy"] = "same-origin"
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
@@ -1281,6 +1287,13 @@ def create_app(
             is HTMLResponse
             and "text/html" in request.headers.get("accept", "").lower()
         ):
+            route = request.scope.get("route")
+            identifier = str(request.path_params.get("identifier", "")).replace("-", "")
+            if (
+                getattr(route, "name", None) == "media_review_detail"
+                and login_destination(identifier) != "/kodi"
+            ):
+                return RedirectResponse(f"/login?review={identifier}", status_code=303)
             return RedirectResponse("/login", status_code=303)
         return await http_exception_handler(request, error)
 
@@ -1300,6 +1313,24 @@ def create_app(
         if not context.auth.csrf_matches(authenticated, supplied):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
         return authenticated
+
+    def authorize_review_form(
+        request: Request, admin: AuthenticatedWebSession, csrf_token: str
+    ) -> None:
+        if not context.auth.csrf_matches(admin, csrf_token):
+            raise HTTPException(403)
+
+    app.include_router(
+        owner_media_router(
+            review_store,
+            templates,
+            current_session,
+            authorize_review_form,
+            authorize_origin=_require_same_origin,
+            resolve_session=context.auth.resolve_read_only,
+            cookie_name=settings.web_session_cookie_name,
+        )
+    )
 
     @app.exception_handler(BrowserRemoteError)
     async def browser_remote_error(
@@ -1770,7 +1801,10 @@ def create_app(
     async def login_page(request: Request) -> Response:
         token = request.cookies.get(settings.web_session_cookie_name)
         if context.auth.resolve(token) is not None:
-            return RedirectResponse("/kodi", status_code=303)
+            return RedirectResponse(
+                login_destination(request.query_params.get("review", "")),
+                status_code=303,
+            )
         return templates.TemplateResponse(
             request,
             "login.html",
@@ -1795,7 +1829,9 @@ def create_app(
             return _login_failure(templates, request, context, status_code=401)
         context.throttler.record_success(source)
         context.auth.logout(request.cookies.get(settings.web_session_cookie_name))
-        response = RedirectResponse("/kodi", status_code=303)
+        response = RedirectResponse(
+            login_destination(request.query_params.get("review", "")), status_code=303
+        )
         response.set_cookie(
             settings.web_session_cookie_name,
             created.token,
@@ -1933,6 +1969,7 @@ def create_app(
                 "snapshot_quota_error": error,
                 "recording_storage": recordings,
                 "recording_capacity_max": MAX_RECORDING_CAPACITY,
+                "media_review": usage(review_store),
                 "recording_error": recording_error,
                 "sample_media": sample_media,
                 "sample_error": sample_error,

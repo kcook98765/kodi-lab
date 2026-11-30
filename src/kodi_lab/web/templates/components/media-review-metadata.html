@@ -1,0 +1,4 @@
+<ul class="media-review-metadata">
+  <li>Submitted <time datetime="{{ asset.submitted_at.isoformat() }}">{{ asset.submitted_at.strftime("%Y-%m-%d %H:%M UTC") }}</time></li>
+  <li>{{ byte_size(asset.size) }} · {{ asset.width }} × {{ asset.height }}{% if asset.seconds %} · {{ "%.1f"|format(asset.seconds) }} seconds{% endif %}</li>
+</ul>
