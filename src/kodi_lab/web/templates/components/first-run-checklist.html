@@ -1,0 +1,29 @@
+<section class="kodi-panel essential-checklist" aria-labelledby="essential-setup">
+    <h2 id="essential-setup">First-run checklist</h2>
+    {% if checklist_open %}
+    <ol>
+      <li><a href="/runtimes#managed-setup-heading">Acquire one reviewed Kodi runtime</a>. Start with Ubuntu Omega unless your task needs another version.</li>
+      <li><a href="/mcp-clients">Connect an external coding agent</a> if desired. An authorized agent can prepare the acquired runtime when you give it a task.</li>
+      <li><a href="/storage-maintenance">Review maintenance and storage settings</a>.</li>
+      <li>
+        Copy a starter prompt.
+        <div class="essential-prompts">
+          {% for label, prompt in prompts %}
+          <details>
+            <summary>{{ label }}</summary>
+            <textarea readonly aria-label="{{ label }}">{{ prompt }}</textarea>
+            <button type="button" data-copy-prompt>Copy prompt</button>
+          </details>
+          {% endfor %}
+        </div>
+        <span role="status" data-copy-status></span>
+      </li>
+      <li>Give your agent the task, or <a href="/managed-kodi?generation={{ generation }}">open Managed Kodi</a> for manual use.</li>
+    </ol>
+    {% endif %}
+    <form method="post" action="/kodi/presentation" class="actions">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="generation" value="{{ generation }}">
+      <button name="mode" value="{{ 'hide' if checklist_open else 'show' }}">{{ "Hide checklist" if checklist_open else "Show checklist" }}</button>
+    </form>
+  </section>

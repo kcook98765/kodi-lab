@@ -118,7 +118,7 @@ function render(profile, error = "") {
 
 async function checkRuntime() {
   try {
-    const response = await fetch(base + "?include_snapshots=false", {cache: "no-store"});
+    const response = await fetch(base + "?include_snapshots=false", {cache: "no-store", signal: AbortSignal.timeout(8000)});
     const data = await response.json();
     if (response.ok && data.profile) render(data.profile);
     else render(null, messages[data.code] || "Kodi state could not be verified.");
@@ -170,7 +170,7 @@ async function checkStorage() {
   if (spacePending || document.hidden) return;
   spacePending = true;
   try {
-    const response = await fetch("/api/storage-maintenance?summary=true", {cache: "no-store"});
+    const response = await fetch("/api/storage-maintenance?summary=true", {cache: "no-store", signal: AbortSignal.timeout(8000)});
     if (!response.ok) throw new Error();
     const summary = await response.json();
     storageBadge.dataset.health = summary.state;
