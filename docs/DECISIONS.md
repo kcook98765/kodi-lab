@@ -8392,3 +8392,19 @@ profile archives and keeps native profile state independent. Reference
 enumeration and removal use the existing controller lock. The administrator
 chooses the pack and configures native source content. Kodi owns the database
 and scraping operations.
+
+
+## Essential home rollout
+
+The home presentation and checklist choice are first-party browser preferences.
+They do not select an authorization policy or an actor. Only initialization of
+an empty supported application volume writes the fresh-install marker. The
+marker travels with that volume's application backup. On existing or uncertain
+volumes the fallback remains Advanced. Repeated initialization and upgrade
+leave the marker state alone.
+
+Essential reuses the managed status, action, viewer and recording routes.
+Viewing starts only through the explicit passive viewer link. The last
+automatic feed result is a bounded display observation recorded after verified
+retirement. The feed journal remains authoritative for execution and replay.
+The optional display file makes no resource eligible for cleanup.

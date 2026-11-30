@@ -12,6 +12,7 @@ from zipfile import ZipFile
 
 import pytest
 
+from kodi_lab.broker.storage_inventory import automatic_feed_inventory
 from kodi_lab.managed import controller as managed
 from kodi_lab.managed import feed_retirement
 from kodi_lab.managed import packages as managed_packages
@@ -153,6 +154,31 @@ def test_keeps_canonical_bytes_current_copy_and_unknown_legacy(
     assert path_for(site, second).read_bytes() == second.data
     assert site.packages.get(first.digest).data == first.data
     assert legacy.read_bytes() == b"unknown history"
+
+
+def test_only_completed_automatic_retirement_is_reported(
+    site: Controller, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    obsolete = publish(site, "1.0.0")
+    current = publish(site, "2.0.0")
+    idle_engine(monkeypatch)
+    paused = site.storage_maintenance.policy_file
+    paused.touch()
+    site.resume_feed_cleanup()
+    assert automatic_feed_inventory(site.omega.root) == {
+        "enabled": False,
+        "completed_at": None,
+    }
+    assert path_for(site, obsolete).exists()
+    paused.unlink()
+    site._feed_generation_cursor = 0
+    site.resume_feed_cleanup()
+    observed = automatic_feed_inventory(site.omega.root)
+    assert observed is not None and observed["enabled"] is True
+    assert type(observed["completed_at"]) is int
+    assert not path_for(site, obsolete).exists()
+    assert path_for(site, current).read_bytes() == current.data
+    assert site.packages.get(obsolete.digest).data == obsolete.data
 
 
 def test_same_version_uses_current_path_and_retains_both_approved_archives(

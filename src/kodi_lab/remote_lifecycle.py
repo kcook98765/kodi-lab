@@ -22,6 +22,7 @@ from alembic.script import ScriptDirectory
 from kodi_lab.build_identity import installed_identity
 from kodi_lab.config import Settings
 from kodi_lab.host_bootstrap import (
+    WEB_PRESENTATION_MARKER,
     HostBootstrapError,
     ensure_private_directory,
     generate_master_key,
@@ -597,6 +598,7 @@ def initialize(root: Path, database_url: str) -> str:
             root / ".state.json", {"format": FORMAT, "key_sha256": _key_digest(root)}
         )
         validate(root, database_url, require_head=True, require_marker=True)
+        _write_json(root / WEB_PRESENTATION_MARKER, {"version": 1})
         return current
 
 

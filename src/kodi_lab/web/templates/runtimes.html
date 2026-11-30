@@ -12,7 +12,7 @@
         <ol>
           <li>Choose a reviewed Kodi version.</li>
           <li>Approve installation to download and validate the runtime.</li>
-          <li>Open <a href="/managed-kodi">Managed Kodi</a> once the selected version is ready. Prepare its working profile, then start Kodi.</li>
+          <li>Open <a href="/managed-kodi">Managed Kodi</a> once the selected version is ready. For manual use, prepare its working profile, then start Kodi. An authorized agent can prepare and start the profile when you give it a task.</li>
         </ol>
         <p>For agent development, connect your coding agent in <a href="/mcp-clients">Agents</a> and grant Trusted Managed Lab. It manages its projects without Web workspace selection.</p>
         <label>1. Kodi version <select data-setup-version><option value="">Choose a version…</option>{% for item in installations %}<option value="{{ item.generation }}">{{ item.display_name }} · {{ item.version }}</option>{% endfor %}</select></label>

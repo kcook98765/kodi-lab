@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% set nav_section = "kodi" %}
+{% block title %}Home · Kodi Lab{% endblock %}
+{% block content %}
+<div class="essential-heading">
+  <h1>Kodi Lab home</h1>
+  {% include "components/home-presentation.html" %}
+</div>
+<div data-essential-home data-generation="{{ generation }}" data-csrf="{{ csrf_token }}">
+  <p class="essential-readiness" role="status" data-readiness>Checking managed Kodi…</p>
+  <div class="essential-grid">
+    <section class="kodi-panel essential-runtime" aria-labelledby="essential-kodi">
+      <h2 id="essential-kodi">Managed Kodi</h2>
+      <nav class="actions managed-versions" aria-label="Managed Kodi versions">
+        {% for key, version in versions.items() %}
+        <a href="/kodi?view=essential&amp;generation={{ key }}"{% if key == generation %} aria-current="page"{% endif %}>{{ key|capitalize }} {{ version|join(".") }}{% if key == "piers" %} Preview{% endif %}</a>
+        {% endfor %}
+      </nav>
+      <p data-state role="status">Checking the selected version…</p>
+      <p data-owner>Input ownership is being checked.</p>
+      {% set install_state, install_label = installation %}
+      <p data-installation="{{ install_state }}">Recorded runtime setup: {{ install_label }}. <a href="/runtimes">Review runtime setup</a></p>
+      <p data-notice class="notice" hidden><span data-notice-text></span> <a data-notice-link hidden></a></p>
+      <div class="actions essential-actions">
+        <button type="button" data-lifecycle="managed_prepare" hidden>Prepare for manual use</button>
+        <button type="button" data-lifecycle="managed_start" hidden>Start Kodi</button>
+        <button type="button" data-lifecycle="managed_stop" hidden>Stop Kodi</button>
+        <a class="button-link essential-primary" href="/managed-kodi?generation={{ generation }}&amp;watch=passive#managed-view-heading" data-open-view hidden>View Kodi</a>
+        <a class="button-link" href="/managed-kodi?generation={{ generation }}" data-managed-link>Open Managed Kodi</a>
+      </div>
+      <p class="essential-feedback" role="status" data-feedback hidden></p>
+    </section>
+    {% if checklist_open %}{% include "components/first-run-checklist.html" %}{% endif %}
+    <section class="kodi-panel" aria-labelledby="essential-agent">
+      <h2 id="essential-agent">Coding agent</h2>
+      {% set configured, issued, last_used = agent_activity %}
+      {% if issued %}
+      <p><strong>{{ issued }} managed {{ "agent has" if issued == 1 else "agents have" }} an active credential.</strong></p>
+      {% if last_used %}
+      <p>Last verified authentication <time datetime="{{ last_used.isoformat() }}" data-agent-time>{{ last_used.strftime("%Y-%m-%d %H:%M UTC") }}</time>.</p>
+      <p class="secondary" data-agent-age>Current connection and task activity are unknown.</p>
+      {% else %}
+      <p>Credential issued. Successful authentication has not been recorded.</p>
+      {% endif %}
+      {% elif configured %}
+      <p>Managed agent configured. Issue or renew its credential in Agents.</p>
+      {% else %}
+      <p>Connect an external coding agent when you want help developing.</p>
+      {% endif %}
+      <a href="/mcp-clients">Agents and connection setup</a>
+    </section>
+    <section class="kodi-panel" aria-labelledby="essential-results">
+      <h2 id="essential-results">Recent results</h2>
+      <p data-recording-status role="status">Checking this session’s recording…</p>
+      <a data-recording-download hidden>Download this session’s recording</a>
+      <div class="actions">
+        <button type="button" data-capture hidden>Capture current screenshot</button>
+      </div>
+      <p data-capture-status role="status" hidden></p>
+      <img class="managed-screenshot" data-capture-image alt="Current managed Kodi screenshot" hidden>
+      <p><a data-capture-save download hidden>Save screenshot</a></p>
+      <p class="secondary">Ask your agent for verified private export paths or screenshots it saved.</p>
+    </section>
+    <section class="kodi-panel" aria-labelledby="essential-storage">
+      <h2 id="essential-storage">Storage <span class="essential-badge" data-health="{{ storage.state }}">{{ storage.state }}</span></h2>
+      <p data-space{% if storage.age is none or storage.available == "Unknown" %} hidden{% endif %}>{{ storage.available }} available on managed storage · measured {{ storage.age }} seconds ago{% if storage.stale %} (stale){% endif %}.</p>
+      <p data-space-instruction>{% if storage.state == "Low" %}Space is low. Check Storage &amp; Maintenance if an operation needs more space.{% if storage.incomplete %} Some measurements are unavailable.{% endif %}{% elif storage.state == "Unknown" %}Some available space could not be established. Each operation still checks the space it needs.{% else %}Ordinary development can continue. Operations check their own space needs.{% endif %}</p>
+      <p data-feed-policy{% if storage.auto_enabled is none %} hidden{% endif %}>Automatic retirement of verified redundant private-feed copies is {{ "enabled" if storage.auto_enabled else "paused" }}.</p>
+      <p data-feed-outcome{% if not storage.last_cleanup %} hidden{% endif %}>Last reported automatic feed cleanup completed {{ storage.last_cleanup }}.</p>
+      <p data-held-staging{% if not storage.held_staging %} hidden{% endif %}>{{ storage.held_staging }} staging {{ "entry is" if storage.held_staging == 1 else "entries are" }} retained for review because their ownership is unconfirmed.</p>
+      <a href="/storage-maintenance">Storage &amp; Maintenance</a>
+    </section>
+  </div>
+  {% if not checklist_open %}{% include "components/first-run-checklist.html" %}{% endif %}
+</div>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ url_for('static', path='/essential-home.js') }}"></script>{% endblock %}

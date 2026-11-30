@@ -7,6 +7,8 @@ import os
 import stat
 from pathlib import Path
 
+WEB_PRESENTATION_MARKER = Path("secrets/web-presentation.json")
+
 
 class HostBootstrapError(RuntimeError):
     """The requested installed-host state cannot be initialized safely."""

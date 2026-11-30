@@ -6,6 +6,20 @@ workspace, and check what happened in Kodi. The Web interface gives an
 administrator control of the Lab and an optional live view of Kodi. Use your
 own coding agent and model.
 
+## Choose your home view
+
+New installations open **Essential**, which shows the selected Kodi version,
+its state and ownership, recent results for this browser session, and storage
+notices. Open the optional first-run checklist to review one runtime, connect
+an external agent if desired, review maintenance and copy a starter prompt.
+Select **Hide checklist** when you are ready to work.
+
+Use **Home view** to switch to **Advanced** for the full overview and existing
+administration routes. Existing installations default to Advanced until you
+choose a view. The preference is kept by the browser. You can switch views
+while Kodi is running. Use the dedicated **Managed Kodi** page for passive
+viewing, Take Control and Release Control.
+
 ## Start developing with an agent
 
 1. **Install Kodi Lab.** Follow the [Ubuntu installation guide](docs/HOST-INSTALLER.md)
@@ -15,8 +29,8 @@ own coding agent and model.
    See the [Windows 11/WSL2 guide](docs/WINDOWS-WSL2-INSTALL.md) for its separately
    qualified scope.
 2. **Acquire one runtime.** Sign in as administrator at `http://127.0.0.1:18100/login`
-   (the default). In **Kodi Runtimes**, review and approve one version, then wait
-   for **Ready**. Omega 21.3 is a good first choice. Lab downloads, verifies and
+   (the default). From **Essential** or **Kodi Runtimes**, review and approve one version, then wait
+   for **Ready**. The reviewed Ubuntu Omega 21.3 runtime is the recommended first choice. Lab downloads, verifies and
    prepares the runtime files after approval.
 3. **Issue an agent credential.** In **Agents**, create a client, grant
    **Trusted Managed Lab**, and issue a bearer token. Use this full development

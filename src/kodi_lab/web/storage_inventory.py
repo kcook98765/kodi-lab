@@ -85,6 +85,10 @@ class StorageInventory:
         filesystems = distinct_filesystems(observations)
         return {
             "filesystems": filesystems,
+            "managed_space": next(
+                (row for row in observations if row["scope"] == "Managed state"),
+                None,
+            ),
             "age": age,
             "stale": stale,
             "local_age": local_age,
@@ -92,6 +96,7 @@ class StorageInventory:
             "profiles": broker.get("profiles", []),
             "snapshots": broker.get("snapshots", {"state": "unavailable", "items": []}),
             "workers": broker.get("workers", {"state": "unavailable"}),
+            "automatic_feed": broker.get("automatic_feed"),
             "acquisition_staging": broker.get(
                 "acquisition_staging", {"state": "unavailable"}
             ),

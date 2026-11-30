@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -478,6 +478,42 @@ class McpAdministrationService:
                 )
             ).all()
             return [self._client_read(session, row, now) for row in rows]
+
+    def managed_agent_activity(self) -> tuple[int, int, datetime | None]:
+        """Describe enabled managed clients and verified use of current credentials."""
+        criteria = (
+            McpClientRow.enabled.is_(True),
+            McpClientRow.managed_lab_role_version == TRUSTED_MANAGED_LAB_ROLE_VERSION,
+            McpPresetRow.assignable.is_(True),
+        )
+        now = _to_text(self._clock())
+        with self._session_factory() as session:
+            configured = (
+                session.scalar(
+                    select(func.count())
+                    .select_from(McpClientRow)
+                    .join(McpPresetRow)
+                    .where(*criteria)
+                )
+                or 0
+            )
+            verified_clients, last_used = session.execute(
+                select(
+                    func.count(func.distinct(McpCredentialRow.client_id)),
+                    func.max(McpCredentialRow.last_used_at),
+                )
+                .join(McpClientRow)
+                .join(McpPresetRow)
+                .where(
+                    *criteria,
+                    McpCredentialRow.revoked_at.is_(None),
+                    or_(
+                        McpCredentialRow.expires_at.is_(None),
+                        McpCredentialRow.expires_at > now,
+                    ),
+                )
+            ).one()
+        return configured, verified_clients, _from_text(last_used)
 
     def get_client(self, client_id: UUID) -> McpClientRead:
         now = self._clock()
