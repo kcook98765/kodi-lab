@@ -26,6 +26,7 @@ from kodi_lab.application.workspace_source_captures import WorkspaceSourceCaptur
 from kodi_lab.broker.worker_replay import persist_terminal_operation
 from kodi_lab.domain import DevelopmentSource, DevelopmentSourceKind
 from kodi_lab.host_bootstrap import (
+    WEB_PRESENTATION_MARKER,
     HostBootstrapError,
     generate_master_key,
     initialize_state,
@@ -152,6 +153,20 @@ def test_fresh_state_is_idempotent_and_partial_state_fails_closed(
     (partial / "unexpected").write_text("x")
     with pytest.raises(FileNotFoundError):
         initialize(partial, _url(partial))
+
+
+def test_existing_site_is_never_marked_fresh_by_reinitialize_or_upgrade(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "state"
+    revision = initialize(root, _url(root))
+    marker = root / WEB_PRESENTATION_MARKER
+    assert marker.read_bytes() == b'{"version":1}\n'
+    marker.unlink()
+    assert initialize(root, _url(root)) == revision
+    assert not marker.exists()
+    assert upgrade(root, _url(root)) == (revision, revision, None)
+    assert not marker.exists()
 
 
 def test_backup_is_private_complete_and_uses_sqlite_backup_api(tmp_path: Path) -> None:

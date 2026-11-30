@@ -14,6 +14,7 @@ import subprocess
 import time
 from bisect import bisect_right
 from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path, PurePosixPath
 from threading import Event
 from typing import TypedDict, cast
@@ -25,6 +26,7 @@ from kodi_lab.kodi.remote import (
     BrowserRemoteAction,
     fixed_request_mapping,
 )
+from kodi_lab.storage.inventory_snapshot import AUTOMATIC_FEED_OUTCOME
 
 from . import RELEASES, reviewed_image_file
 from .credential_vault import protected_log, sensitive_setting
@@ -539,8 +541,15 @@ class Controller:
                         native.generation, pending.artifact
                     )
                     and runtime_idle(native, state.engine)
+                    and book.retire(state, pending, proof)
                 ):
-                    book.retire(state, pending, proof)
+                    # A display summary must not prevent or retry a completed
+                    # retirement.
+                    with suppress(OSError):
+                        atomic(
+                            self.omega.root / AUTOMATIC_FEED_OUTCOME,
+                            str(int(time.time())).encode("ascii"),
+                        )
         except (
             Refusal,
             OSError,
@@ -963,6 +972,11 @@ class Controller:
         status["view_control"] = self.input_attempt is not None
         status["view_target"] = str(self.runtime.target)
         if self.actor == "admin":
+            if status["state"] == "unprepared":
+                status["runtime_acquired"] = False
+                with suppress(Refusal, OSError, subprocess.SubprocessError):
+                    self.runtime.verified_image()
+                    status["runtime_acquired"] = True
             status["abnormal_exit_recovery"] = bool(
                 obj
                 and self.runtime.abnormal_exit(obj)

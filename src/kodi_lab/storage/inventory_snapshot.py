@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, FiniteFloat
 SNAPSHOT_FILE = "storage-inventory.json"
 SNAPSHOT_SCHEMA = 1
 MAX_SNAPSHOT_BYTES = 256 * 1024
+AUTOMATIC_FEED_OUTCOME = "feed-automatic-outcome"
 WARNING_BYTES = 12 * 1024**3
 STALE_SECONDS = 120
 Document = dict[str, Any]
@@ -101,6 +102,11 @@ class Unattributed(InventoryProjection):
     state: MeasureState | None = None
 
 
+class AutomaticFeed(InventoryProjection):
+    enabled: bool
+    completed_at: Annotated[int, Field(gt=0, le=253402300799)] | None = None
+
+
 class StorageSnapshot(InventoryProjection):
     schema_version: Literal[1] = Field(alias="schema")
     measured_at: FiniteFloat
@@ -109,6 +115,7 @@ class StorageSnapshot(InventoryProjection):
     snapshots: Snapshots
     workers: Backlog
     acquisition_staging: AcquisitionStaging | None = None
+    automatic_feed: AutomaticFeed | None = None
     prepare: Backlog
     engine: Engine
     unattributed_profiles: Unattributed

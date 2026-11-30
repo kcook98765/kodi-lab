@@ -10,6 +10,7 @@ import stat
 import subprocess
 import time
 from collections.abc import Iterator
+from contextlib import suppress
 from pathlib import Path
 from threading import Event
 from uuid import uuid4
@@ -25,6 +26,7 @@ from kodi_lab.managed.protocol import Refusal
 from kodi_lab.managed.runtime import require_unmounted_tree
 from kodi_lab.runtime.ostree import STAGING_OWNER
 from kodi_lab.storage.inventory_snapshot import (
+    AUTOMATIC_FEED_OUTCOME,
     MAX_SNAPSHOT_BYTES,
     SNAPSHOT_FILE,
     SNAPSHOT_SCHEMA,
@@ -473,6 +475,22 @@ def publish_snapshot(path: Path, group: int, doc: Document) -> None:
         temporary.unlink(missing_ok=True)
 
 
+def automatic_feed_inventory(root: Path) -> Document | None:
+    try:
+        (root / "automatic-feed-cleanup.disabled").lstat()
+        enabled = False
+    except FileNotFoundError:
+        enabled = True
+    except OSError:
+        return None
+    completed_at = None
+    with suppress(OSError, ValueError):
+        receipt = read_file(root / AUTOMATIC_FEED_OUTCOME, 16)
+        if receipt.isdigit() and 0 < int(receipt) <= time.time():
+            completed_at = int(receipt)
+    return {"enabled": enabled, "completed_at": completed_at}
+
+
 def serve_storage_inventory(
     stopped: Event, managed_root: Path, runtime_root: Path, web_group: int
 ) -> None:
@@ -490,6 +508,7 @@ def serve_storage_inventory(
                 "workers": installer_backlog(runtime_root),
                 "acquisition_staging": acquisition_staging_inventory(runtime_root),
                 "prepare": prepare_inventory(managed_root),
+                "automatic_feed": automatic_feed_inventory(managed_root),
                 "unattributed_profiles": unattributed_profile_inventory(managed_root),
                 "engine": {
                     "state": "collecting",

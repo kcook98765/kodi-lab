@@ -9,6 +9,7 @@ import logging
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import AsyncExitStack
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
@@ -98,14 +99,15 @@ def managed_router(
     def status(
         version: str,
         _admin: AuthenticatedWebSession = session,
+        include_snapshots: Literal["true", "false"] = "true",
     ) -> Response:
         require_version(version)
         try:
             result = broker.request("admin", "managed_status", scope(version))["result"]
-            if isinstance(result, dict) and result.get("state") in {
-                "starting",
-                "stopping",
-            }:
+            if include_snapshots == "false" or (
+                isinstance(result, dict)
+                and result.get("state") in {"starting", "stopping"}
+            ):
                 return JSONResponse(
                     {"profile": result}, headers={"Cache-Control": "no-store"}
                 )

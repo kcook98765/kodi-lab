@@ -701,6 +701,16 @@ class RuntimeInstallationService:
             for row in rows
         ]
 
+    def setup_observation(self, generation: str) -> tuple[str, str]:
+        """Read the selected installation receipt without reconciling a worker."""
+        if generation not in (*GENERATIONS, "piers"):
+            return "unknown", "Unavailable"
+        row = self._latest(generation)
+        if row is None:
+            return "not_installed", "No acquisition recorded"
+        state = row.state.value
+        return state, PHASES[state]
+
     def list(self, *, include_preview: bool = False) -> list[RuntimeInstallationView]:
         generations: tuple[Generation, ...] = (
             (*GENERATIONS, "piers") if include_preview else GENERATIONS

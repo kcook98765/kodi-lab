@@ -308,6 +308,9 @@ class Runtime:
     def capacity(self) -> str:
         if shutil.disk_usage(self.root).free < 8 * 1024**3 + 128 * 1024**2:
             raise Refusal("disk_headroom")
+        return self.verified_image()
+
+    def verified_image(self) -> str:
         image = self.image
         try:
             observed = docker("image", "inspect", "--format", "{{.Id}}", image)

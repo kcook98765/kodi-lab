@@ -302,6 +302,16 @@ from kodi_lab.web.admin_views import (
 from kodi_lab.web.credential_vault import vault_router
 from kodi_lab.web.development_targets import development_target_view
 from kodi_lab.web.environment_identity import environment_identity
+from kodi_lab.web.essential import (
+    FIRST_RUN_COOKIE,
+    HOME_VIEW_COOKIE,
+    PREFERENCE_AGE,
+    STARTER_PROMPTS,
+    first_run_open,
+    fresh_presentation,
+    presentation,
+    storage_status,
+)
 from kodi_lab.web.kodi_views import KodiViews
 from kodi_lab.web.managed import managed_router
 from kodi_lab.web.presentation import (
@@ -2323,13 +2333,43 @@ def create_app(
     @app.get("/api/storage-maintenance")
     def storage_maintenance_status(
         _authenticated: AuthenticatedWebSession = Depends(current_session),
+        summary: bool = False,
     ) -> Response:
+        snapshot = storage_inventory.snapshot()
         return JSONResponse(
-            storage_inventory.snapshot(), headers={"Cache-Control": "no-store"}
+            storage_status(snapshot) if summary else snapshot,
+            headers={"Cache-Control": "no-store"},
         )
 
+    @app.post("/kodi/presentation")
+    def change_home_presentation(
+        request: Request,
+        mode: Annotated[Literal["essential", "advanced", "show", "hide"], Form()],
+        generation: Annotated[str, Form(max_length=10)],
+        csrf_token: Annotated[str, Form(max_length=256)],
+        authenticated: AuthenticatedWebSession = Depends(current_session),
+    ) -> Response:
+        _require_same_origin(request)
+        if not context.auth.csrf_matches(authenticated, csrf_token):
+            raise HTTPException(403)
+        if generation not in RELEASES:
+            raise HTTPException(404)
+        is_setup = mode in {"show", "hide"}
+        option = f"view=essential&setup={mode}" if is_setup else f"view={mode}"
+        response = RedirectResponse(f"/kodi?generation={generation}&{option}", 303)
+        response.set_cookie(
+            FIRST_RUN_COOKIE if is_setup else HOME_VIEW_COOKIE,
+            mode,
+            max_age=PREFERENCE_AGE,
+            httponly=True,
+            secure=settings.web_requires_https,
+            samesite="lax",
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
     @app.get("/kodi", response_class=HTMLResponse)
-    def kodi_page(request: Request) -> Response:
+    def kodi_page(request: Request, generation: str = "omega") -> Response:
         from kodi_lab import __version__
         from kodi_lab.web.overview import overview_summary
 
@@ -2337,15 +2377,36 @@ def create_app(
             authenticated = current_session(request)
         except HTTPException:
             return RedirectResponse("/login", status_code=303)
+        if generation not in RELEASES:
+            generation = "omega"
+        fresh_site = fresh_presentation(settings.data_root)
+        mode = presentation(request, fresh_site)
+        inventory = storage_inventory.snapshot()
+        values: dict[str, object] = {
+            "csrf_token": authenticated.csrf_token,
+            "presentation": mode,
+            "generation": generation,
+        }
+        if mode == "essential":
+            values.update(
+                versions=RELEASES,
+                installation=runtime_installations.setup_observation(generation),
+                checklist_open=first_run_open(request, fresh_site),
+                prompts=STARTER_PROMPTS,
+                agent_activity=context.mcp_administration.managed_agent_activity(),
+                storage=storage_status(inventory),
+            )
+        else:
+            values.update(
+                overview=overview_summary(session_factory, kodi_views),
+                storage_warning=inventory["warning"],
+                application_version=__version__,
+            )
         return templates.TemplateResponse(
             request,
-            "kodi.html",
-            {
-                "csrf_token": authenticated.csrf_token,
-                "overview": overview_summary(session_factory, kodi_views),
-                "storage_warning": storage_inventory.snapshot()["warning"],
-                "application_version": __version__,
-            },
+            "kodi-essential.html" if mode == "essential" else "kodi.html",
+            values,
+            headers={"Cache-Control": "no-store"},
         )
 
     @app.get("/kodi/{target_id}", response_class=HTMLResponse)

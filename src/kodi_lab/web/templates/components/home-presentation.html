@@ -1,0 +1,7 @@
+<form class="home-presentation" method="post" action="/kodi/presentation" aria-label="Home presentation">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="generation" value="{{ generation }}">
+  <span>Home view</span>
+  <button name="mode" value="essential"{% if presentation == "essential" %} aria-current="true"{% endif %}>Essential</button>
+  <button name="mode" value="advanced"{% if presentation == "advanced" %} aria-current="true"{% endif %}>Advanced</button>
+</form>

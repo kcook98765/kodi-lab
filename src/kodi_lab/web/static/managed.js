@@ -292,5 +292,9 @@ window.addEventListener("pagehide", () => {
   stopWatching();
   viewStatus.textContent = "";
 });
-void refresh().catch(() => { statusLine.textContent = "Kodi state unavailable."; });
+void refresh().then(() => {
+  if (ready && !watching && new URLSearchParams(window.location.search).get("watch") === "passive") {
+    view.click();
+  }
+}).catch(() => { statusLine.textContent = "Kodi state unavailable."; });
 window.setInterval(() => { if (!busy && !watching) void refresh().catch(() => {}); }, 4500);
