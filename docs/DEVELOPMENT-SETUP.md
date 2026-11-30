@@ -33,6 +33,9 @@ credential when available. Input and lifecycle ownership come from a
 separate managed runtime observation. To review results, use this browser
 session's available recording or request the private export path from the
 issuing agent. A new Web login does not inherit the first login's recording.
+For agent-managed recording, allow the authorized recording commands in
+the external client's policy when you need them. Use the issuing credential
+for private export. [Toolkit recording workflow](https://github.com/kcook98765/kodi-agent-toolkit/blob/main/docs/recording.md)
 
 **Storage & Maintenance** contains the existing policies, quotas and exact
 retirement reviews. Essential summarizes freshness, advisory and recent
