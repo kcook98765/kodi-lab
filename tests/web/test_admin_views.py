@@ -32,6 +32,7 @@ NAVIGATION = [
     "/managed-kodi",
     "/external-kodi",
     "/mcp-clients",
+    "/media-review",
     "/settings",
 ]
 
@@ -67,6 +68,7 @@ def test_unified_navigation_ignores_legacy_cookie(
     [
         "/runtimes",
         "/development",
+        "/media-review",
         "/external-targets",
         "/managed-kodi?generation=nexus",
     ],
