@@ -11,7 +11,7 @@ import shutil
 import sqlite3
 import stat
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
@@ -991,6 +991,19 @@ def _verify_backup(
     return metadata
 
 
+def require_drained_target_control_backup(database: Path) -> None:
+    """Older software could dispatch an approval restored from this backup."""
+    with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
+        live = db.execute(
+            "SELECT 1 FROM production_operation_approvals "
+            "WHERE state IN ('pending','approved') LIMIT 1"
+        ).fetchone()
+    if live is not None:
+        raise HostBootstrapError(
+            "target control transition requires an approval-drained predecessor backup"
+        )
+
+
 def upgrade(root: Path, database_url: str) -> tuple[str, str, str | None]:
     with lifecycle_lock(root):
         current = validate(root, database_url)
@@ -1001,6 +1014,8 @@ def upgrade(root: Path, database_url: str) -> tuple[str, str, str | None]:
         marker = root / ".state.json"
         if current == head and marker.exists():
             return current, head, None
+        if current in {"0001_foundation", "0002_worker_replay"} and current != head:
+            require_drained_target_control_backup(root / DATABASE)
         identifier = backup(root, database_url)
         _verify_backup(root, identifier)
         _write_json(
@@ -1190,6 +1205,10 @@ def restore(
         if receipt.get("backup_id") != identifier:
             raise HostBootstrapError("backup does not match the most recent upgrade")
         metadata = _verify_backup(root, identifier)
+        if metadata["revision"] in {"0001_foundation", "0002_worker_replay"}:
+            require_drained_target_control_backup(
+                root / "backups" / identifier / DATABASE
+            )
         repository_identity = metadata.get("repository_identity")
         repository_root = (
             _repository_root() if repository_identity is not None else None

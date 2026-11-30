@@ -28,11 +28,6 @@
       }
     }
   };
-  root.querySelectorAll("[data-global-block]").forEach((button) => button.addEventListener("click", (event) => run(async () => {
-    const blocked = event.currentTarget.dataset.blocked === "true";
-    if (!confirm(blocked ? "Clear the global deny-only block? This grants no authority." : "Turn remote navigation Off for every production Kodi and block higher-risk mutations?")) return;
-    await request("/api/production-targets/mutation-control", "POST", {blocked: !blocked}); location.reload();
-  })));
   root.querySelectorAll("[data-approval-id]").forEach((card) => card.addEventListener("click", (event) => {
     const button = event.target.closest("button[data-approval-action-kind]"); if (!button) return;
     return run(async () => {
@@ -109,7 +104,7 @@
       if (action === "confirm-native") await request(`/api/production-targets/${id}/confirm-native`, "POST", {confirmed: true, observation_id: observationId});
       if (action === "confirm-designation" && confirm("I confirm this is a production Kodi target and mutations may affect real user state.")) await request(`/api/production-targets/${id}/confirm-designation`, "POST", {confirmed: true, observation_id: observationId, acknowledgement: "I confirm this is a production Kodi target and mutations may affect real user state."});
       if (action === "toggle") await request(`/api/production-targets/${id}/enabled`, "POST", {enabled: button.dataset.enabled !== "true"});
-      if (action === "suspension") await request(`/api/production-targets/${id}/mutation-suspension`, "POST", {suspended: button.dataset.suspended !== "true"});
+      if (action === "suspension") await request(`/api/production-targets/${id}/mutation-suspension`, "POST", {suspended: button.dataset.suspended !== "true", expected_revision: Number(card.dataset.policyRevision)});
       if (action === "retire") {
         if (!confirm(`Permanently retire connection "${card.querySelector("h3").textContent}" (${id}, ${card.dataset.administrativeState})? Credentials and agent grants will be retired; its audit history is retained. Kodi and its profile, add-ons and media will not be changed.`)) return;
         await request(`/api/production-targets/${id}/retire`, "POST", {confirmed: true});

@@ -228,26 +228,27 @@ def test_production_web_flow_is_separate_two_step_and_web_only(
     assert revoked.json()["effective_state"] == "revoked"
 
 
-def test_production_mutation_controls_are_csrf_protected_and_epoch_monotonic(
-    client: TestClient,
-) -> None:
+def test_only_current_target_revision_can_clear_suspension(client: TestClient) -> None:
     csrf = login(client)
-    initial = client.get("/api/production-targets/mutation-control").json()
-    assert initial["production_mutations_blocked"] is True
-    assert initial["policy_epoch"] == 1
-    assert (
-        client.post(
-            "/api/production-targets/mutation-control", json={"blocked": False}
-        ).status_code
-        == 403
-    )
-    cleared = client.post(
-        "/api/production-targets/mutation-control",
-        json={"blocked": False},
-        headers=_headers(csrf),
+    headers = _headers(csrf)
+    created = client.post(
+        "/api/production-targets", json=_registration(), headers=headers
     ).json()
-    assert cleared["production_mutations_blocked"] is False
-    assert cleared["policy_epoch"] == 2
+    old = "/api/production-targets/mutation-control"
+    assert client.post(old, json={"blocked": False}, headers=headers).status_code == 405
+    url = f"/api/production-targets/{created['target_id']}/mutation-suspension"
+    revision = created["production_policy"]["policy_revision"]
+    request = {"suspended": False, "expected_revision": revision}
+    assert client.post(url, json=request).status_code == 403
+    assert (
+        client.post(url, json={"suspended": False}, headers=headers).status_code == 422
+    )
+    cleared = client.post(url, json=request, headers=headers)
+    assert cleared.status_code == 200
+    policy = cleared.json()["production_policy"]
+    assert policy["mutations_suspended"] is False
+    assert policy["remote_navigation_enabled"] is False
+    assert client.post(url, json=request, headers=headers).status_code == 409
 
 
 def test_screenshot_capability_amendment_is_explicit_web_only_and_closed(
@@ -425,7 +426,6 @@ def test_production_approval_queue_and_decisions_are_web_only_and_protected(
         created_at=now,
         expires_at=now + timedelta(minutes=15),
         trust_summary="native 1; bridge 2; policy 3",
-        global_mutations_blocked=False,
         target_mutations_suspended=False,
     )
 
@@ -476,7 +476,7 @@ def test_production_approval_queue_and_decisions_are_web_only_and_protected(
     primary = page.split('<details class="navigation-group"', 1)[0]
     assert f'data-approval-id="{approval_id}"' in primary
     assert 'data-approval-action-kind="approve"' in primary
-    assert "data-global-block" in primary
+    assert "data-global-block" not in primary
     if evidence := os.getenv("KODI_VIEW_BROWSER_EVIDENCE"):
         root = Path(evidence)
         root.mkdir(parents=True, exist_ok=True)

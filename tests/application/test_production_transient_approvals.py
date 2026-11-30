@@ -84,7 +84,7 @@ class _Preflight:
 
 
 def _service(
-    tmp_path: Path,
+    tmp_path: Path, *, database_url: str | None = None, navigation_enabled: bool = False
 ) -> tuple[
     _AuthorityEnvironment,
     UUID,
@@ -93,7 +93,9 @@ def _service(
     _Preflight,
     ProductionTransientApprovalService,
 ]:
-    env = _authority_environment(tmp_path, navigation_enabled=False)
+    env = _authority_environment(
+        tmp_path, navigation_enabled=navigation_enabled, database_url=database_url
+    )
     transient = env.administration.grant_production_transient_control_scope(
         env.client_id,
         env.target_id,
@@ -116,6 +118,14 @@ def _service(
         clock=clock,
     )
     return env, transient.scope_id, clock, remote, preflight, service
+
+
+def _set_policy_suspension(env: _AuthorityEnvironment, *, suspended: bool) -> None:
+    with env.factory.begin() as session:
+        policy = session.get(ExternalProductionPolicyRow, str(env.target_id))
+        assert policy is not None
+        policy.mutations_suspended = suspended
+        policy.policy_revision += 1
 
 
 def _request(
@@ -262,21 +272,14 @@ def test_denial_expiry_and_temporary_reachability_are_terminally_distinct(
         ProductionApprovalError, match="approval_action_confirmation_mismatch"
     ):
         service.approve(denied.approval_id, action=BrowserRemoteAction.STOP)
-    with env.factory.begin() as session:
-        mutation = session.get(ProductionMutationControlRow, 1)
-        assert mutation is not None
-        mutation.production_mutations_blocked = True
-        mutation.policy_epoch += 1
+    _set_policy_suspension(env, suspended=True)
     service.deny(denied.approval_id)
     terminal = _request(service, env, denied_request)
     assert isinstance(terminal, ProductionApprovalTerminalResult)
     assert terminal.state == "denied"
 
-    with env.factory.begin() as session:
-        mutation = session.get(ProductionMutationControlRow, 1)
-        assert mutation is not None
-        mutation.production_mutations_blocked = False
-        mutation.policy_epoch += 1
+    _set_policy_suspension(env, suspended=False)
+    env.acknowledgement.acknowledge(env.target_id)
 
     clock.advance(timedelta(seconds=31))
     retryable_request = uuid4()
@@ -334,13 +337,9 @@ def test_authority_resurrection_and_mutation_epoch_cannot_revive_approval(
     fresh = _request(service, env, fresh_request)
     assert isinstance(fresh, ProductionApprovalRequiredResult)
     service.approve(fresh.approval_id, action=BrowserRemoteAction.PLAY_PAUSE)
-    with env.factory.begin() as session:
-        mutation = session.get(ProductionMutationControlRow, 1)
-        assert mutation is not None
-        mutation.production_mutations_blocked = True
-        mutation.policy_epoch += 1
-        mutation.production_mutations_blocked = False
-        mutation.policy_epoch += 1
+    _set_policy_suspension(env, suspended=True)
+    _set_policy_suspension(env, suspended=False)
+    env.acknowledgement.acknowledge(env.target_id)
     with pytest.raises(ProductionApprovalError, match="mutation_policy_changed"):
         _request(service, env, fresh_request)
     assert service.get(fresh.approval_id).state == "cancelled"
@@ -361,23 +360,28 @@ def test_mutation_policy_transitions_atomically_cancel_live_approvals(
         clock=clock,
     )
 
+    def set_suspension(suspended: bool) -> None:
+        policy = administration.get(env.target_id).production_policy
+        assert policy is not None
+        administration.set_target_mutation_suspension(
+            env.target_id, suspended=suspended, expected_revision=policy.policy_revision
+        )
+
     first = _request(service, env, uuid4())
     assert isinstance(first, ProductionApprovalRequiredResult)
     service.approve(first.approval_id, action=BrowserRemoteAction.PLAY_PAUSE)
-    administration.set_mutation_block(blocked=True)
+    set_suspension(True)
     assert service.get(first.approval_id).state == "cancelled"
-    blocked_epoch = administration.mutation_control().policy_epoch
-
-    administration.set_mutation_block(blocked=False)
-    assert administration.mutation_control().policy_epoch == blocked_epoch + 1
+    set_suspension(False)
     assert service.get(first.approval_id).state == "cancelled"
+    env.acknowledgement.acknowledge(env.target_id)
 
     clock.advance(timedelta(seconds=31))
     second = _request(service, env, uuid4())
     assert isinstance(second, ProductionApprovalRequiredResult)
-    administration.set_target_mutation_suspension(env.target_id, suspended=True)
+    set_suspension(True)
     assert service.get(second.approval_id).state == "cancelled"
-    administration.set_target_mutation_suspension(env.target_id, suspended=False)
+    set_suspension(False)
     assert service.get(second.approval_id).state == "cancelled"
     assert remote.sends == 0
 
@@ -813,11 +817,10 @@ def test_post_commit_crash_leaves_protected_receipt_and_never_redispatches(
     assert remote.calls == 1
 
 
-@pytest.mark.parametrize("veto", ["global", "target"])
 def test_immediate_post_commit_veto_is_definite_and_never_sends(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, veto: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    env, _scope, _clock, remote, _preflight, service = _service(tmp_path / veto)
+    env, _scope, _clock, remote, _preflight, service = _service(tmp_path)
     request_id = uuid4()
     pending = _request(service, env, request_id)
     assert isinstance(pending, ProductionApprovalRequiredResult)
@@ -827,32 +830,16 @@ def test_immediate_post_commit_veto_is_definite_and_never_sends(
         target_id: UUID, action: BrowserRemoteAction, **kwargs: Any
     ) -> Never:
         remote.calls += 1
-        with env.factory.begin() as session:
-            if veto == "global":
-                mutation = session.get(ProductionMutationControlRow, 1)
-                assert mutation is not None
-                mutation.production_mutations_blocked = True
-                mutation.policy_epoch += 1
-            else:
-                policy = session.get(ExternalProductionPolicyRow, str(env.target_id))
-                assert policy is not None
-                policy.mutations_suspended = True
-                policy.policy_revision += 1
+        _set_policy_suspension(env, suspended=True)
         with pytest.raises(ProductionApprovalError, match="mutation_policy_changed"):
             kwargs["before_dispatch"]()
         raise BrowserRemoteError(
-            "production_mutations_blocked"
-            if veto == "global"
-            else "production_target_mutations_suspended",
+            "production_target_mutations_suspended",
             "injected immediate veto",
         )
 
     monkeypatch.setattr(remote, "invoke", veto_before_send)
-    expected = (
-        "production_mutations_blocked"
-        if veto == "global"
-        else "production_target_mutations_suspended"
-    )
+    expected = "production_target_mutations_suspended"
     with pytest.raises(ProductionApprovalError, match=expected):
         _request(service, env, request_id)
     with env.factory() as session:

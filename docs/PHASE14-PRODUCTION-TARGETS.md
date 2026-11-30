@@ -1,5 +1,9 @@
 # Phase 14 — External Production Targets
 
+> Historical record. Use the current [production controls and upgrade
+> procedure](PRODUCTION-OPERATIONS.md#upgrade-from-the-former-global-production-block)
+> for an installation with target-specific controls.
+
 ## Slice 1 through Slice 4B status and scope
 
 **Slices 1, 2, 3, 4A and 4B: COMPLETE. Phase 14: PARTIAL.** Slice 1

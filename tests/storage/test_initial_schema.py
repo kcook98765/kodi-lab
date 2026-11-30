@@ -16,7 +16,7 @@ from tests.migration_support import migration_config
 from tests.schema_manifest import schema_manifest
 
 BASELINE = "0001_foundation"
-HEAD = "0002_worker_replay"
+HEAD = "0003_target_control"
 
 
 def test_fresh_contract_and_safe_reinitialization(

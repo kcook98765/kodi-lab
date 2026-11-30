@@ -99,7 +99,7 @@ def test_navigation_preference_is_authenticated_csrf_checked_and_production_only
     )
     assert (
         "Emergency Block: stop navigation and higher-risk mutations"
-        in client.get("/production-targets").text
+        not in client.get("/production-targets").text
     )
 
 
@@ -143,13 +143,12 @@ def test_verified_navigation_api_saves_reload_and_rejects_stale_revision(
     assert off.json()["revision"] > on.json()["revision"]
 
 
-@pytest.mark.parametrize("block", ["global", "target"])
 def test_navigation_api_explains_active_blocks_and_rejects_on(
-    client: TestClient, tmp_path: Path, block: str
+    client: TestClient, tmp_path: Path
 ) -> None:
     from tests.application.test_production_navigation_opt_in import (
-        _block_code,
-        _set_block,
+        SUSPENDED,
+        _set_suspension,
     )
 
     env = _authority_environment(
@@ -164,16 +163,16 @@ def test_navigation_api_explains_active_blocks_and_rejects_on(
     csrf = login(client)
     headers = {**ORIGIN, "X-Kodi-Lab-CSRF": csrf}
     url = f"/api/production-targets/{env.target_id}/navigation-preference"
-    _set_block(env, block)
+    _set_suspension(env)
     before = client.get(url).json()
-    assert before["blocked_reason"] == _block_code(block)
+    assert before["blocked_reason"] == SUSPENDED
     response = client.put(
         url,
         headers=headers,
         json={"enabled": True, "expected_revision": before["revision"]},
     )
     assert response.status_code == 409
-    assert response.json()["error"]["code"] == _block_code(block)
+    assert response.json()["error"]["code"] == SUSPENDED
     assert client.get(url).json() == before
     off = client.put(
         url,

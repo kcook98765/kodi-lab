@@ -693,15 +693,11 @@ def test_existing_on_navigation_preference_survives_without_promoting_old_action
         ProductionNavigationPreferenceService,
         require_navigation_preference,
     )
-    from kodi_lab.storage.models import ProductionMutationControlRow
 
     e = updated
     # Simulate an already deliberately configured navigable fixture, never a
     # live production target. Adoption must not edit these existing choices.
     with e.factory.begin() as session:
-        mutation = session.get(ProductionMutationControlRow, 1)
-        mutation.production_mutations_blocked = False
-        mutation.policy_epoch += 1
         policy = session.get(ExternalProductionPolicyRow, str(e.target))
         policy.mutations_suspended = False
         advance_production_policy(policy, now=datetime.now(UTC))

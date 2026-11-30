@@ -576,3 +576,60 @@ def test_native_probe_supports_closed_kodi_compatibility_lines(
         frozenset({"target_inspect"}),
     )
     assert result.kodi_version == canonical
+
+
+@pytest.mark.parametrize(
+    "denial", ["production_target_mutations_suspended", "authentication_failed"]
+)
+def test_production_playback_rechecks_authority_after_player_lookup(
+    denial: str,
+) -> None:
+    looked_up = False
+    action_calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal looked_up
+        document = json.loads(request.content)
+        method = document["method"]
+        if method == "JSONRPC.Ping":
+            result: object = "pong"
+        elif method == "JSONRPC.Version":
+            result = {"version": {"major": 13, "minor": 0, "patch": 0}}
+        elif method == "Application.GetProperties":
+            result = {
+                "name": "Kodi",
+                "version": {"major": 21, "minor": 3, "tag": "stable"},
+            }
+        elif method == "JSONRPC.Introspect":
+            requested = document["params"]["filter"]["id"]
+            result = {"methods": {requested: {"type": "method"}}}
+        elif method == "Player.GetActivePlayers":
+            looked_up = True
+            result = [{"playerid": 1, "type": "video"}]
+        else:
+            action_calls.append(method)
+            result = {"speed": 1}
+        return httpx.Response(
+            200,
+            json={"jsonrpc": "2.0", "id": document["id"], "result": result},
+        )
+
+    def reauthorize() -> None:
+        if looked_up:
+            raise ExternalProbeError(denial)
+
+    adapter = NativeExternalKodiAdapter(
+        ValidatedExternalEndpoint(
+            ExternalProtocolKind.JSONRPC_HTTP, "192.168.1.9", 8080
+        ),
+        None,
+        transport=httpx.MockTransport(handler),
+    )
+    with pytest.raises(ExternalProbeError, match=denial):
+        adapter.dispatch_production(
+            BrowserRemoteAction.PLAY_PAUSE,
+            UUID("14000000-0000-4000-8000-000000000006"),
+            validate_identity=lambda _result: None,
+            before_dispatch=reauthorize,
+        )
+    assert looked_up and not action_calls

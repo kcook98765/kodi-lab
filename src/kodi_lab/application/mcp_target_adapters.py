@@ -830,7 +830,6 @@ class KodiTargetAdapterService:
                 "production_authority_changed",
                 "remote_navigation_disabled",
                 "navigation_connection_changed",
-                "production_mutations_blocked",
                 "production_target_mutations_suspended",
                 "target_not_found_or_not_authorized",
                 "target_unreachable",

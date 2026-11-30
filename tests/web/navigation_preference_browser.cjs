@@ -19,8 +19,7 @@ const evidence = process.env.KODI_NAVIGATION_UI_EVIDENCE;
       assert.equal(url.origin, origin, 'All network traffic stays in this fixture');
       const id = url.pathname.split('/')[3];
       if (url.pathname.endsWith('/navigation-preference')) {
-        const veto = failure === 'global' ? 'production_mutations_blocked'
-          : failure === 'target' ? 'production_target_mutations_suspended' : null;
+        const veto = failure === 'target' ? 'production_target_mutations_suspended' : null;
         if (failure === 'load' || (failure === 'save' && req.method() === 'PUT')) return route.fulfill({status: 503, json: {}});
         if (req.method() === 'PUT') {
           assert(req.headers()['x-kodi-lab-csrf']);
@@ -102,10 +101,10 @@ const evidence = process.env.KODI_NAVIGATION_UI_EVIDENCE;
       assert.notEqual(await page.locator('[data-navigation-status]').innerText(), `Remote navigation ${enabled ? 'Off' : 'On'}.`);
       failure = null;
     }
-    for (const mode of ['global', 'target']) {
+    for (const mode of ['target']) {
       failure = mode;
       select = await open(fixture.second);
-      const reason = mode === 'global' ? 'global emergency block' : 'target mutation suspension';
+      const reason = 'target mutation suspension';
       const status = page.locator('[data-navigation-status]');
       assert((await status.textContent()).includes(reason));
       await select.selectOption('true');

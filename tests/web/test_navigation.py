@@ -196,6 +196,6 @@ def test_navigation_landing_priorities_and_unique_destinations(
     assert "Access &amp; Security" in settings
     assert "Managed Kodi Maintenance" in settings
     assert "Repositories &amp; Historical Records" in settings
-    assert settings.index(
-        'href="/production-targets#global-mutation-control"'
-    ) < settings.index('<details class="navigation-group">')
+    assert settings.index('href="/production-targets"') < settings.index(
+        '<details class="navigation-group">'
+    )

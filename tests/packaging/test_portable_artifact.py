@@ -94,6 +94,7 @@ def test_wheel_contains_current_web_migrations_and_cli(built_wheel: Path) -> Non
             == {
                 "0001_foundation.py",
                 "0002_worker_replay.py",
+                "0003_target_control.py",
             }
         )
         for kind in ("templates", "static"):

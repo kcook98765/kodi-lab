@@ -1,5 +1,9 @@
 # Phase 14 production validation runbook
 
+> Historical record. Use the current [production controls and upgrade
+> procedure](PRODUCTION-OPERATIONS.md#upgrade-from-the-former-global-production-block)
+> for an installation with target-specific controls.
+
 Status: prepared, **not executed**. Every stage requires later explicit live-
 validation authorization. Do not contact a production/LAN target while merely
 reviewing or preparing this runbook. Do not inject failures on production.
