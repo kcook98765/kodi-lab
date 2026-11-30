@@ -24,7 +24,8 @@ def test_guided_setup_uses_recipe_names_without_mutation(
     assert '<h2 id="managed-setup-heading">Install Kodi files</h2>' in page
     assert "Guided managed Kodi setup" not in page
     assert 'href="/managed-kodi">Managed Kodi</a>' in page
-    assert "Prepare its working profile, then start Kodi." in page
+    assert "For manual use, prepare its working profile, then start Kodi." in page
+    assert "An authorized agent can prepare and start the profile" in page
     assert "It does not start your managed Kodi or grant an agent access." in page
     assert 'href="/mcp-clients">Agents</a>' in page
     assert "grant Trusted Managed Lab" in page
