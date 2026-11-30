@@ -412,7 +412,7 @@ dd { margin: 0; }
 .essential-heading h1 { margin: 0; }
 .essential-readiness { font-weight: 650; }
 .essential-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
-.essential-grid .essential-checklist { margin-block-start: 0; }
+.essential-grid > .kodi-panel { margin-block: 0; }
 .essential-grid p { margin-block: .55rem; }
 .essential-runtime { border-block-start: 3px solid var(--admin-link); }
 .essential-grid .managed-versions a { padding: .45rem; border-radius: .25rem; }
