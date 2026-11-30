@@ -26,7 +26,8 @@ def test_fresh_contract_and_safe_reinitialization(
     config = migration_config(database)
     graph = ScriptDirectory.from_config(config)
     assert [(r.revision, r.down_revision) for r in graph.walk_revisions()] == [
-        (HEAD, BASELINE),
+        (HEAD, "0002_worker_replay"),
+        ("0002_worker_replay", BASELINE),
         (BASELINE, None),
     ]
     command.upgrade(config, BASELINE)

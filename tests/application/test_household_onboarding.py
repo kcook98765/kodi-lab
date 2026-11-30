@@ -805,12 +805,14 @@ def test_original_consent_endpoint_race_rejected_before_bootstrap(
                 ).result(timeout=5)
             else:
                 pool.submit(
-                    env.targets.set_target_mutation_suspension,
+                    _suspend,
+                    env,
                     target_id,
                     suspended=False,
                 ).result(timeout=5)
                 pool.submit(
-                    env.targets.set_target_mutation_suspension,
+                    _suspend,
+                    env,
                     target_id,
                     suspended=True,
                 ).result(timeout=5)
