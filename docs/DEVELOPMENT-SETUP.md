@@ -13,6 +13,34 @@ static checks and portable skills when you add a Kodi Lab connection later.
 | External Kodi integration | Your Kodi device, an accessible Lab connection, registered target, Bridge pairing, and separate per-target grants for an agent. External development also needs the bound source/workspace. | Inspect the explicitly granted device or use authorized external operations. | Device, Bridge and grant determine capability. Managed lifecycle and snapshots apply to Lab-managed profiles. Production and development use distinct target policies. | Toolkit guidance or manual device interaction. [External setup](LINUX-V1-INSTALL.md#install-and-pair-a-remote-kodi-bridge) |
 | Media and publication | Local media and Python. Use FFmpeg/ffprobe for video composition and optional Pillow for screenshot/image processing or publication packages. Capture inside Lab only if you want to use its managed display. | Compose and review privately, then prepare checksummed packages or forum text when requested. | Linux is the reference for media and owner upload tooling. The composer accepts bounded silent H.264 MP4s. Actual platform publication needs separate approval and account setup. | Managed capture, captions, mock publication receipts, owner-run upload. [Toolkit media guide](https://github.com/kcook98765/kodi-agent-toolkit/blob/main/docs/recording.md) |
 
+## First use in the Web interface
+
+After signing in to a fresh site, the **Essential** home offers a short,
+dismissible checklist. Acquire one reviewed runtime, review the existing
+maintenance settings and choose a starter prompt if you want to use an agent.
+If you are driving Kodi yourself, open **Managed Kodi** and prepare its
+working profile once. An authorized agent can prepare and start Kodi as part
+of its ordinary work.
+
+**Home view** is a browser preference. Existing sites and sites without
+a supported initialization marker default to **Advanced**. Both home views
+lead to the same Managed Kodi, Agents, storage, repository, recovery and
+direct administration routes. Mode changes grant no authority.
+
+A credential can be issued before the client successfully authenticates.
+The home page reports the last verified authentication of a current
+credential when available. Input and lifecycle ownership come from a
+separate managed runtime observation. To review results, use this browser
+session's available recording or request the private export path from the
+issuing agent. A new Web login does not inherit the first login's recording.
+
+**Storage & Maintenance** contains the existing policies, quotas and exact
+retirement reviews. Essential summarizes freshness, advisory and recent
+verified automatic feed cleanup. Start, package publication and recording
+each check the capacity they need. Kodi Lab completes its own verified
+operation cleanup. Ask the administrator to review protected or unclassified
+storage if space is still insufficient.
+
 ## When someone needs to act
 
 | When | Who acts |
