@@ -412,14 +412,7 @@ dd { margin: 0; }
 .essential-heading h1 { margin: 0; }
 .essential-readiness { font-weight: 650; }
 .essential-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
-@media (min-width: 701px) {
-  .essential-setup-grid { grid-template-areas: "runtime agent" "checklist storage" "results ."; }
-  .essential-setup-grid .essential-runtime { grid-area: runtime; }
-  .essential-setup-grid .essential-checklist { grid-area: checklist; margin-block-start: 0; }
-  .essential-setup-grid [aria-labelledby="essential-agent"] { grid-area: agent; }
-  .essential-setup-grid [aria-labelledby="essential-storage"] { grid-area: storage; }
-  .essential-setup-grid [aria-labelledby="essential-results"] { grid-area: results; }
-}
+.essential-grid .essential-checklist { margin-block-start: 0; }
 .essential-grid p { margin-block: .55rem; }
 .essential-runtime { border-block-start: 3px solid var(--admin-link); }
 .essential-grid .managed-versions a { padding: .45rem; border-radius: .25rem; }
