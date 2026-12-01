@@ -1987,7 +1987,7 @@ def create_app(
         request: Request,
         operation: Annotated[str, Form(max_length=12)],
         pack: Annotated[str, Form(max_length=64)],
-        manifest_sha256: Annotated[str, Form(max_length=64)],
+        manifest_sha256: Annotated[str, Form(max_length=64)] = "",
         generation: Annotated[str, Form(max_length=8)] = "",
         csrf_token: Annotated[str, Form(max_length=256)] = "",
         authenticated: AuthenticatedWebSession = Depends(current_session),
@@ -1995,10 +1995,12 @@ def create_app(
         _require_same_origin(request)
         if not context.auth.csrf_matches(authenticated, csrf_token):
             raise HTTPException(403)
-        if operation not in {"select", "remove"}:
+        if operation not in {"select", "remove", "setup"}:
             raise HTTPException(400)
-        arguments = {"pack": pack, "manifest_sha256": manifest_sha256}
-        if operation == "select":
+        arguments = {"pack": pack}
+        if operation != "setup":
+            arguments["manifest_sha256"] = manifest_sha256
+        if operation in {"select", "setup"}:
             arguments["generation"] = generation
         try:
             managed.request("admin", f"sample_media_{operation}", arguments)
@@ -2016,6 +2018,8 @@ def create_app(
                     "Release agent ownership or finish the repository test."
                 ),
                 "managed_recovery_required": "Finish the managed recovery first.",
+                "sample_pack_storage_limit": "Too little free space for this pack.",
+                "sample_pack_generation_failed": "The pack could not be generated.",
             }.get(
                 str(error),
                 "The pack operation could not be confirmed. Review the inventory.",

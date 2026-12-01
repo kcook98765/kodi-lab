@@ -14,7 +14,6 @@
   {% include "matrix-legacy-notice.html" %}
   {% endif %}
   <p id="managed-status" role="status">Checking Kodi…</p>
-  <p id="managed-sample-library" hidden></p>
   <div class="managed-controls">
     <div class="actions">
       <button type="button" data-action="managed_prepare">Prepare profile</button>
@@ -38,6 +37,33 @@
     <p class="secondary">This runtime uses the standard 640×360 display.</p>
     {% endif %}
   </div>
+
+  <section class="managed-section" aria-labelledby="managed-sample-heading">
+    <h3 id="managed-sample-heading">Sample library</h3>
+    <p id="managed-sample-library" role="status">Checking sample library…</p>
+    <div class="managed-field">
+      <label for="managed-sample-choice">Working profile library</label>
+      <select id="managed-sample-choice">
+        <option value="none">None</option>
+        <option value="small-3">Realistic Small</option>
+        <option value="small-3-offline">Offline test library</option>
+      </select>
+      <button id="managed-sample-setup" type="button" disabled>Set up library</button>
+      <button id="managed-sample-check" type="button" disabled>Check library</button>
+    </div>
+    <p class="secondary">First setup generates synthetic clips on this site. A new selection requires a prepared, stopped working profile. Save a snapshot before resetting a profile you want to keep.</p>
+    <p id="managed-sample-feedback" role="status"></p>
+    <details>
+      <summary>Finish setup in Kodi</summary>
+      <ol>
+        <li>For Realistic Small, allow network access below for the scan. Start Kodi and open View, then Take Control. An authorized agent can do the native steps instead.</li>
+        <li>Open <strong>Videos → Files</strong>. On each Kodi Lab source, choose <strong>Set content</strong>. Choose Movies with separate movie folders for Movies and TV shows for TV. Use the native providers for Realistic Small or <strong>Local information only</strong> for the offline library.</li>
+        <li>Scan the two Kodi Lab sources. Browse the library to load artwork. Use Check library to verify population and representative cached art.</li>
+        <li>When the online work finishes, stop Kodi, turn network access off, and start it again to use the cached library offline.</li>
+      </ol>
+    </details>
+    <p><a href="/storage-maintenance#sample-media">Additional sizes and storage</a></p>
+  </section>
 
   <section class="managed-section" aria-labelledby="managed-view-heading">
     <h3 id="managed-view-heading">Kodi screen</h3>

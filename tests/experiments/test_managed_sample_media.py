@@ -8,7 +8,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from kodi_lab.managed import sample_media_admin
+from kodi_lab.managed import sample_media_admin, sample_recipes
 from kodi_lab.managed.controller import Controller
 from kodi_lab.managed.protocol import Refusal
 from kodi_lab.managed.sample_media import (
@@ -145,3 +145,71 @@ def test_admin_removal_preserves_working_and_snapshot_references(
         == "removed"
     )
     assert store.inventory() == []
+
+
+@pytest.mark.parametrize("name", tuple(sample_recipes.RECIPES))
+def test_builtin_recipes_keep_counts_and_one_generated_clip(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    recipe = sample_recipes.RECIPES[name]
+    monkeypatch.setattr(
+        sample_recipes, "encode_clip", lambda path, **_kw: path.write_bytes(b"clip")
+    )
+    target = tmp_path / name
+    sample_recipes.generate_library(target, recipe)
+    found = list(target.rglob("*.mp4"))
+    assert (
+        sum(path.is_relative_to(target / "Movies") for path in found) == recipe.movies
+    )
+    assert len(found) == recipe.movies + recipe.episodes
+    assert len({path.stat().st_ino for path in found}) == 1
+    assert bool(list(target.rglob("*.nfo"))) is recipe.offline
+    if not recipe.offline:
+        assert all("{tmdb=" in path.relative_to(target).parts[1] for path in found)
+
+
+def test_builtin_selection_reuses_pack_and_preserves_existing_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controller = Controller(tmp_path)
+    runtime = controller.omega
+    slot = "a" * 32
+    runtime.pointer.write_text(slot)
+    monkeypatch.setattr(runtime, "require_stopped", lambda: None)
+    monkeypatch.setattr(runtime, "require_volume", lambda _slot: None)
+    creates = []
+
+    def encode(path: Path, **_kw: bool) -> None:
+        creates.append(path)
+        path.write_bytes(b"clip")
+
+    monkeypatch.setattr(sample_recipes, "encode_clip", encode)
+    args = {"generation": "omega", "pack": "small-3"}
+    result = sample_media_admin.request(controller, "sample_media_setup", args)
+    assert result["pack"] == "small-3"
+    assert sample_media_admin.request(controller, "sample_media_setup", args) == result
+    assert len(creates) == 1
+    for alternative in ("none", "small-3-offline"):
+        with pytest.raises(Refusal, match="sample_pack_profile_reset_required"):
+            sample_media_admin.request(
+                controller, "sample_media_setup", args | {"pack": alternative}
+            )
+    assert (
+        read_reference(runtime.root, slot) == controller.sample_media.get("small-3")[1]
+    )
+
+
+def test_interrupted_generation_leaves_no_registered_pack_or_staging(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = SampleMedia(tmp_path)
+    recipe = sample_recipes.RECIPES["small-3"]
+
+    def interrupted(path: Path, **_kw: bool) -> None:
+        path.write_bytes(b"partial")
+        raise OSError("test interruption")
+
+    monkeypatch.setattr(sample_recipes, "encode_clip", interrupted)
+    with pytest.raises(Refusal, match="sample_pack_generation_failed"):
+        sample_media_admin.materialize(store, recipe)
+    assert not list(store.root.iterdir())

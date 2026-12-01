@@ -28,7 +28,13 @@ MAX_PACKS = 16
 MANIFEST_BYTES = 1024**2
 PACK_ID = r"(?:small|medium|large)-[1-9][0-9]{0,3}(?:-offline)?"
 DIGEST = r"[0-9a-f]{64}"
-OPERATIONS = {"sample_media_inventory", "sample_media_select", "sample_media_remove"}
+OPERATIONS = {
+    "sample_media_inventory",
+    "sample_media_select",
+    "sample_media_remove",
+    "sample_media_setup",
+    "sample_media_check",
+}
 
 
 class Reference(BaseModel):
@@ -133,6 +139,55 @@ def parse_manifest(data: bytes) -> Manifest:
     except ValidationError:
         pass
     raise Refusal("invalid_sample_pack_manifest")
+
+
+def seal_pack(root: Path, pack: str, revision: str, output: Path) -> str:
+    """Seal a local media layout using the same manifest accepted by import."""
+    assets = []
+    for section in ("Movies", "TV"):
+        directory = root / section
+        if directory.is_symlink() or not directory.is_dir():
+            raise ValueError("Expected local Movies and TV directories")
+        for path in sorted(directory.rglob("*")):
+            if path.is_symlink() or not (path.is_file() or path.is_dir()):
+                raise ValueError(
+                    "Sample pack entries must be regular files or directories"
+                )
+            if path.is_dir():
+                continue
+            with path.open("rb") as stream:
+                sha = hashlib.file_digest(stream, "sha256").hexdigest()
+            assets.append(
+                {
+                    "path": path.relative_to(root).as_posix(),
+                    "bytes": path.stat().st_size,
+                    "sha256": sha,
+                }
+            )
+    manifest = Manifest.model_validate(
+        {
+            "schema_version": 1,
+            "id": pack,
+            "source_revision": revision,
+            "variant": "offline" if pack.endswith("-offline") else "online",
+            "files": assets,
+        }
+    )
+    if output.resolve().is_relative_to(root):
+        raise ValueError("Write the package outside the original sample media tree")
+    archive = ZipFile(output, "x", compression=ZIP_STORED)
+    try:
+        with archive:
+            archive.writestr(
+                MANIFEST, manifest.model_dump_json(), compress_type=ZIP_DEFLATED
+            )
+            for row in manifest.files:
+                archive.write(root / row.path, row.path)
+    except BaseException:
+        output.unlink(missing_ok=True)
+        raise
+    with output.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def _read_document(path: Path, limit: int) -> bytes:
