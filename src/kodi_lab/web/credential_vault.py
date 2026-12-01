@@ -15,7 +15,12 @@ from kodi_lab.auth.service import AuthenticatedWebSession, WebAuthenticationServ
 from kodi_lab.config import Settings
 from kodi_lab.managed import RELEASES
 from kodi_lab.managed.broker import BrokerClient
-from kodi_lab.managed.credential_vault import ADMIN_OPERATIONS, DESTINATION
+from kodi_lab.managed.credential_vault import (
+    ADMIN_DESTINATION_OPERATIONS,
+    ADMIN_OPERATIONS,
+    DESTINATION,
+    DESTINATIONS,
+)
 from kodi_lab.managed.protocol import Document, Refusal
 
 BODY_LIMIT = 4096
@@ -108,7 +113,7 @@ def vault_router(
                 "review": review,
                 "clients": choices,
                 "generations": RELEASES,
-                "destination": DESTINATION,
+                "destinations": DESTINATIONS,
             },
             status_code=409 if error else 200,
             headers={"Cache-Control": "no-store"},
@@ -133,6 +138,8 @@ def vault_router(
         if not auth.csrf_matches(authenticated, fields.pop("csrf_token", None)):
             raise HTTPException(403)
         name = "vault_" + fields.pop("operation", "")
+        if name in ADMIN_DESTINATION_OPERATIONS:
+            fields.setdefault("setting", DESTINATION[1])
         if name in {"vault_grant", "vault_review"}:
             choice = fields.pop("consumer", "")
             client_id, separator, credential_id = choice.partition("/")

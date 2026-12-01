@@ -11,12 +11,19 @@ import pytest
 
 from kodi_lab.managed.broker import Broker
 from kodi_lab.managed.controller import Controller
-from kodi_lab.managed.credential_vault import DESTINATION, Vault
+from kodi_lab.managed.credential_vault import (
+    DESTINATION,
+    TMDB_DESTINATION,
+    Vault,
+    native_setting,
+)
 from kodi_lab.managed.protocol import Document, Refusal
 
 SENTINEL = "test-omdb-sentinel+1"
+TMDB_SENTINEL = "test-tmdb-sentinel+2"
 ALIAS = "ratings-test"
 ADDON, SETTING = DESTINATION
+TMDB_SETTING = TMDB_DESTINATION[1]
 
 
 @pytest.fixture
@@ -32,7 +39,8 @@ def managed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Controller
     resources = profile / "addons" / ADDON / "resources"
     resources.mkdir(parents=True)
     (resources / "settings.xml").write_text(
-        f'<settings><setting type="string" id="{SETTING}" /></settings>'
+        f'<settings><setting type="string" id="{SETTING}" />'
+        f'<setting type="string" id="{TMDB_SETTING}" /></settings>'
     )
     (profile / "temp").mkdir()
     (profile / "temp/kodi.log").write_text(f"native observation {SENTINEL}")
@@ -43,11 +51,15 @@ def managed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Controller
 
     def signed(operation: str, payload: dict[str, str]) -> Document:
         assert operation == "managed_v2_setting"
-        assert (payload["addon"], payload["key"]) == DESTINATION
+        assert (payload["addon"], payload["key"]) in {DESTINATION, TMDB_DESTINATION}
         path = target.profile() / "userdata" / "addon_data" / ADDON / "settings.xml"
         path.parent.mkdir(parents=True, exist_ok=True)
-        settings = ET.Element("settings")
-        ET.SubElement(settings, "setting", id=SETTING).text = payload["value"]
+        settings = ET.parse(path).getroot() if path.exists() else ET.Element("settings")
+        key = payload["key"]
+        row = settings.find(f"setting[@id='{key}']")
+        if row is None:
+            row = ET.SubElement(settings, "setting", id=key)
+        row.text = payload["value"]
         ET.ElementTree(settings).write(path)
         return {"state": "verified"}
 
@@ -62,6 +74,7 @@ def broker(ctl: Controller, actor: str, operation: str, **args: str) -> Document
     response = reply["result"]
     assert isinstance(response, dict)
     assert SENTINEL not in json.dumps(response)
+    assert TMDB_SENTINEL not in json.dumps(response)
     return response
 
 
@@ -163,7 +176,9 @@ def test_alias_application_is_exact_and_consumes_one_use(
     with pytest.raises(Refusal, match="credential_not_authorized"):
         apply(ctl, actor, credential, alias="missing")
     with pytest.raises(Refusal, match="credential_setting_unsupported"):
-        apply(ctl, actor, credential, setting="tmdb_api_key")
+        apply(ctl, actor, credential, setting="fanarttv_api_key")
+    with pytest.raises(Refusal, match="credential_not_authorized"):
+        apply(ctl, actor, credential, setting=TMDB_SETTING)
     with pytest.raises(Refusal, match="managed_generation_unavailable"):
         apply(ctl, actor, credential, generation="nexus")
     with pytest.raises(Refusal, match="managed_acquire_required"):
@@ -184,6 +199,86 @@ def test_alias_application_is_exact_and_consumes_one_use(
         == "verified"
     )
     assert "withheld" in call(ctl, "admin", "managed_logs")["text"]
+
+
+def test_tmdb_grant_cannot_be_reused_for_omdb_and_clear_is_exact(
+    managed: tuple[Controller, str],
+) -> None:
+    ctl, actor = managed
+    credential = str(uuid4())
+    call(ctl, "admin", "vault_add", alias=ALIAS, service="OMDb API", secret=SENTINEL)
+    approve(ctl, actor, credential)
+    call(
+        ctl,
+        "admin",
+        "vault_add",
+        alias="tmdb-dev",
+        service="TMDb",
+        secret=TMDB_SENTINEL,
+    )
+    scope = dict(
+        alias="tmdb-dev",
+        setting=TMDB_SETTING,
+        generation="omega",
+        client=actor,
+        credential=credential,
+        authority="1",
+        mode="once",
+    )
+    with pytest.raises(Refusal, match="credential_provider_mismatch"):
+        call(ctl, "admin", "vault_review", **(scope | {"alias": ALIAS}))
+    review = call(ctl, "admin", "vault_review", **scope)["review"]
+    with pytest.raises(Refusal, match="credential_review_stale"):
+        call(
+            ctl, "admin", "vault_grant", **(scope | {"setting": SETTING}), review=review
+        )
+    call(ctl, "admin", "vault_grant", **scope, review=review)
+    listed = call(
+        ctl, actor, "managed_credential_list", credential=credential, authority="1"
+    )["credentials"]
+    assert {(row["alias"], row["setting"]) for row in listed} == {
+        (ALIAS, SETTING),
+        ("tmdb-dev", TMDB_SETTING),
+    }
+    call(ctl, actor, "managed_acquire")
+    with pytest.raises(Refusal, match="credential_not_authorized"):
+        apply(ctl, actor, credential, alias="tmdb-dev")
+    assert apply(ctl, actor, credential)["state"] == "verified"
+    assert (
+        apply(ctl, actor, credential, alias="tmdb-dev", setting=TMDB_SETTING)["state"]
+        == "verified"
+    )
+    with pytest.raises(Refusal, match="credential_not_authorized"):
+        apply(ctl, actor, credential, alias="tmdb-dev", setting=TMDB_SETTING)
+    with pytest.raises(Refusal, match="credential_setting_requires_vault_or_manual"):
+        call(
+            ctl, actor, "addon_setting", addon=ADDON, key=TMDB_SETTING, value="ordinary"
+        )
+    assert not ctl.omega.network_access()
+    profile = ctl.omega.profile()
+    assert native_setting(profile, ADDON, TMDB_SETTING) == TMDB_SENTINEL
+    call(ctl, actor, "managed_release")
+    assert (
+        call(
+            ctl, "admin", "vault_clear_native", generation="omega", setting=TMDB_SETTING
+        )["state"]
+        == "verified"
+    )
+    assert native_setting(profile, ADDON, TMDB_SETTING) == ""
+    assert native_setting(profile, ADDON, SETTING) == SENTINEL
+
+
+def test_existing_omdb_destination_accepts_a_legacy_tmdb_service_label(
+    managed: tuple[Controller, str],
+) -> None:
+    ctl, actor = managed
+    credential = str(uuid4())
+    call(ctl, "admin", "vault_add", alias=ALIAS, service="TMDb", secret=SENTINEL)
+    approve(ctl, actor, credential)
+    call(ctl, actor, "managed_acquire")
+    assert apply(ctl, actor, credential)["state"] == "verified"
+    with pytest.raises(Refusal, match="credential_not_authorized"):
+        apply(ctl, actor, credential, setting=TMDB_SETTING)
 
 
 def test_scope_changes_replacement_and_interruption(

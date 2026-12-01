@@ -22,6 +22,8 @@ from .protocol import Document, Refusal
 from .runtime import atomic, sync_dir
 
 DESTINATION = ("script.skin.info.service", "omdb_api_key")
+TMDB_DESTINATION = (DESTINATION[0], "tmdb_api_key")
+DESTINATIONS = {DESTINATION: "OMDb", TMDB_DESTINATION: "TMDb"}
 KNOWN_SECRETS = {
     DESTINATION[0]: frozenset(
         {DESTINATION[1], "tmdb_api_key", "fanarttv_api_key", "mdblist_api_key"}
@@ -50,6 +52,7 @@ ADMIN_OPERATIONS = {
     "vault_review": (
         "alias",
         "generation",
+        "setting",
         "client",
         "credential",
         "authority",
@@ -58,14 +61,18 @@ ADMIN_OPERATIONS = {
     "vault_grant": (
         "alias",
         "generation",
+        "setting",
         "client",
         "credential",
         "authority",
         "mode",
         "review",
     ),
-    "vault_clear_native": ("generation",),
+    "vault_clear_native": ("generation", "setting"),
 }
+ADMIN_DESTINATION_OPERATIONS = frozenset(
+    {"vault_review", "vault_grant", "vault_clear_native"}
+)
 AGENT_OPERATIONS = frozenset({"managed_credential_list", "managed_credential_apply"})
 
 

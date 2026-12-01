@@ -23,8 +23,11 @@ Helper 5.4.16. Aura’s Skin Info Service ratings route uses
 implements `tmdb_api_key` (also requires its custom-key toggle) and
 `fanarttv_api_key`. TMDb Helper has distinct `omdb_apikey` and
 `fanarttv_clientkey` settings with separate access controls. Start automated
-application with Skin Info Service OMDb only. The other settings remain native
-manual workflows pending consumer-specific qualification.
+application with the exact Skin Info Service OMDb and TMDb destinations.
+Choose `script.skin.info.service` / `omdb_api_key` for OMDb or
+`script.skin.info.service` / `tmdb_api_key` for TMDb. Keep the add-on's
+**Use custom TMDb API key** option under native owner control.
+Other settings remain native manual workflows pending separate qualification.
 
 The broker stores a bounded installation-wide document under a mode-0700
 managed state directory. AES-256-GCM authenticates and encrypts the document
@@ -90,7 +93,10 @@ trusted HTTPS Web origin and verify the browser’s certificate. The ordinary
 LAN Web page provides instructions and disables entry.
 
 Choose an alias such as `omdb-development`, enter `OMDb` as the service and
-enter a separate development key. Start the intended managed profile with the
+enter a separate development key. Earlier OMDb entries may have a custom
+service label and can still be reviewed for their original destination.
+Use the service label `TMDb` for the TMDb destination.
+Start the intended managed profile with the
 reviewed Aura and Skin Info Service installed. Review the destination for the
 trusted agent’s current MCP credential, then confirm the approval. Use one use
 for a first test. The review expires after five minutes. Approvals are bound
@@ -119,6 +125,9 @@ For real movie ratings, enable Skin Info Service's OMDb ratings source and any
 Aura online enrichment controls relevant to the chosen screen. Authorize
 managed network access explicitly before allowing the provider test. Choose a
 movie with a valid IMDb ID and verify only the ratings the provider returns.
+For TMDb enrichment, enable **Use custom TMDb API key** in Skin Info
+Service’s native API Keys settings. Check a fresh provider result
+with custom mode enabled before claiming TMDb qualification.
 Record after leaving configuration, with a safe library or movie detail
 screen visible. Export the authorized HD capture privately and review the full
 selected video, screenshots, captions and metadata before sharing.
@@ -147,8 +156,7 @@ Load creates a new working identity and may bring back the readable settings
 from that checkpoint. The vault stays independent of both operations. No
 operation automatically injects an alias into a newly created or restored
 profile. Approve explicit reapplication after verifying the new profile.
-Replacement updates the vault only. To remove a copy, use **Clear the native
-OMDb setting** on the running profile after the agent releases it. Revoke the
+Replacement updates the vault only. To remove a copy, use **Clear a native credential setting** on the running profile after the agent releases it. Revoke the
 associated grants separately. The native UI is an equivalent removal path.
 Clear before switching to untrusted code or granting access to someone else.
 
