@@ -10,6 +10,7 @@ import ipaddress
 import json
 import logging
 import os
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from dataclasses import asdict, dataclass
@@ -1987,19 +1988,28 @@ def create_app(
         request: Request,
         operation: Annotated[str, Form(max_length=12)],
         pack: Annotated[str, Form(max_length=64)],
-        manifest_sha256: Annotated[str, Form(max_length=64)],
-        generation: Annotated[str, Form(max_length=8)] = "",
+        manifest_sha256: Annotated[str, Form(max_length=64)] = "",
+        setup_profile: Annotated[str, Form(max_length=40)] = "",
         csrf_token: Annotated[str, Form(max_length=256)] = "",
         authenticated: AuthenticatedWebSession = Depends(current_session),
     ) -> Response:
         _require_same_origin(request)
         if not context.auth.csrf_matches(authenticated, csrf_token):
             raise HTTPException(403)
-        if operation not in {"select", "remove"}:
+        if operation not in {"select", "remove", "setup"}:
             raise HTTPException(400)
-        arguments = {"pack": pack, "manifest_sha256": manifest_sha256}
-        if operation == "select":
-            arguments["generation"] = generation
+        arguments = {"pack": pack}
+        if operation != "setup":
+            arguments["manifest_sha256"] = manifest_sha256
+        if operation in {"setup", "select"}:
+            generation, separator, profile = setup_profile.partition(":")
+            if (
+                not separator
+                or generation not in RELEASES
+                or not re.fullmatch(r"[0-9a-f]{32}", profile)
+            ):
+                raise HTTPException(422, "Select a working profile")
+            arguments.update(generation=generation, profile=profile)
         try:
             managed.request("admin", f"sample_media_{operation}", arguments)
         except ManagedRefusal as error:
@@ -2011,11 +2021,23 @@ def create_app(
                 "sample_pack_referenced": (
                     "A profile, snapshot or container still references the pack."
                 ),
+                "sample_pack_working_profile_changed": (
+                    "The working profile changed. Review it before choosing a library."
+                ),
                 "clean_stop_required": "Stop the runtime before selecting a pack.",
+                "managed_profile_not_prepared": (
+                    "Prepare the working profile in Managed Kodi first."
+                ),
+                "managed_busy": "Wait for the current operation to finish, then retry.",
                 "sample_pack_managed_owner": (
                     "Release agent ownership or finish the repository test."
                 ),
                 "managed_recovery_required": "Finish the managed recovery first.",
+                "sample_pack_storage_limit": "Too little free space for this pack.",
+                "sample_pack_identity_mismatch": (
+                    "A different pack uses this library name. Review the stored pack."
+                ),
+                "sample_pack_generation_failed": "The pack could not be generated.",
             }.get(
                 str(error),
                 "The pack operation could not be confirmed. Review the inventory.",

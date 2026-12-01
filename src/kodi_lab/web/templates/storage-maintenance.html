@@ -172,10 +172,32 @@
 <section aria-labelledby="sample-media">
   <h2 id="sample-media">Sample libraries</h2>
   {% if sample_error %}<p class="notice" role="alert">{{ sample_error }}</p>{% endif %}
+  {% set setup_profiles = sample_media.setup_profiles if sample_media and sample_media.setup_profiles else {} %}
+  <details>
+    <summary>Generate a larger realistic library</summary>
+    <p>Use a prepared, stopped working profile. These packs need more storage and provider scan time than Realistic Small.</p>
+    <form method="post" action="/storage-maintenance/sample-media">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="sample-size">Library</label>
+      <select name="pack" id="sample-size">
+        <option value="medium-3">Medium · 75 movies and 175 episodes</option>
+        <option value="large-3">Large · 250 movies and 750 episodes</option>
+      </select>
+      <label for="sample-large-generation">Stopped working profile</label>
+      <select name="setup_profile" id="sample-large-generation" required>
+        {% for generation, profile in setup_profiles.items() %}
+        <option value="{{ generation }}:{{ profile }}"{% if generation == "omega" %} selected{% endif %}>{{ generation | capitalize }}</option>
+        {% else %}
+        <option value="">No prepared working profile available</option>
+        {% endfor %}
+      </select>
+      <button type="submit" name="operation" value="setup"{% if not setup_profiles %} disabled{% endif %}>Set up library</button>
+    </form>
+  </details>
   {% if sample_media is none %}
   <p>The managed sample pack inventory is unavailable. Refresh to check again.</p>
   {% elif not sample_media.packs %}
-  <p>No sample packs have been imported. Import a verified pack with the installer to make it available for selection.</p>
+  <p>No sample packs are available yet. Set up an optional library in Managed Kodi or import a verified pack with the installer.</p>
   {% else %}
   {% if sample_media.selections %}
   <ul>
@@ -194,12 +216,14 @@
       <input type="hidden" name="pack" value="{{ pack.id }}">
       <input type="hidden" name="manifest_sha256" value="{{ pack.manifest_sha256 }}">
       <label for="sample-generation-{{ pack.id }}">Stopped working profile</label>
-      <select name="generation" id="sample-generation-{{ pack.id }}" required>
-        {% for generation in generations %}
-        <option value="{{ generation }}">{{ generation | capitalize }}</option>
+      <select name="setup_profile" id="sample-generation-{{ pack.id }}" required>
+        {% for generation, profile in setup_profiles.items() %}
+        <option value="{{ generation }}:{{ profile }}"{% if generation == "omega" %} selected{% endif %}>{{ generation | capitalize }}</option>
+        {% else %}
+        <option value="">No prepared working profile available</option>
         {% endfor %}
       </select>
-      <button type="submit" name="operation" value="select">Select pack</button>
+      <button type="submit" name="operation" value="select"{% if not setup_profiles %} disabled{% endif %}>Select pack</button>
     </form>
     {% if pack.references == 0 %}
     <details>

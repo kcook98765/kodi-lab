@@ -6,6 +6,61 @@ profile needs an explicit pack selection and native library scan. Kodi keeps
 its database, artwork, watched flags and playback resume state in that
 profile.
 
+## Set up an optional library
+
+Open **Managed Kodi → Sample library**. Prepare a stopped working profile,
+then choose **None**, **Realistic Small**, or **Offline test library**.
+**Set up library** generates the selected pack locally the first time and
+selects it for that stopped profile. Use **Additional sizes and storage**
+for Medium, Large, the exact inventory and removal. First-run Essential
+links to the same page.
+
+Generation uses the packaged broker's existing FFmpeg. It needs no
+developer checkout, metadata credential, private repository or internet
+access. The optional Realistic Small, Medium and Large recipes contain
+20/30, 75/175 and 250/750 movie/episode entries. All generated videos in
+one tree share the same synthetic clip. Sealed imports store each path
+as ordinary media, with exact logical totals in Storage & Maintenance.
+The independent offline fixture uses fictional NFOs. It includes no
+posters or provider data.
+
+Start mounts selected media read-only. Follow **Finish setup in Kodi** on
+Managed Kodi or ask an authorized agent to perform the same native steps.
+For a realistic scan, explicitly allow network access before Start and
+disable it after scanning and viewing artwork. **Check library** verifies
+that the expected media was added, checks provider IDs when the paths
+specify them, and checks representative cached art when available.
+An incomplete scan and an unconfirmed check have separate results.
+After restoring isolation, verify the cached library by browsing it.
+
+The built-in online catalog stores independently selected Wikidata
+factual titles, dates, entity references and TMDb IDs. Playback media is
+FFmpeg-generated. Kodi retrieves provider plots, cast and artwork locally
+during authorized setup. Keep provider data in the local Kodi profile.
+TMDb calls for source attribution for non-commercial use of its data and
+images and a commercial license for commercial use. Review the terms and
+applicable artwork rights before sharing provider-derived material. The
+stock scraper workflow needs no personal TMDb or OMDb key.
+[Wikidata licensing](https://www.wikidata.org/wiki/Wikidata:Licensing)
+· [TMDb attribution](https://developer.themoviedb.org/docs/faq)
+
+## Host generation and import
+
+The existing tool can also make any built-in recipe in a new directory.
+For example, run this from a reviewed checkout with FFmpeg installed.
+
+```sh
+python3 scripts/generate-alpha-sample.py --recipe small-3 "$PWD/realistic-small"
+```
+
+The online recipe uses Kodi's filename provider identifiers. Older scraper
+versions that lack identifier support may need manual title matching.
+The built-in pack IDs are reserved for the on-site generator. Use a fresh
+custom pack ID if you seal a host-generated tree for manual import.
+Choose and import that custom ID before populating a profile if you need
+the same media pack on several sites. Keep its verified archive and
+manifest digest for import at each destination.
+
 ## Generate and seal the offline Small pack
 
 Use a checkout of the reviewed Kodi Lab revision and install its locked
@@ -76,6 +131,14 @@ provider matching. An offline scan measures reproduction with original local
 NFOs. Retain the results under their actual variant.
 
 ## Reset, snapshot and replacement
+
+For recovery, retain the managed volume with its exact registered pack
+and snapshot, and retain the reviewed runtime image separately. A built-in
+recipe can produce a different digest on another system. Snapshot Load
+requires the recorded digest, and the manual importer does not accept
+built-in pack IDs. Kodi Lab's named snapshot workflow restores within its
+site. Sharing a custom media pack does not transfer a populated profile.
+See [managed state and recovery](MANAGED-V2-FRESH-INSTALL.md#state-and-recovery).
 
 Stop preserves the profile, database, artwork cache and pack selection. Reset
 replaces the profile with a clean baseline and clears the selection. Save

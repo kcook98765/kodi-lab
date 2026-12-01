@@ -62,6 +62,96 @@ def test_managed_page_replaces_slot_receipts_and_uses_session_authority(
     )
 
 
+def test_sample_library_web_setup_uses_administrator_route(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[tuple[str, str, dict[str, str]]] = []
+
+    def request(
+        self: BrokerClient, actor: str, name: str, args: Mapping[str, str]
+    ) -> OperationReply:
+        calls.append((actor, name, dict(args)))
+        return {"result": {"state": "selected"}, "elapsed_seconds": 0.1}
+
+    monkeypatch.setattr(BrokerClient, "request", request)
+    path = "/api/managed-kodi/omega/sample-library"
+    assert client.get(path).status_code == 401
+    csrf = login(client)
+    profile = "a" * 32
+    body = {"pack": "small-3", "profile": profile}
+    assert client.post(path, json=body).status_code == 403
+    assert calls == []
+    headers = {**ORIGIN, "X-Kodi-Lab-CSRF": csrf}
+    assert (
+        client.post(
+            path, json=body | {"generation": "nexus"}, headers=headers
+        ).status_code
+        == 422
+    )
+    assert client.post(path, json=body, headers=headers).status_code == 200
+    assert client.get(path).status_code == 200
+    assert (
+        client.post(path, json={"pack": "small-3"}, headers=headers).status_code == 422
+    )
+    assert calls == [
+        (
+            "admin",
+            "sample_media_setup",
+            {"generation": "omega", "pack": "small-3", "profile": profile},
+        ),
+        ("admin", "sample_media_check", {"generation": "omega"}),
+    ]
+    advanced = {
+        "operation": "setup",
+        "csrf_token": csrf,
+        "pack": "medium-3",
+        "setup_profile": f"omega:{profile}",
+    }
+    response = client.post(
+        "/storage-maintenance/sample-media",
+        data=advanced,
+        headers=ORIGIN,
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert calls[-1] == (
+        "admin",
+        "sample_media_setup",
+        {"generation": "omega", "pack": "medium-3", "profile": profile},
+    )
+    manifest = "b" * 64
+    selection = advanced | {"operation": "select", "manifest_sha256": manifest}
+    assert (
+        client.post(
+            "/storage-maintenance/sample-media",
+            data=selection | {"setup_profile": "", "generation": "omega"},
+            headers=ORIGIN,
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/storage-maintenance/sample-media",
+            data=selection,
+            headers=ORIGIN,
+            follow_redirects=False,
+        ).status_code
+        == 303
+    )
+    assert calls[-1] == (
+        "admin",
+        "sample_media_select",
+        {
+            "generation": "omega",
+            "pack": "medium-3",
+            "profile": profile,
+            "manifest_sha256": manifest,
+        },
+    )
+    page = client.get("/managed-kodi")
+    assert "Realistic Small" in page.text and "Offline test library" in page.text
+
+
 def test_managed_view_rejects_cross_origin_before_contacting_broker(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

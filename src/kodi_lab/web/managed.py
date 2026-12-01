@@ -50,6 +50,12 @@ class ManagedAction(BaseModel):
     arguments: dict[str, str] = Field(default_factory=dict, max_length=2)
 
 
+class SampleLibrarySetup(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    pack: str = Field(max_length=24)
+    profile: str = Field(pattern=r"^[0-9a-f]{32}$")
+
+
 class StartRecording(BaseModel):
     model_config = ConfigDict(extra="forbid")
     preset: str = Field(max_length=24)
@@ -147,6 +153,36 @@ def managed_router(
                 {**action.arguments, **scope(version)}
                 if action.operation in VERSION_SCOPED
                 else action.arguments,
+            )
+        except Refusal as exc:
+            return refused(exc)
+        return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+    @router.get("/api/managed-kodi/{version}/sample-library")
+    def check_sample_library(
+        version: str, _admin: AuthenticatedWebSession = session
+    ) -> Response:
+        require_version(version)
+        try:
+            result = broker.request(
+                "admin", "sample_media_check", {"generation": version}
+            )
+        except Refusal as exc:
+            return refused(exc)
+        return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+    @router.post("/api/managed-kodi/{version}/sample-library")
+    def setup_sample_library(
+        version: str,
+        choice: SampleLibrarySetup,
+        _admin: AuthenticatedWebSession = mutation,
+    ) -> Response:
+        require_version(version)
+        try:
+            result = broker.request(
+                "admin",
+                "sample_media_setup",
+                {"pack": choice.pack, "generation": version, "profile": choice.profile},
             )
         except Refusal as exc:
             return refused(exc)

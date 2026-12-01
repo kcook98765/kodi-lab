@@ -11,6 +11,16 @@ const networkStatus = document.querySelector("#managed-network-status");
 let networkSettingEdited = false;
 const feedback = document.querySelector("#managed-feedback");
 const sampleLibrary = document.querySelector("#managed-sample-library");
+const sampleChoice = document.querySelector("#managed-sample-choice");
+const sampleSetup = document.querySelector("#managed-sample-setup");
+const sampleCheck = document.querySelector("#managed-sample-check");
+const sampleFeedback = document.querySelector("#managed-sample-feedback");
+let sampleIdentity = "";
+let samplePack;
+let sampleProfile;
+let sampleCanSetup = false;
+let refreshIssued = 0;
+let refreshRendered = 0;
 const saved = document.querySelector("#managed-snapshot");
 const snapshotCapacity = document.querySelector("#managed-snapshot-capacity");
 const viewer = document.querySelector("#managed-viewer");
@@ -92,9 +102,18 @@ function renderNetwork(profile) {
   networkStatus.textContent = `Saved policy: ${savedMode} · Current: ${effectiveMode}`;
 }
 
+function updateSampleSetup() {
+  sampleSetup.disabled = busy || !sampleCanSetup || Boolean(sampleChoice.selectedOptions[0]?.disabled);
+}
+
 async function refresh() {
+  const request = ++refreshIssued;
   const response = await fetch(base, {cache: "no-store"});
   if (response.status === 401) {
+    if (request < refreshRendered) return;
+    refreshRendered = request;
+    sampleCanSetup = false;
+    updateSampleSetup();
     ready = false;
     if (watching) stopWatching();
     updateViewerControls();
@@ -103,6 +122,8 @@ async function refresh() {
     return;
   }
   const data = await response.json();
+  if (request < refreshRendered) return;
+  refreshRendered = request;
   if (!response.ok) {
     if (data.code === "managed_busy") {
       if (!watching) statusLine.textContent = "Waiting for Kodi Lab to finish another operation…";
@@ -118,17 +139,33 @@ async function refresh() {
   const {state, owner, operation, profile_version, public_repository_test, retired} = data.profile;
   renderNetwork(data.profile);
   const sample = data.profile.sample_library;
-  if (sampleLibrary) {
-    sampleLibrary.hidden = !sample;
-    if (sample) {
-      sampleLibrary.textContent = {
-        unavailable: "The selected sample library could not be verified.",
-        mount_unconfirmed: `Sample library ${sample.pack} · Mount could not be verified`,
-        selected: `Sample library ${sample.pack} · Selected for next Start`,
-        mounted: `Sample library ${sample.pack} · Media mounted at ${sample.native_path}`,
-      }[sample.state] ?? "";
+  const profile = data.profile.sample_setup_profile;
+  const identity = `${state}:${sample?.pack ?? ""}:${sample?.state ?? ""}:${profile ?? ""}:${operation?.id ?? ""}`;
+  if (identity !== sampleIdentity) sampleFeedback.textContent = "";
+  sampleIdentity = identity;
+  if (samplePack !== sample?.pack || sampleProfile !== profile) {
+    samplePack = sample?.pack;
+    sampleProfile = profile;
+    sampleChoice.querySelector("[data-current-sample]")?.remove();
+    if (samplePack && ![...sampleChoice.options].some(option => option.value === samplePack)) {
+      const current = new Option(samplePack, samplePack);
+      current.dataset.currentSample = "";
+      current.disabled = true;
+      sampleChoice.add(current);
     }
+    sampleChoice.value = samplePack ?? "none";
   }
+  const label = [...sampleChoice.options].find(option => option.value === samplePack)?.text ?? samplePack;
+  const libraryStatus = ({
+    unavailable: "The selected library could not be verified.",
+    mount_unconfirmed: "The media mount could not be verified.",
+    selected: "Library available · Selected for next Start",
+    mounted: "Library available · Media mounted",
+  })[sample?.state] ?? "No sample library selected.";
+  sampleLibrary.textContent = label ? `${label} · ${libraryStatus}` : libraryStatus;
+  sampleCanSetup = state === "stopped" && Boolean(sampleProfile) && (!owner || owner === "admin");
+  updateSampleSetup();
+  sampleCheck.disabled = busy || state !== "ready" || sample?.state !== "mounted";
 
   ready = state === "ready";
   if (!ready && watching) stopWatching();
@@ -194,6 +231,7 @@ async function refresh() {
     for (const action of snapshotActions) action.disabled = true;
     snapshotCapacity.textContent = "Snapshot inventory could not be verified.";
   }
+  return true;
 }
 
 async function apply(button) {
@@ -258,6 +296,67 @@ async function apply(button) {
   }
 }
 
+async function sampleAction(setup) {
+  if (busy) return;
+  busy = true;
+  sampleSetup.disabled = true;
+  sampleCheck.disabled = true;
+  sampleFeedback.textContent = setup ? "Preparing the selected library…" : "Checking Kodi…";
+  let message = "";
+  const checkedIdentity = sampleIdentity;
+  try {
+    const options = setup ? {
+      method: "POST",
+      headers: {"Content-Type": "application/json", "X-Kodi-Lab-CSRF": panel.dataset.csrf},
+      body: JSON.stringify({pack: sampleChoice.value, profile: sampleProfile}),
+    } : {cache: "no-store"};
+    const response = await fetch(base + "/sample-library", options);
+    const data = await response.json();
+    if (!response.ok) {
+      message = ({
+        sample_pack_profile_reset_required: "Save any profile you want to keep, then use Reset before switching libraries.",
+        sample_pack_working_profile_changed: "The working profile changed. Review it before choosing a library.",
+        sample_pack_storage_limit: "There is too little free space to generate this library.",
+        sample_pack_identity_mismatch: "A different pack uses this library name. Review the stored pack.",
+        sample_pack_generation_failed: "Kodi Lab could not generate this library. Verify storage and retry.",
+        sample_pack_managed_owner: "Release the current managed owner before selecting a library.",
+        operation_outcome_unconfirmed: "Check the working profile before retrying this operation.",
+      })[data.code] ?? "Library setup or verification failed.";
+    } else if (setup) {
+      message = data.result.state === "none"
+        ? "No sample library selected."
+        : "Library available. Start Kodi and follow the native setup steps.";
+    } else {
+      const result = data.result;
+      const population = ({
+        populated: `Library populated · ${result.observed} sample videos`,
+        incomplete: `Library incomplete · ${result.observed} of ${result.expected} sample videos`,
+        mismatch: "Sample videos were found, but some provider identities did not match. Review the source settings.",
+        scanning: "Kodi is scanning. Check again when it finishes.",
+      })[result.population] ?? "Start Kodi with the selected media before checking.";
+      const art = ({
+        representative_cached: "Representative artwork is cached",
+        incomplete: "Some representative artwork is missing",
+        not_cached: "Browse the movie and episode views to load artwork",
+        unconfirmed: "Artwork cache verification is unavailable",
+        optional: "Artwork is optional for the offline test library",
+      })[result.artwork];
+      message = art ? `${population} · ${art}` : population;
+    }
+  } catch {
+    message = "Library setup or verification outcome is unconfirmed.";
+  } finally {
+    busy = false;
+    const refreshed = await refresh().catch(() => false);
+    if (setup || (refreshed && ready && sampleIdentity === checkedIdentity)) {
+      sampleFeedback.textContent = message;
+    }
+  }
+}
+
+sampleSetup.addEventListener("click", () => { void sampleAction(true); });
+sampleChoice.addEventListener("change", updateSampleSetup);
+sampleCheck.addEventListener("click", () => { void sampleAction(false); });
 panel.addEventListener("click", event => {
   const button = event.target.closest("button[data-action]");
   if (button && !busy) void apply(button);

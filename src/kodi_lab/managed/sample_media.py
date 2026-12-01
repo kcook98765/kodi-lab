@@ -17,8 +17,10 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile, ZipInfo
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from .protocol import Document, Refusal
+from .sample_recipes import RECIPES
 
 MANIFEST = "sample-pack.json"
+GENERATED_ORIGIN = ".built-in-recipe"
 STORE_NAME = "sample-media"
 NATIVE_ROOT = "/kodi-lab-media"
 MAX_BYTES = 512 * 1024**2
@@ -28,7 +30,13 @@ MAX_PACKS = 16
 MANIFEST_BYTES = 1024**2
 PACK_ID = r"(?:small|medium|large)-[1-9][0-9]{0,3}(?:-offline)?"
 DIGEST = r"[0-9a-f]{64}"
-OPERATIONS = {"sample_media_inventory", "sample_media_select", "sample_media_remove"}
+OPERATIONS = {
+    "sample_media_inventory",
+    "sample_media_select",
+    "sample_media_remove",
+    "sample_media_setup",
+    "sample_media_check",
+}
 
 
 class Reference(BaseModel):
@@ -135,6 +143,55 @@ def parse_manifest(data: bytes) -> Manifest:
     raise Refusal("invalid_sample_pack_manifest")
 
 
+def seal_pack(root: Path, pack: str, revision: str, output: Path) -> str:
+    """Seal a local media layout using the same manifest accepted by import."""
+    assets = []
+    for section in ("Movies", "TV"):
+        directory = root / section
+        if directory.is_symlink() or not directory.is_dir():
+            raise ValueError("Expected local Movies and TV directories")
+        for path in sorted(directory.rglob("*")):
+            if path.is_symlink() or not (path.is_file() or path.is_dir()):
+                raise ValueError(
+                    "Sample pack entries must be regular files or directories"
+                )
+            if path.is_dir():
+                continue
+            with path.open("rb") as stream:
+                sha = hashlib.file_digest(stream, "sha256").hexdigest()
+            assets.append(
+                {
+                    "path": path.relative_to(root).as_posix(),
+                    "bytes": path.stat().st_size,
+                    "sha256": sha,
+                }
+            )
+    manifest = Manifest.model_validate(
+        {
+            "schema_version": 1,
+            "id": pack,
+            "source_revision": revision,
+            "variant": "offline" if pack.endswith("-offline") else "online",
+            "files": assets,
+        }
+    )
+    if output.resolve().is_relative_to(root):
+        raise ValueError("Write the package outside the original sample media tree")
+    archive = ZipFile(output, "x", compression=ZIP_STORED)
+    try:
+        with archive:
+            archive.writestr(
+                MANIFEST, manifest.model_dump_json(), compress_type=ZIP_DEFLATED
+            )
+            for row in manifest.files:
+                archive.write(root / row.path, row.path)
+    except BaseException:
+        output.unlink(missing_ok=True)
+        raise
+    with output.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
 def _read_document(path: Path, limit: int) -> bytes:
     if path.is_symlink() or not path.is_file() or path.stat().st_size > limit:
         raise Refusal("invalid_sample_pack_inventory")
@@ -196,7 +253,13 @@ class SampleMedia:
             )
         return result
 
-    def import_pack(self, archive: BinaryIO, expected_sha256: str) -> Reference:
+    def import_pack(
+        self,
+        archive: BinaryIO,
+        expected_sha256: str,
+        *,
+        generated: tuple[str, Path] | None = None,
+    ) -> Reference:
         from .runtime import sync_dir
 
         if not re.fullmatch(DIGEST, expected_sha256):
@@ -231,6 +294,10 @@ class SampleMedia:
                         raise Refusal("invalid_sample_pack_archive")
                     data = package.read(files[MANIFEST])
                     manifest = parse_manifest(data)
+                    if manifest.id in RECIPES and (
+                        generated is None or manifest.id != generated[0]
+                    ):
+                        raise Refusal("sample_pack_reserved_recipe")
                     if set(files) != {MANIFEST, *(row.path for row in manifest.files)}:
                         raise Refusal("sample_pack_archive_inventory_mismatch")
                     reference = manifest.reference(data)
@@ -255,7 +322,7 @@ class SampleMedia:
                     if len(self.inventory()) >= MAX_PACKS:
                         raise Refusal("sample_pack_capacity")
                     with tempfile.TemporaryDirectory(
-                        prefix=".stage-", dir=self.root
+                        prefix=".stage-", dir=generated[1] if generated else self.root
                     ) as scratch:
                         tree = Path(scratch) / "media"
                         tree.mkdir(mode=0o755)
@@ -266,6 +333,13 @@ class SampleMedia:
                             output.flush()
                             os.fsync(output.fileno())
                         manifest_path.chmod(0o444)
+                        if generated:
+                            origin = tree / GENERATED_ORIGIN
+                            with origin.open("x", encoding="ascii") as output:
+                                output.write(reference.manifest_sha256)
+                                output.flush()
+                                os.fsync(output.fileno())
+                            origin.chmod(0o444)
                         for directory in sorted(
                             (p for p in tree.rglob("*") if p.is_dir()), reverse=True
                         ):
