@@ -93,7 +93,10 @@ trusted HTTPS Web origin and verify the browser’s certificate. The ordinary
 LAN Web page provides instructions and disables entry.
 
 Choose an alias such as `omdb-development`, enter `OMDb` as the service and
-enter a separate development key. Start the intended managed profile with the
+enter a separate development key. Earlier OMDb entries may have a custom
+service label and can still be reviewed for their original destination.
+Use the service label `TMDb` for the TMDb destination.
+Start the intended managed profile with the
 reviewed Aura and Skin Info Service installed. Review the destination for the
 trusted agent’s current MCP credential, then confirm the approval. Use one use
 for a first test. The review expires after five minutes. Approvals are bound

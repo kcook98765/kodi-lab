@@ -105,7 +105,11 @@ def dispatch_locked(
         provider = DESTINATIONS.get(destination)
         if provider is None:
             raise Refusal("credential_setting_unsupported")
-        if entry["service"].strip().casefold() != provider.casefold():
+        # Earlier vaults let administrators choose any service label for OMDb.
+        # Keep those entries usable and reserve explicitly labelled TMDb entries
+        # for the new destination.
+        tmdb_service = entry["service"].strip().casefold() == "tmdb"
+        if tmdb_service != (provider == "TMDb"):
             raise Refusal("credential_provider_mismatch")
         scope = {
             **binding(ctl, destination),

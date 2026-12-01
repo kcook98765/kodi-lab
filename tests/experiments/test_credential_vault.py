@@ -206,7 +206,7 @@ def test_tmdb_grant_cannot_be_reused_for_omdb_and_clear_is_exact(
 ) -> None:
     ctl, actor = managed
     credential = str(uuid4())
-    add(ctl)
+    call(ctl, "admin", "vault_add", alias=ALIAS, service="OMDb API", secret=SENTINEL)
     approve(ctl, actor, credential)
     call(
         ctl,
