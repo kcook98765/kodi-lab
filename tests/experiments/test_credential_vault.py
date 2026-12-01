@@ -228,7 +228,7 @@ def test_tmdb_grant_cannot_be_reused_for_omdb_and_clear_is_exact(
     with pytest.raises(Refusal, match="credential_provider_mismatch"):
         call(ctl, "admin", "vault_review", **(scope | {"alias": ALIAS}))
     review = call(ctl, "admin", "vault_review", **scope)["review"]
-    with pytest.raises(Refusal, match="credential_provider_mismatch"):
+    with pytest.raises(Refusal, match="credential_review_stale"):
         call(
             ctl, "admin", "vault_grant", **(scope | {"setting": SETTING}), review=review
         )
@@ -266,6 +266,19 @@ def test_tmdb_grant_cannot_be_reused_for_omdb_and_clear_is_exact(
     )
     assert native_setting(profile, ADDON, TMDB_SETTING) == ""
     assert native_setting(profile, ADDON, SETTING) == SENTINEL
+
+
+def test_existing_omdb_destination_accepts_a_legacy_tmdb_service_label(
+    managed: tuple[Controller, str],
+) -> None:
+    ctl, actor = managed
+    credential = str(uuid4())
+    call(ctl, "admin", "vault_add", alias=ALIAS, service="TMDb", secret=SENTINEL)
+    approve(ctl, actor, credential)
+    call(ctl, actor, "managed_acquire")
+    assert apply(ctl, actor, credential)["state"] == "verified"
+    with pytest.raises(Refusal, match="credential_not_authorized"):
+        apply(ctl, actor, credential, setting=TMDB_SETTING)
 
 
 def test_scope_changes_replacement_and_interruption(
