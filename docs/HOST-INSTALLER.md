@@ -1,7 +1,10 @@
 # Install Kodi Lab with one entry point
 
-After installing the prerequisites, run a downloaded installer or use a clean Git
-checkout. It builds the existing verified application bundle and runs the same
+Install from a reviewed source revision using the downloaded bootstrap or a clean
+Git checkout. The public Alpha release remains a draft. See
+[release readiness](https://github.com/kcook98765/kodi-lab/issues/499).
+
+The installer builds and verifies the application bundle and runs the same
 initialization commands as the manual installation. It does not install Docker,
 change firewall rules, download Kodi automatically, create agent credentials or
 enable Windows sign-in startup.
