@@ -227,10 +227,10 @@ def provider_ids(rows: list[Document], paths: set[str]) -> bool:
 def representative_artwork(
     native: Runtime, movies: list[Document], episodes: list[Document], files: set[str]
 ) -> str:
-    movie = next(
+    movie: Document = next(
         (row["art"] for row in movies if row["file"] in files and row.get("art")), {}
     )
-    episode = next(
+    episode: Document = next(
         (row["art"] for row in episodes if row["file"] in files and row.get("art")), {}
     )
     for selected in (movie.get("poster"), movie.get("fanart"), episode.get("thumb")):
