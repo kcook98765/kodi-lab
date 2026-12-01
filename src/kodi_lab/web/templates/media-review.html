@@ -14,14 +14,14 @@
 {% else %}
 {% if full %}<p class="notice">Review storage is full. Review and delete copies you no longer need before submitting more.</p>{% endif %}
 {% if assets %}
-<form action="/media-review/actions/preview" method="post">
+<form action="/media-review/actions/preview{{ view_query }}" method="post">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <div class="media-review-grid">
   {% for asset in assets %}
     <article class="kodi-panel media-review-card">
-      <h2><a href="/media-review/{{ asset.id.hex }}">{{ asset.name }}</a></h2>
+      <h2><a href="/media-review/{{ asset.id.hex }}{{ view_query }}">{{ asset.name }}</a></h2>
       {% if asset.kind == "screenshot" %}
-      <a href="/media-review/{{ asset.id.hex }}" aria-label="View full-resolution screenshot {{ asset.name }}">
+      <a href="/media-review/{{ asset.id.hex }}{{ view_query }}" aria-label="View full-resolution screenshot {{ asset.name }}">
         <img src="/api/media-review/{{ asset.id.hex }}/content" loading="lazy" alt="Screenshot {{ asset.name }}">
       </a>
       {% else %}

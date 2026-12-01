@@ -5,15 +5,15 @@
 <h1>Review deletion</h1>
 {% if error %}
 <p class="notice" role="alert">{{ error }}</p>
-<p><a href="/media-review">Back to Media Review</a></p>
+<p><a href="/media-review{{ view_query }}">Back to Media Review</a></p>
 {% else %}
 <p>Confirm the exact owner-review copies to delete. Broker recordings and local originals have their own storage.</p>
 <ul>{% for asset in assets %}<li>{{ asset.filename }} · {{ byte_size(asset.size) }}</li>{% endfor %}</ul>
-<form class="actions" method="post" action="/media-review/actions/delete">
+<form class="actions" method="post" action="/media-review/actions/delete{{ view_query }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <input type="hidden" name="token" value="{{ token }}">
   <button>Delete selected review copies</button>
-  <a href="/media-review">Cancel</a>
+  <a href="/media-review{{ view_query }}">Cancel</a>
 </form>
 {% endif %}
 {% endblock %}

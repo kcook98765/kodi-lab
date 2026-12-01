@@ -29,9 +29,9 @@ def initialized_data_root(data_root: Path) -> None:
     data_root.mkdir(mode=0o700, exist_ok=True)
 
 
-def make_png() -> bytes:
+def make_png(color: str = "navy") -> bytes:
     with io.BytesIO() as output:
-        Image.new("RGB", (48, 32), "navy").save(output, format="PNG")
+        Image.new("RGB", (48, 32), color).save(output, format="PNG")
         return output.getvalue()
 
 
@@ -204,6 +204,47 @@ def test_media_range_and_strict_upload_contract(client: TestClient) -> None:
     assert full.headers["content-security-policy"] == "sandbox; default-src 'none'"
     assert full.content == good
     assert client.head(path).headers["content-length"] == str(len(good))
+
+
+def test_filtered_page_survives_detail_and_deletion(client: TestClient) -> None:
+    issuer = credential(client)
+    identifiers = [
+        submit(client, make_png(f"#{index:06x}"), issuer, f"Capture {index}")
+        for index in range(14)
+    ]
+    csrf = login(client)
+    index_url = "/media-review?show=screenshots&page=2"
+    query = "?show=screenshots&page=2"
+    escaped_query = "?show=screenshots&amp;page=2"
+    detail_path = f"/media-review/{identifiers[0]}"
+    index = client.get(index_url)
+    assert detail_path + escaped_query in index.text
+    detail = client.get(detail_path + query)
+    assert "/media-review" + escaped_query in detail.text
+    preview = "/media-review/actions/preview" + query
+    delete = "/media-review/actions/delete" + query
+    for identifier in identifiers[:2]:
+        review = client.post(
+            preview, data={"csrf_token": csrf, "one": identifier}, headers=ORIGIN
+        )
+        assert f'href="/media-review{escaped_query}">Cancel</a>' in review.text
+        assert "/media-review/actions/delete" + escaped_query in review.text
+        match = re.search(r'name="token" value="([^"]+)"', review.text)
+        assert match is not None
+        result = client.post(
+            delete,
+            data={"csrf_token": csrf, "token": match[1]},
+            headers=ORIGIN,
+            follow_redirects=False,
+        )
+        assert result.status_code == 303
+        assert result.headers["location"] == index_url
+    remaining = client.get(index_url)
+    assert remaining.url.params["show"] == "screenshots"
+    assert remaining.url.params["page"] == "1"
+    assert "Capture 2" in remaining.text
+    assert identifiers[0] not in remaining.text
+    assert identifiers[1] not in remaining.text
 
 
 def test_interruption_and_last_moment_revocation(
