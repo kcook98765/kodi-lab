@@ -6,6 +6,9 @@ snapshots, and review private screenshots and recordings. An authorized coding
 agent can also test add-ons and edit a private development workspace. Manual
 operation needs only Kodi Lab, an administrator login and one acquired runtime.
 
+**Kodi Forum:** [Project discussion](https://forum.kodi.tv/showthread.php?tid=388999) for community questions and feedback.
+Use [GitHub Issues](https://github.com/kcook98765/kodi-lab/issues) for reproducible defects and development tracking.
+
 ## Release status
 
 Kodi Lab is available as source. There is no published GitHub software release
