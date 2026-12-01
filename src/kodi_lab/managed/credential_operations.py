@@ -10,8 +10,10 @@ from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from .credential_vault import (
+    ADMIN_DESTINATION_OPERATIONS,
     ADMIN_OPERATIONS,
     DESTINATION,
+    DESTINATIONS,
     Vault,
     code_fingerprint,
     native_setting,
@@ -35,6 +37,8 @@ def request(
     if operation in ADMIN_OPERATIONS:
         if actor != "admin":
             raise Refusal("credential_admin_required")
+        if operation in ADMIN_DESTINATION_OPERATIONS:
+            args.setdefault("setting", DESTINATION[1])
         required = set(ADMIN_OPERATIONS[operation])
     else:
         if actor == "admin":
@@ -97,8 +101,14 @@ def dispatch_locked(
     if operation in {"vault_review", "vault_grant"}:
         alias = args["alias"]
         entry = vault.entry(doc, alias)
+        destination = (DESTINATION[0], args["setting"])
+        provider = DESTINATIONS.get(destination)
+        if provider is None:
+            raise Refusal("credential_setting_unsupported")
+        if entry["service"].strip().casefold() != provider.casefold():
+            raise Refusal("credential_provider_mismatch")
         scope = {
-            **binding(ctl),
+            **binding(ctl, destination),
             "alias": alias,
             "client": args["client"],
             "credential": args["credential"],
@@ -131,15 +141,17 @@ def dispatch_locked(
         vault.audit(doc, actor, "grant", "complete", alias, grant)
         return {"state": "complete"}
     if operation == "vault_clear_native":
-        destination = binding(ctl)
+        destination = binding(ctl, (DESTINATION[0], args["setting"]))
         require_mutation(ctl)
         return apply_native(ctl, vault, doc, "clear_native", "", destination, "")
     return agent(ctl, vault, doc, actor, operation, args)
 
 
-def binding(ctl: Controller) -> Document:
+def binding(ctl: Controller, destination: tuple[str, str]) -> Document:
     runtime = ctl.runtime
-    addon, setting = DESTINATION
+    if destination not in DESTINATIONS:
+        raise Refusal("credential_setting_unsupported")
+    addon, setting = destination
     if ctl.omega.public.session.exists():
         raise Refusal("credential_public_test_refused")
     if not runtime.ready():
@@ -194,39 +206,47 @@ def agent(
         )
     }
     if operation == "managed_credential_list":
-        if not matching:
-            return {"credentials": []}
-        try:
-            destination = binding(ctl)
-        except Refusal:
-            return {"credentials": []}
         fields = ("alias", "generation", "addon", "setting", "addon_version", "mode")
-        return {
-            "credentials": [
-                {
-                    **{key: grant[key] for key in fields},
-                    "service": vault.entry(doc, grant["alias"])["service"],
-                }
-                for grant in matching.values()
-                if approved(grant, destination)
-            ]
-        }
+        destinations: dict[tuple[str, str], Document | None] = {}
+        credentials = []
+        for grant in matching.values():
+            route = (grant["addon"], grant["setting"])
+            if route not in destinations:
+                try:
+                    destinations[route] = binding(ctl, route)
+                except Refusal:
+                    destinations[route] = None
+            bound = destinations[route]
+            if bound is not None and approved(grant, bound):
+                credentials.append(
+                    {
+                        **{key: grant[key] for key in fields},
+                        "service": vault.entry(doc, grant["alias"])["service"],
+                    }
+                )
+        return {"credentials": credentials}
     alias = args["alias"]
+    route = (args["addon"], args["setting"])
+    audited_route = route if route in DESTINATIONS else DESTINATION
     destination = {
         "generation": ctl.runtime.generation,
         "target": str(ctl.runtime.target),
-        "addon": DESTINATION[0],
-        "setting": DESTINATION[1],
+        "addon": audited_route[0],
+        "setting": audited_route[1],
     }
     audit_alias = alias if alias in doc["entries"] else ""
     try:
-        if (args["addon"], args["setting"]) != DESTINATION:
+        if route not in DESTINATIONS:
             raise Refusal("credential_setting_unsupported")
-        candidates = [key for key, grant in matching.items() if grant["alias"] == alias]
+        candidates = [
+            key
+            for key, grant in matching.items()
+            if grant["alias"] == alias and (grant["addon"], grant["setting"]) == route
+        ]
         if not candidates:
             raise Refusal("credential_not_authorized")
         entry = vault.entry(doc, alias)
-        destination = binding(ctl)
+        destination = binding(ctl, route)
         candidates = [key for key in candidates if approved(matching[key], destination)]
         if not candidates:
             raise Refusal("credential_grant_stale")
@@ -256,7 +276,7 @@ def apply_native(
     # Keep raw log export suppressed even after a subsequent clear or replacement.
     atomic(profile / ".kodi-lab-sensitive-settings", b"1\n")
     vault.audit(doc, ctl.actor, operation, "started", alias, destination)
-    addon, setting = DESTINATION
+    addon, setting = destination["addon"], destination["setting"]
     result = "credential_native_write_unconfirmed"
     try:
         reply = ctl.runtime.signed(
