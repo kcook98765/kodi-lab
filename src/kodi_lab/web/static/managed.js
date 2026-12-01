@@ -16,6 +16,7 @@ const sampleSetup = document.querySelector("#managed-sample-setup");
 const sampleCheck = document.querySelector("#managed-sample-check");
 const sampleFeedback = document.querySelector("#managed-sample-feedback");
 let sampleIdentity = "";
+let samplePack;
 const saved = document.querySelector("#managed-snapshot");
 const snapshotCapacity = document.querySelector("#managed-snapshot-capacity");
 const viewer = document.querySelector("#managed-viewer");
@@ -123,15 +124,22 @@ async function refresh() {
   const {state, owner, operation, profile_version, public_repository_test, retired} = data.profile;
   renderNetwork(data.profile);
   const sample = data.profile.sample_library;
-  const identity = `${sample?.pack ?? ""}:${sample?.state ?? ""}`;
+  const identity = `${state}:${sample?.pack ?? ""}:${sample?.state ?? ""}:${operation?.id ?? ""}`;
   if (identity !== sampleIdentity) sampleFeedback.textContent = "";
   sampleIdentity = identity;
-  sampleLibrary.textContent = ({
+  if (samplePack !== sample?.pack) {
+    samplePack = sample?.pack;
+    sampleChoice.value = [...sampleChoice.options].some(option => option.value === samplePack)
+      ? samplePack : "none";
+  }
+  const label = [...sampleChoice.options].find(option => option.value === samplePack)?.text ?? samplePack;
+  const libraryStatus = ({
     unavailable: "The selected library could not be verified.",
     mount_unconfirmed: "The media mount could not be verified.",
     selected: "Library available · Selected for next Start",
     mounted: "Library available · Media mounted",
   })[sample?.state] ?? "No sample library selected.";
+  sampleLibrary.textContent = label ? `${label} · ${libraryStatus}` : libraryStatus;
   sampleSetup.disabled = busy || state !== "stopped" || Boolean(owner && owner !== "admin");
   sampleCheck.disabled = busy || state !== "ready" || sample?.state !== "mounted";
 
@@ -199,6 +207,7 @@ async function refresh() {
     for (const action of snapshotActions) action.disabled = true;
     snapshotCapacity.textContent = "Snapshot inventory could not be verified.";
   }
+  return true;
 }
 
 async function apply(button) {
@@ -270,6 +279,7 @@ async function sampleAction(setup) {
   sampleCheck.disabled = true;
   sampleFeedback.textContent = setup ? "Preparing the selected library…" : "Checking Kodi…";
   let message = "";
+  const checkedIdentity = sampleIdentity;
   try {
     const options = setup ? {
       method: "POST",
@@ -311,9 +321,8 @@ async function sampleAction(setup) {
     message = "Library setup or verification outcome is unconfirmed.";
   } finally {
     busy = false;
-    try {
-      await refresh();
-    } finally {
+    const refreshed = await refresh().catch(() => false);
+    if (setup || (refreshed && ready && sampleIdentity === checkedIdentity)) {
       sampleFeedback.textContent = message;
     }
   }

@@ -36,9 +36,11 @@ After restoring isolation, verify the cached library by browsing it.
 The built-in online catalog stores independently selected Wikidata
 factual titles, dates, entity references and TMDb IDs. Playback media is
 FFmpeg-generated. Kodi retrieves provider plots, cast and artwork locally
-during authorized setup. Review provider terms and attribution before
-sharing provider-derived material. The stock scraper workflow needs no
-personal TMDb or OMDb key.
+during authorized setup. Keep provider data in the local Kodi profile.
+TMDb calls for source attribution for non-commercial use of its data and
+images and a commercial license for commercial use. Review the terms and
+applicable artwork rights before sharing provider-derived material. The
+stock scraper workflow needs no personal TMDb or OMDb key.
 [Wikidata licensing](https://www.wikidata.org/wiki/Wikidata:Licensing)
 · [TMDb attribution](https://developer.themoviedb.org/docs/faq)
 
@@ -53,6 +55,8 @@ python3 scripts/generate-alpha-sample.py --recipe small-3 "$PWD/realistic-small"
 
 The online recipe uses Kodi's filename provider identifiers. Older scraper
 versions that lack identifier support may need manual title matching.
+The built-in pack IDs are reserved for the on-site generator. Use a fresh
+custom pack ID if you seal a host-generated tree for manual import.
 
 ## Generate and seal the offline Small pack
 

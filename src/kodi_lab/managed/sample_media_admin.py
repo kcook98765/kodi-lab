@@ -10,7 +10,6 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 from urllib.parse import unquote
 from uuid import uuid4
@@ -103,26 +102,34 @@ def _engine_has_mount(path: Path) -> bool:
 
 def materialize(store: SampleMedia, recipe: Recipe) -> Reference:
     folder = store.root / recipe.pack
-    revision = recipe_revision(recipe)
-    if folder.exists() or folder.is_symlink():
-        manifest, reference = store.get(recipe.pack)
-        if manifest.source_revision != revision:
-            raise Refusal("sample_pack_identity_mismatch")
-        return reference
     if store.root.is_symlink():
         raise Refusal("invalid_sample_pack_inventory")
-    store.root.mkdir(mode=0o700, exist_ok=True)
-    if shutil.disk_usage(store.root).free < RESERVE + 3 * MAX_BYTES:
-        raise Refusal("sample_pack_storage_limit")
+    workspace = store.root / ".recipe-staging"
     try:
-        with TemporaryDirectory(prefix=".recipe-", dir=store.root) as path:
-            workspace = Path(path)
+        if workspace.exists() or workspace.is_symlink():
+            require_unmounted_tree(workspace)
+            shutil.rmtree(workspace)
+        revision = recipe_revision(recipe)
+        if folder.exists() or folder.is_symlink():
+            manifest, reference = store.get(recipe.pack)
+            if manifest.source_revision != revision:
+                raise Refusal("sample_pack_identity_mismatch")
+            return reference
+        store.root.mkdir(mode=0o700, exist_ok=True)
+        if shutil.disk_usage(store.root).free < RESERVE + 3 * MAX_BYTES:
+            raise Refusal("sample_pack_storage_limit")
+        workspace.mkdir(mode=0o700)
+        try:
             media = workspace / "media"
             archive = workspace / "library.zip"
             generate_library(media, recipe)
             digest = seal_pack(media, recipe.pack, revision, archive)
             with archive.open("rb") as source:
-                return store.import_pack(source, digest)
+                return store.import_pack(
+                    source, digest, generated=(recipe.pack, workspace)
+                )
+        finally:
+            shutil.rmtree(workspace)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         raise Refusal("sample_pack_generation_failed") from error
 

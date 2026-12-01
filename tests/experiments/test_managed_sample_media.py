@@ -167,10 +167,14 @@ def test_builtin_recipes_keep_counts_and_one_generated_clip(
     if not recipe.offline:
         assert all("{tmdb=" in path.relative_to(target).parts[1] for path in found)
     archive = tmp_path / "sealed.zip"
-    sample_media_admin.seal_pack(
+    digest = sample_media_admin.seal_pack(
         target, name, sample_recipes.recipe_revision(recipe), archive
     )
-    assert archive.is_file()
+    with (
+        archive.open("rb") as source,
+        pytest.raises(Refusal, match="sample_pack_reserved_recipe"),
+    ):
+        SampleMedia(tmp_path).import_pack(source, digest)
 
 
 def test_builtin_selection_reuses_pack_and_preserves_existing_profile(
@@ -209,8 +213,12 @@ def test_interrupted_generation_leaves_no_registered_pack_or_staging(
 ) -> None:
     store = SampleMedia(tmp_path)
     recipe = sample_recipes.RECIPES["small-3"]
+    staging = store.root / ".recipe-staging"
+    staging.mkdir(parents=True)
+    (staging / "library.zip").write_bytes(b"interrupted archive")
 
     def interrupted(path: Path, **_kw: bool) -> None:
+        assert not (staging / "library.zip").exists()
         path.write_bytes(b"partial")
         raise OSError("test interruption")
 

@@ -2014,6 +2014,10 @@ def create_app(
                     "A profile, snapshot or container still references the pack."
                 ),
                 "clean_stop_required": "Stop the runtime before selecting a pack.",
+                "managed_profile_not_prepared": (
+                    "Prepare the working profile in Managed Kodi first."
+                ),
+                "managed_busy": "Wait for the current operation to finish, then retry.",
                 "sample_pack_managed_owner": (
                     "Release agent ownership or finish the repository test."
                 ),

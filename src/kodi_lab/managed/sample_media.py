@@ -17,6 +17,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile, ZipInfo
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from .protocol import Document, Refusal
+from .sample_recipes import RECIPES
 
 MANIFEST = "sample-pack.json"
 STORE_NAME = "sample-media"
@@ -251,7 +252,13 @@ class SampleMedia:
             )
         return result
 
-    def import_pack(self, archive: BinaryIO, expected_sha256: str) -> Reference:
+    def import_pack(
+        self,
+        archive: BinaryIO,
+        expected_sha256: str,
+        *,
+        generated: tuple[str, Path] | None = None,
+    ) -> Reference:
         from .runtime import sync_dir
 
         if not re.fullmatch(DIGEST, expected_sha256):
@@ -286,6 +293,10 @@ class SampleMedia:
                         raise Refusal("invalid_sample_pack_archive")
                     data = package.read(files[MANIFEST])
                     manifest = parse_manifest(data)
+                    if manifest.id in RECIPES and (
+                        generated is None or manifest.id != generated[0]
+                    ):
+                        raise Refusal("sample_pack_reserved_recipe")
                     if set(files) != {MANIFEST, *(row.path for row in manifest.files)}:
                         raise Refusal("sample_pack_archive_inventory_mismatch")
                     reference = manifest.reference(data)
@@ -310,7 +321,7 @@ class SampleMedia:
                     if len(self.inventory()) >= MAX_PACKS:
                         raise Refusal("sample_pack_capacity")
                     with tempfile.TemporaryDirectory(
-                        prefix=".stage-", dir=self.root
+                        prefix=".stage-", dir=generated[1] if generated else self.root
                     ) as scratch:
                         tree = Path(scratch) / "media"
                         tree.mkdir(mode=0o755)

@@ -172,7 +172,6 @@
 <section aria-labelledby="sample-media">
   <h2 id="sample-media">Sample libraries</h2>
   {% if sample_error %}<p class="notice" role="alert">{{ sample_error }}</p>{% endif %}
-  {% if sample_media is not none %}
   <details>
     <summary>Generate a larger realistic library</summary>
     <p>Use a prepared, stopped working profile. These packs need more storage and provider scan time than Realistic Small.</p>
@@ -192,7 +191,6 @@
       <button type="submit" name="operation" value="setup">Set up library</button>
     </form>
   </details>
-  {% endif %}
   {% if sample_media is none %}
   <p>The managed sample pack inventory is unavailable. Refresh to check again.</p>
   {% elif not sample_media.packs %}
