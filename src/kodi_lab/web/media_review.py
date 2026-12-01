@@ -42,6 +42,7 @@ from kodi_lab.web.storage_inventory import byte_size
 
 Filter = Literal["all", "screenshots", "videos"]
 PAGE_SIZE = 12
+ReviewPage = Annotated[int, Query(ge=1, le=(SLOT_LIMIT + PAGE_SIZE - 1) // PAGE_SIZE)]
 CONFIRM_SECONDS = 300
 ACTIVE_VIDEO_READS = 4
 READ_SECONDS = 60
@@ -74,6 +75,12 @@ class ReviewTransfer(StreamingResponse):
 
 def login_destination(value: str) -> str:
     return f"/media-review/{value}" if IDENTIFIER.fullmatch(value) else "/kodi"
+
+
+def view_query(show: Filter, page: int) -> str:
+    if show == "all" and page == 1:
+        return ""
+    return f"?show={show}&page={page}"
 
 
 def usage(store: ReviewStore) -> dict[str, int | str | bool]:
@@ -148,7 +155,7 @@ def owner_media_router(
         request: Request,
         admin: AuthenticatedWebSession = session,
         show: Filter = "all",
-        page: Annotated[int, Query(ge=1, le=3)] = 1,
+        page: ReviewPage = 1,
     ) -> Response:
         try:
             entries = store.list()
@@ -161,6 +168,11 @@ def owner_media_router(
             for asset in entries
             if show == "all" or (show == "screenshots") == (asset.kind == "screenshot")
         ]
+        last_page = max(1, (len(assets) + PAGE_SIZE - 1) // PAGE_SIZE)
+        if page > last_page and not error:
+            return RedirectResponse(
+                "/media-review" + view_query(show, last_page), status_code=303
+            )
         offset = (page - 1) * PAGE_SIZE
         return render(
             request,
@@ -169,6 +181,7 @@ def owner_media_router(
             assets=assets[offset : offset + PAGE_SIZE],
             show=show,
             page=page,
+            view_query=view_query(show, page),
             has_more=offset + PAGE_SIZE < len(assets),
             error=error,
             full=len(entries) >= SLOT_LIMIT
@@ -181,7 +194,11 @@ def owner_media_router(
         name="media_review_detail",
     )
     def detail(
-        request: Request, identifier: UUID, admin: AuthenticatedWebSession = session
+        request: Request,
+        identifier: UUID,
+        admin: AuthenticatedWebSession = session,
+        show: Filter = "all",
+        page: ReviewPage = 1,
     ) -> Response:
         try:
             with store.directory() as directory:
@@ -189,11 +206,22 @@ def owner_media_router(
                 file.close()
         except FileNotFoundError:
             return render(
-                request, "media-review-detail.html", admin, status=404, asset=None
+                request,
+                "media-review-detail.html",
+                admin,
+                status=404,
+                asset=None,
+                view_query=view_query(show, page),
             )
         except (ReviewStorageError, OSError) as error:
             raise HTTPException(503) from error
-        return render(request, "media-review-detail.html", admin, asset=asset)
+        return render(
+            request,
+            "media-review-detail.html",
+            admin,
+            asset=asset,
+            view_query=view_query(show, page),
+        )
 
     @router.api_route(
         "/api/media-review/{identifier}/content",
@@ -314,7 +342,10 @@ def owner_media_router(
 
     @router.post("/media-review/actions/preview", response_class=HTMLResponse)
     async def preview(
-        request: Request, admin: AuthenticatedWebSession = session
+        request: Request,
+        admin: AuthenticatedWebSession = session,
+        show: Filter = "all",
+        page: ReviewPage = 1,
     ) -> Response:
         form = await read_form(request, admin, {"one", "selected"})
         one = form.get("one", [])
@@ -330,6 +361,7 @@ def owner_media_router(
                 "media-review-confirm.html",
                 admin,
                 error="Select one or more review copies before continuing.",
+                view_query=view_query(show, page),
             )
         try:
             assets: list[Asset] = []
@@ -351,6 +383,7 @@ def owner_media_router(
                 "media-review-confirm.html",
                 admin,
                 error="A review copy is unavailable. Return and select again.",
+                view_query=view_query(show, page),
             )
         packed = base64.urlsafe_b64encode(
             json.dumps(
@@ -363,11 +396,15 @@ def owner_media_router(
             admin,
             assets=assets,
             token=f"{packed}.{signature(packed, admin)}",
+            view_query=view_query(show, page),
         )
 
     @router.post("/media-review/actions/delete", response_class=HTMLResponse)
     async def delete(
-        request: Request, admin: AuthenticatedWebSession = session
+        request: Request,
+        admin: AuthenticatedWebSession = session,
+        show: Filter = "all",
+        page: ReviewPage = 1,
     ) -> Response:
         form = await read_form(request, admin, {"token"})
         tokens = form.get("token", [])
@@ -399,7 +436,10 @@ def owner_media_router(
                 admin,
                 status=409,
                 error="Selection changed or storage is busy. Review again.",
+                view_query=view_query(show, page),
             )
-        return RedirectResponse("/media-review", status_code=303)
+        return RedirectResponse(
+            "/media-review" + view_query(show, page), status_code=303
+        )
 
     return router

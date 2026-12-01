@@ -2,7 +2,7 @@
 {% set nav_section = "media" %}
 {% block title %}Media Review · Kodi Lab{% endblock %}
 {% block content %}
-<p><a href="/media-review">Back to Media Review</a></p>
+<p><a href="/media-review{{ view_query }}">Back to Media Review</a></p>
 {% if asset %}
 <h1>{{ asset.name }}</h1>
 {% if asset.kind == "screenshot" %}
@@ -19,7 +19,7 @@
   <p>SHA-256 <code>{{ asset.sha256 }}</code></p>
   <p>Submitted with an authorized agent credential. This page records submission time and measured file details.</p>
 </details>
-<form class="actions" method="post" action="/media-review/actions/preview">
+<form class="actions" method="post" action="/media-review/actions/preview{{ view_query }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <a class="button-link" href="/api/media-review/{{ asset.id.hex }}/content?download=true">Download exact file</a>
   <button name="one" value="{{ asset.id.hex }}">Review deletion</button>
