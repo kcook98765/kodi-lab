@@ -141,9 +141,9 @@ def dispatch_locked(
         vault.audit(doc, actor, "grant", "complete", alias, grant)
         return {"state": "complete"}
     if operation == "vault_clear_native":
-        destination = binding(ctl, (DESTINATION[0], args["setting"]))
+        native_destination = binding(ctl, (DESTINATION[0], args["setting"]))
         require_mutation(ctl)
-        return apply_native(ctl, vault, doc, "clear_native", "", destination, "")
+        return apply_native(ctl, vault, doc, "clear_native", "", native_destination, "")
     return agent(ctl, vault, doc, actor, operation, args)
 
 
