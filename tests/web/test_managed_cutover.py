@@ -77,7 +77,8 @@ def test_sample_library_web_setup_uses_administrator_route(
     path = "/api/managed-kodi/omega/sample-library"
     assert client.get(path).status_code == 401
     csrf = login(client)
-    body = {"pack": "small-3"}
+    profile = "a" * 32
+    body = {"pack": "small-3", "profile": profile}
     assert client.post(path, json=body).status_code == 403
     assert calls == []
     headers = {**ORIGIN, "X-Kodi-Lab-CSRF": csrf}
@@ -89,10 +90,35 @@ def test_sample_library_web_setup_uses_administrator_route(
     )
     assert client.post(path, json=body, headers=headers).status_code == 200
     assert client.get(path).status_code == 200
+    assert (
+        client.post(path, json={"pack": "small-3"}, headers=headers).status_code == 422
+    )
     assert calls == [
-        ("admin", "sample_media_setup", {"generation": "omega", "pack": "small-3"}),
+        (
+            "admin",
+            "sample_media_setup",
+            {"generation": "omega", "pack": "small-3", "profile": profile},
+        ),
         ("admin", "sample_media_check", {"generation": "omega"}),
     ]
+    advanced = {
+        "operation": "setup",
+        "csrf_token": csrf,
+        "pack": "medium-3",
+        "setup_profile": f"omega:{profile}",
+    }
+    response = client.post(
+        "/storage-maintenance/sample-media",
+        data=advanced,
+        headers=ORIGIN,
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert calls[-1] == (
+        "admin",
+        "sample_media_setup",
+        {"generation": "omega", "pack": "medium-3", "profile": profile},
+    )
     page = client.get("/managed-kodi")
     assert "Realistic Small" in page.text and "Offline test library" in page.text
 

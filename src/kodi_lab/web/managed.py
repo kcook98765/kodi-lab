@@ -53,6 +53,7 @@ class ManagedAction(BaseModel):
 class SampleLibrarySetup(BaseModel):
     model_config = ConfigDict(extra="forbid")
     pack: str = Field(max_length=24)
+    profile: str = Field(pattern=r"^[0-9a-f]{32}$")
 
 
 class StartRecording(BaseModel):
@@ -181,7 +182,7 @@ def managed_router(
             result = broker.request(
                 "admin",
                 "sample_media_setup",
-                {"pack": choice.pack, "generation": version},
+                {"pack": choice.pack, "generation": version, "profile": choice.profile},
             )
         except Refusal as exc:
             return refused(exc)

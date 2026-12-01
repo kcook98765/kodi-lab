@@ -38,12 +38,15 @@ if TYPE_CHECKING:
 
 def _pack_references(
     controller: Controller,
-) -> tuple[dict[str, Reference], list[Reference]]:
+) -> tuple[dict[str, Reference], list[Reference], dict[str, str]]:
     profiles = {}
+    slots = {}
     protected = []
     for generation, runtime in controller.runtimes.items():
         if runtime.pointer.exists():
-            reference = read_reference(runtime.root, runtime.read_pointer())
+            slot = runtime.read_pointer()
+            slots[generation] = slot
+            reference = read_reference(runtime.root, slot)
             if reference is not None:
                 profiles[generation] = reference
         directory = runtime.root / "sample-pack-references"
@@ -70,7 +73,7 @@ def _pack_references(
                 raise Refusal("sample_pack_reference_inventory_unavailable")
             if "sample_pack" in data:
                 protected.append(validate_reference(data["sample_pack"]))
-    return profiles, protected
+    return profiles, protected, slots
 
 
 def _engine_has_mount(path: Path) -> bool:
@@ -187,9 +190,9 @@ def sample_progress(controller: Controller, native: Runtime) -> Document:
             movies, {path for path in expected if path.startswith(prefix + "Movies/")}
         )
         show_paths = {
-            "/".join(path.split("/")[:-2]) + "/"
-            for path in expected
-            if path.startswith(prefix + "TV/")
+            prefix + "/".join(item.path.split("/", 2)[:2]) + "/"
+            for item in manifest.files
+            if item.path.startswith("TV/") and item.path.endswith(".mp4")
         }
         if any("{tmdb=" in path for path in show_paths):
             shows = native.rpc(
@@ -268,12 +271,13 @@ def request(controller: Controller, operation: str, arguments: object) -> Docume
     with controller.omega.exclusive():
         store = controller.sample_media
         if operation == "sample_media_inventory" and not arguments:
-            profiles, protected = _pack_references(controller)
+            profiles, protected, slots = _pack_references(controller)
             inventory = store.inventory()
             for item in inventory:
                 item["references"] = sum(ref.id == item["id"] for ref in protected)
             return {
                 "packs": inventory,
+                "setup_profiles": slots,
                 "selections": {
                     generation: ref.model_dump() for generation, ref in profiles.items()
                 },
@@ -291,6 +295,7 @@ def request(controller: Controller, operation: str, arguments: object) -> Docume
         setup = operation == "sample_media_setup" and set(arguments) == {
             "generation",
             "pack",
+            "profile",
         }
         select = operation == "sample_media_select" and set(arguments) == {
             "generation",
@@ -302,6 +307,8 @@ def request(controller: Controller, operation: str, arguments: object) -> Docume
             native.require_not_retired()
             native.require_stopped()
             slot = native.read_pointer()
+            if setup and arguments["profile"] != slot:
+                raise Refusal("sample_pack_working_profile_changed")
             native.require_volume(slot)
             active = read_reference(native.root, slot)
             if setup:
@@ -342,7 +349,7 @@ def request(controller: Controller, operation: str, arguments: object) -> Docume
                 }
             )
             store.require(selected)
-            _, protected = _pack_references(controller)
+            _, protected, _ = _pack_references(controller)
             path = store.root / selected.id
             if any(ref.id == selected.id for ref in protected) or _engine_has_mount(
                 store.daemon_root / selected.id

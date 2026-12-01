@@ -938,7 +938,10 @@ class Controller:
                 status["profile_version"] = f"{major}.{minor}"
         if self.runtime.pointer.exists():
             try:
-                sample = read_reference(self.runtime.root, self.runtime.read_pointer())
+                slot = self.runtime.read_pointer()
+                if self.actor == "admin":
+                    status["sample_setup_profile"] = slot
+                sample = read_reference(self.runtime.root, slot)
                 if sample is not None:
                     pack = self.sample_media.require(sample)
                     target = f"{NATIVE_ROOT}/{sample.id}"

@@ -57,6 +57,9 @@ The online recipe uses Kodi's filename provider identifiers. Older scraper
 versions that lack identifier support may need manual title matching.
 The built-in pack IDs are reserved for the on-site generator. Use a fresh
 custom pack ID if you seal a host-generated tree for manual import.
+Choose and import that custom ID before populating a profile if you need
+the same media pack on several sites. Keep its verified archive and
+manifest digest for import at each destination.
 
 ## Generate and seal the offline Small pack
 
@@ -128,6 +131,14 @@ provider matching. An offline scan measures reproduction with original local
 NFOs. Retain the results under their actual variant.
 
 ## Reset, snapshot and replacement
+
+For recovery, retain the managed volume with its exact registered pack
+and snapshot, and retain the reviewed runtime image separately. A built-in
+recipe can produce a different digest on another system. Snapshot Load
+requires the recorded digest, and the manual importer does not accept
+built-in pack IDs. Kodi Lab's named snapshot workflow restores within its
+site. Sharing a custom media pack does not transfer a populated profile.
+See [managed state and recovery](MANAGED-V2-FRESH-INSTALL.md#state-and-recovery).
 
 Stop preserves the profile, database, artwork cache and pack selection. Reset
 replaces the profile with a clean baseline and clears the selection. Save

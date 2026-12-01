@@ -17,6 +17,7 @@ const sampleCheck = document.querySelector("#managed-sample-check");
 const sampleFeedback = document.querySelector("#managed-sample-feedback");
 let sampleIdentity = "";
 let samplePack;
+let sampleProfile;
 const saved = document.querySelector("#managed-snapshot");
 const snapshotCapacity = document.querySelector("#managed-snapshot-capacity");
 const viewer = document.querySelector("#managed-viewer");
@@ -124,13 +125,21 @@ async function refresh() {
   const {state, owner, operation, profile_version, public_repository_test, retired} = data.profile;
   renderNetwork(data.profile);
   const sample = data.profile.sample_library;
-  const identity = `${state}:${sample?.pack ?? ""}:${sample?.state ?? ""}:${operation?.id ?? ""}`;
+  const profile = data.profile.sample_setup_profile;
+  const identity = `${state}:${sample?.pack ?? ""}:${sample?.state ?? ""}:${profile ?? ""}:${operation?.id ?? ""}`;
   if (identity !== sampleIdentity) sampleFeedback.textContent = "";
   sampleIdentity = identity;
-  if (samplePack !== sample?.pack) {
+  if (samplePack !== sample?.pack || sampleProfile !== profile) {
     samplePack = sample?.pack;
-    sampleChoice.value = [...sampleChoice.options].some(option => option.value === samplePack)
-      ? samplePack : "none";
+    sampleProfile = profile;
+    sampleChoice.querySelector("[data-current-sample]")?.remove();
+    if (samplePack && ![...sampleChoice.options].some(option => option.value === samplePack)) {
+      const current = new Option(samplePack, samplePack);
+      current.dataset.currentSample = "";
+      current.disabled = true;
+      sampleChoice.add(current);
+    }
+    sampleChoice.value = samplePack ?? "none";
   }
   const label = [...sampleChoice.options].find(option => option.value === samplePack)?.text ?? samplePack;
   const libraryStatus = ({
@@ -140,7 +149,8 @@ async function refresh() {
     mounted: "Library available · Media mounted",
   })[sample?.state] ?? "No sample library selected.";
   sampleLibrary.textContent = label ? `${label} · ${libraryStatus}` : libraryStatus;
-  sampleSetup.disabled = busy || state !== "stopped" || Boolean(owner && owner !== "admin");
+  sampleSetup.disabled = busy || state !== "stopped" || !sampleProfile
+    || Boolean(owner && owner !== "admin") || Boolean(sampleChoice.selectedOptions[0]?.disabled);
   sampleCheck.disabled = busy || state !== "ready" || sample?.state !== "mounted";
 
   ready = state === "ready";
@@ -284,13 +294,14 @@ async function sampleAction(setup) {
     const options = setup ? {
       method: "POST",
       headers: {"Content-Type": "application/json", "X-Kodi-Lab-CSRF": panel.dataset.csrf},
-      body: JSON.stringify({pack: sampleChoice.value}),
+      body: JSON.stringify({pack: sampleChoice.value, profile: sampleProfile}),
     } : {cache: "no-store"};
     const response = await fetch(base + "/sample-library", options);
     const data = await response.json();
     if (!response.ok) {
       message = ({
         sample_pack_profile_reset_required: "Save any profile you want to keep, then use Reset before switching libraries.",
+        sample_pack_working_profile_changed: "The working profile changed. Review it before choosing a library.",
         sample_pack_storage_limit: "There is too little free space to generate this library.",
         sample_pack_identity_mismatch: "A different pack uses this library name. Review the stored pack.",
         sample_pack_generation_failed: "Kodi Lab could not generate this library. Verify storage and retry.",
@@ -330,6 +341,7 @@ async function sampleAction(setup) {
 }
 
 sampleSetup.addEventListener("click", () => { void sampleAction(true); });
+sampleChoice.addEventListener("change", () => { void refresh(); });
 sampleCheck.addEventListener("click", () => { void sampleAction(false); });
 panel.addEventListener("click", event => {
   const button = event.target.closest("button[data-action]");

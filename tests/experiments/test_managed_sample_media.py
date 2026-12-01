@@ -193,7 +193,12 @@ def test_builtin_selection_reuses_pack_and_preserves_existing_profile(
         path.write_bytes(b"clip")
 
     monkeypatch.setattr(sample_recipes, "encode_clip", encode)
-    args = {"generation": "omega", "pack": "small-3"}
+    args = {"generation": "omega", "pack": "small-3", "profile": slot}
+    with pytest.raises(Refusal, match="sample_pack_working_profile_changed"):
+        sample_media_admin.request(
+            controller, "sample_media_setup", args | {"profile": "b" * 32}
+        )
+    assert not creates
     result = sample_media_admin.request(controller, "sample_media_setup", args)
     assert result["pack"] == "small-3"
     assert sample_media_admin.request(controller, "sample_media_setup", args) == result

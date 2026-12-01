@@ -10,6 +10,7 @@ import ipaddress
 import json
 import logging
 import os
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from dataclasses import asdict, dataclass
@@ -1989,6 +1990,7 @@ def create_app(
         pack: Annotated[str, Form(max_length=64)],
         manifest_sha256: Annotated[str, Form(max_length=64)] = "",
         generation: Annotated[str, Form(max_length=8)] = "",
+        setup_profile: Annotated[str, Form(max_length=40)] = "",
         csrf_token: Annotated[str, Form(max_length=256)] = "",
         authenticated: AuthenticatedWebSession = Depends(current_session),
     ) -> Response:
@@ -2000,7 +2002,16 @@ def create_app(
         arguments = {"pack": pack}
         if operation != "setup":
             arguments["manifest_sha256"] = manifest_sha256
-        if operation in {"select", "setup"}:
+        if operation == "setup":
+            generation, separator, profile = setup_profile.partition(":")
+            if (
+                not separator
+                or generation not in RELEASES
+                or not re.fullmatch(r"[0-9a-f]{32}", profile)
+            ):
+                raise HTTPException(422, "Select a working profile")
+            arguments.update(generation=generation, profile=profile)
+        elif operation == "select":
             arguments["generation"] = generation
         try:
             managed.request("admin", f"sample_media_{operation}", arguments)
@@ -2012,6 +2023,9 @@ def create_app(
                 ),
                 "sample_pack_referenced": (
                     "A profile, snapshot or container still references the pack."
+                ),
+                "sample_pack_working_profile_changed": (
+                    "The working profile changed. Review it before choosing a library."
                 ),
                 "clean_stop_required": "Stop the runtime before selecting a pack.",
                 "managed_profile_not_prepared": (
