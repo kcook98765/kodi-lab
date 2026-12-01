@@ -36,6 +36,7 @@ RECIPES = {
     )
 }
 CATALOG = Path(__file__).with_name("sample_catalog.json")
+PORTABLE_TITLE = str.maketrans("", "", '\\:,*?<>|"/')
 
 
 def sidecar(path: Path, kind: str, **metadata: str) -> None:
@@ -130,12 +131,13 @@ def realistic_library(destination: Path, clip: Path, recipe: Recipe) -> None:
     catalog = json.loads(CATALOG.read_bytes())
     destination.mkdir()
     for movie in catalog["movies"][: recipe.movies]:
-        label = f"{movie['title']} ({movie['year']}) {{tmdb={movie['tmdb']}}}"
+        title = movie["title"].translate(PORTABLE_TITLE).strip().lstrip(".")
+        label = f"{title} ({movie['year']}) {{tmdb={movie['tmdb']}}}"
         folder = destination / "Movies" / label
         folder.mkdir(parents=True)
         os.link(clip, folder / f"{label}.mp4")
     for show in catalog["shows"][: recipe.shows]:
-        title = show["title"]
+        title = show["title"].translate(PORTABLE_TITLE).strip().lstrip(".")
         label = f"{title} ({show['year']}) {{tmdb={show['tmdb']}}}"
         # Interleave seasons so the Small pack also exercises season navigation.
         selected = [

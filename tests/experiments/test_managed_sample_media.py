@@ -166,6 +166,11 @@ def test_builtin_recipes_keep_counts_and_one_generated_clip(
     assert bool(list(target.rglob("*.nfo"))) is recipe.offline
     if not recipe.offline:
         assert all("{tmdb=" in path.relative_to(target).parts[1] for path in found)
+    archive = tmp_path / "sealed.zip"
+    sample_media_admin.seal_pack(
+        target, name, sample_recipes.recipe_revision(recipe), archive
+    )
+    assert archive.is_file()
 
 
 def test_builtin_selection_reuses_pack_and_preserves_existing_profile(
