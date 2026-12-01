@@ -168,9 +168,7 @@ def test_builtin_recipes_keep_counts_and_one_generated_clip(
     if not recipe.offline:
         assert all("{tmdb=" in path.relative_to(target).parts[1] for path in found)
     archive = tmp_path / "sealed.zip"
-    digest = seal_pack(
-        target, name, sample_recipes.recipe_revision(recipe), archive
-    )
+    digest = seal_pack(target, name, sample_recipes.recipe_revision(recipe), archive)
     with (
         archive.open("rb") as source,
         pytest.raises(Refusal, match="sample_pack_reserved_recipe"),
