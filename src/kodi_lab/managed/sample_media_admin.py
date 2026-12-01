@@ -18,18 +18,14 @@ from .protocol import Document, Refusal
 from .runtime import Runtime, require_unmounted_tree, sync_dir
 from .sample_media import (
     DIGEST,
-    GENERATED_ORIGIN,
-    MAX_BYTES,
     NATIVE_ROOT,
-    RESERVE,
     Reference,
     SampleMedia,
     read_reference,
-    seal_pack,
     validate_reference,
     write_reference,
 )
-from .sample_recipes import RECIPES, Recipe, generate_library, recipe_revision
+from .sample_recipes import RECIPES
 from .source_provenance import MAX_SOURCE_METADATA
 
 if TYPE_CHECKING:
@@ -102,47 +98,6 @@ def _engine_has_mount(path: Path) -> bool:
                 if source == path or path in source.parents or source in path.parents:
                     return True
     return False
-
-
-def materialize(store: SampleMedia, recipe: Recipe) -> Reference:
-    folder = store.root / recipe.pack
-    if store.root.is_symlink():
-        raise Refusal("invalid_sample_pack_inventory")
-    workspace = store.root / ".recipe-staging"
-    try:
-        if workspace.exists() or workspace.is_symlink():
-            require_unmounted_tree(workspace)
-            shutil.rmtree(workspace)
-        revision = recipe_revision(recipe)
-        if folder.exists() or folder.is_symlink():
-            manifest, reference = store.get(recipe.pack)
-            origin = folder / GENERATED_ORIGIN
-            if (
-                manifest.source_revision != revision
-                or origin.is_symlink()
-                or not origin.is_file()
-                or origin.stat().st_size != 64
-                or origin.read_bytes() != reference.manifest_sha256.encode("ascii")
-            ):
-                raise Refusal("sample_pack_identity_mismatch")
-            return reference
-        store.root.mkdir(mode=0o700, exist_ok=True)
-        if shutil.disk_usage(store.root).free < RESERVE + 3 * MAX_BYTES:
-            raise Refusal("sample_pack_storage_limit")
-        workspace.mkdir(mode=0o700)
-        try:
-            media = workspace / "media"
-            archive = workspace / "library.zip"
-            generate_library(media, recipe)
-            digest = seal_pack(media, recipe.pack, revision, archive)
-            with archive.open("rb") as source:
-                return store.import_pack(
-                    source, digest, generated=(recipe.pack, workspace)
-                )
-        finally:
-            shutil.rmtree(workspace)
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
-        raise Refusal("sample_pack_generation_failed") from error
 
 
 def sample_progress(controller: Controller, native: Runtime) -> Document:
@@ -322,7 +277,7 @@ def request(controller: Controller, operation: str, arguments: object) -> Docume
                     return {"generation": native.generation, "state": "none"}
                 if pack not in RECIPES:
                     raise Refusal("invalid_sample_pack_id")
-                selected = materialize(store, RECIPES[pack])
+                selected = store.materialize(RECIPES[pack])
             else:
                 selected = validate_reference(
                     {

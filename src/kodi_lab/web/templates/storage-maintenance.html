@@ -199,6 +199,7 @@
   {% elif not sample_media.packs %}
   <p>No sample packs are available yet. Set up an optional library in Managed Kodi or import a verified pack with the installer.</p>
   {% else %}
+  <p>The media total counts every title. Generated titles can share a clip on disk.</p>
   {% if sample_media.selections %}
   <ul>
     {% for generation, selection in sample_media.selections.items() %}
@@ -209,7 +210,7 @@
   {% for pack in sample_media.packs %}
   <div class="maintenance-item">
     <h3>{{ pack.id }}</h3>
-    <p>Available · {{ pack.movies }} movies · {{ pack.episodes }} episodes · {{ byte_size(pack.bytes) }}</p>
+    <p>Available · {{ pack.movies }} movies · {{ pack.episodes }} episodes · {{ byte_size(pack.bytes) }} of media</p>
     <p>{{ "Local NFO scan" if pack.variant == "offline" else "Native online scraper scan" }} · {{ pack.references }} retained references</p>
     <form method="post" action="/storage-maintenance/sample-media">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import stat
+import subprocess
 import tempfile
 from pathlib import Path, PurePosixPath
 from typing import Annotated, BinaryIO, Literal
@@ -17,7 +18,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile, ZipInfo
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from .protocol import Document, Refusal
-from .sample_recipes import RECIPES
+from .sample_recipes import RECIPES, Recipe, generate_library, recipe_revision
 
 MANIFEST = "sample-pack.json"
 GENERATED_ORIGIN = ".built-in-recipe"
@@ -143,9 +144,11 @@ def parse_manifest(data: bytes) -> Manifest:
     raise Refusal("invalid_sample_pack_manifest")
 
 
-def seal_pack(root: Path, pack: str, revision: str, output: Path) -> str:
-    """Seal a local media layout using the same manifest accepted by import."""
+def _local_manifest(
+    root: Path, pack: str, revision: str, *, built_in: bool = False
+) -> Manifest:
     assets = []
+    digests: dict[tuple[int, int], str] = {}
     for section in ("Movies", "TV"):
         directory = root / section
         if directory.is_symlink() or not directory.is_dir():
@@ -158,15 +161,26 @@ def seal_pack(root: Path, pack: str, revision: str, output: Path) -> str:
             if path.is_dir():
                 continue
             with path.open("rb") as stream:
-                sha = hashlib.file_digest(stream, "sha256").hexdigest()
+                info = os.fstat(stream.fileno())
+                identity = (info.st_dev, info.st_ino)
+                sha = digests.get(identity)
+                if sha is None:
+                    sha = hashlib.file_digest(stream, "sha256").hexdigest()
+                    if built_in:
+                        # The private generator links every video to one clip.
+                        os.fchmod(stream.fileno(), 0o444)
+                        os.fsync(stream.fileno())
+                        digests[identity] = sha
+                if built_in and path.suffix == ".nfo":
+                    _check_nfo(path)
             assets.append(
                 {
                     "path": path.relative_to(root).as_posix(),
-                    "bytes": path.stat().st_size,
+                    "bytes": info.st_size,
                     "sha256": sha,
                 }
             )
-    manifest = Manifest.model_validate(
+    return Manifest.model_validate(
         {
             "schema_version": 1,
             "id": pack,
@@ -175,6 +189,17 @@ def seal_pack(root: Path, pack: str, revision: str, output: Path) -> str:
             "files": assets,
         }
     )
+
+
+def _check_nfo(path: Path) -> None:
+    data = path.read_bytes().replace(b"\x00", b"")
+    if re.search(rb"<!\s*(?:DOCTYPE|ENTITY)", data, re.I):
+        raise Refusal("invalid_sample_pack_nfo")
+
+
+def seal_pack(root: Path, pack: str, revision: str, output: Path) -> str:
+    """Seal a local media layout using the same manifest accepted by import."""
+    manifest = _local_manifest(root, pack, revision)
     if output.resolve().is_relative_to(root):
         raise ValueError("Write the package outside the original sample media tree")
     archive = ZipFile(output, "x", compression=ZIP_STORED)
@@ -253,12 +278,75 @@ class SampleMedia:
             )
         return result
 
+    def materialize(self, recipe: Recipe) -> Reference:
+        """Atomically publish a locally generated built-in pack."""
+        from .runtime import require_unmounted_tree, sync_dir
+
+        if self.root.is_symlink():
+            raise Refusal("invalid_sample_pack_inventory")
+        workspace = self.root / ".recipe-staging"
+        destination = self.root / recipe.pack
+        try:
+            if workspace.exists() or workspace.is_symlink():
+                require_unmounted_tree(workspace)
+                shutil.rmtree(workspace)
+            revision = recipe_revision(recipe)
+            if destination.exists() or destination.is_symlink():
+                manifest, reference = self.get(recipe.pack)
+                origin = destination / GENERATED_ORIGIN
+                if (
+                    manifest.source_revision != revision
+                    or origin.is_symlink()
+                    or not origin.is_file()
+                    or origin.stat().st_size != 64
+                    or origin.read_bytes() != reference.manifest_sha256.encode("ascii")
+                ):
+                    raise Refusal("sample_pack_identity_mismatch")
+                return reference
+
+            self.root.mkdir(mode=0o700, exist_ok=True)
+            if len(self.inventory()) >= MAX_PACKS:
+                raise Refusal("sample_pack_capacity")
+            if shutil.disk_usage(self.root).free < RESERVE + MAX_BYTES:
+                raise Refusal("sample_pack_storage_limit")
+
+            workspace.mkdir(mode=0o700)
+            try:
+                tree = workspace / "media"
+                generate_library(tree, recipe)
+                manifest = _local_manifest(tree, recipe.pack, revision, built_in=True)
+                data = manifest.model_dump_json().encode()
+                if len(data) > MANIFEST_BYTES:
+                    raise Refusal("invalid_sample_pack_manifest")
+                reference = manifest.reference(data)
+                for name, payload in (
+                    (MANIFEST, data),
+                    (GENERATED_ORIGIN, reference.manifest_sha256.encode("ascii")),
+                ):
+                    with (tree / name).open("xb") as output:
+                        output.write(payload)
+                        output.flush()
+                        os.fchmod(output.fileno(), 0o444)
+                        os.fsync(output.fileno())
+                for directory in sorted(
+                    (p for p in tree.rglob("*") if p.is_dir()), reverse=True
+                ):
+                    directory.chmod(0o755)
+                    sync_dir(directory)
+                tree.chmod(0o755)
+                sync_dir(tree)
+                tree.rename(destination)
+                sync_dir(self.root)
+                return reference
+            finally:
+                shutil.rmtree(workspace)
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            raise Refusal("sample_pack_generation_failed") from error
+
     def import_pack(
         self,
         archive: BinaryIO,
         expected_sha256: str,
-        *,
-        generated: tuple[str, Path] | None = None,
     ) -> Reference:
         from .runtime import sync_dir
 
@@ -294,9 +382,7 @@ class SampleMedia:
                         raise Refusal("invalid_sample_pack_archive")
                     data = package.read(files[MANIFEST])
                     manifest = parse_manifest(data)
-                    if manifest.id in RECIPES and (
-                        generated is None or manifest.id != generated[0]
-                    ):
+                    if manifest.id in RECIPES:
                         raise Refusal("sample_pack_reserved_recipe")
                     if set(files) != {MANIFEST, *(row.path for row in manifest.files)}:
                         raise Refusal("sample_pack_archive_inventory_mismatch")
@@ -322,7 +408,7 @@ class SampleMedia:
                     if len(self.inventory()) >= MAX_PACKS:
                         raise Refusal("sample_pack_capacity")
                     with tempfile.TemporaryDirectory(
-                        prefix=".stage-", dir=generated[1] if generated else self.root
+                        prefix=".stage-", dir=self.root
                     ) as scratch:
                         tree = Path(scratch) / "media"
                         tree.mkdir(mode=0o755)
@@ -333,13 +419,6 @@ class SampleMedia:
                             output.flush()
                             os.fsync(output.fileno())
                         manifest_path.chmod(0o444)
-                        if generated:
-                            origin = tree / GENERATED_ORIGIN
-                            with origin.open("x", encoding="ascii") as output:
-                                output.write(reference.manifest_sha256)
-                                output.flush()
-                                os.fsync(output.fileno())
-                            origin.chmod(0o444)
                         for directory in sorted(
                             (p for p in tree.rglob("*") if p.is_dir()), reverse=True
                         ):
@@ -389,9 +468,7 @@ class SampleMedia:
             if count != row.bytes or sha.hexdigest() != row.sha256:
                 raise Refusal("sample_pack_member_digest_mismatch")
             if path.suffix == ".nfo":
-                data = path.read_bytes().replace(b"\x00", b"")
-                if re.search(rb"<!\s*(?:DOCTYPE|ENTITY)", data, re.I):
-                    raise Refusal("invalid_sample_pack_nfo")
+                _check_nfo(path)
 
 
 def reference_file(root: Path, slot: str) -> Path:
