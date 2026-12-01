@@ -170,11 +170,22 @@ def test_builtin_recipes_keep_counts_and_one_generated_clip(
         assert all("{tmdb=" in path.relative_to(target).parts[1] for path in found)
     archive = tmp_path / "sealed.zip"
     digest = seal_pack(target, name, sample_recipes.recipe_revision(recipe), archive)
+    store = SampleMedia(tmp_path)
     with (
         archive.open("rb") as source,
         pytest.raises(Refusal, match="sample_pack_reserved_recipe"),
     ):
-        SampleMedia(tmp_path).import_pack(source, digest)
+        store.import_pack(source, digest)
+    installed = store.materialize(recipe)
+    tree = store.root / name
+    with ZipFile(archive) as package:
+        assert (tree / MANIFEST).read_bytes() == package.read(MANIFEST)
+    assert (tree / GENERATED_ORIGIN).read_text() == installed.manifest_sha256
+    clips = [path.stat() for path in tree.rglob("*.mp4")]
+    assert len(clips) == len(found)
+    assert len({(info.st_dev, info.st_ino) for info in clips}) == 1
+    assert all(info.st_mode & 0o777 == 0o444 for info in clips)
+    assert not (store.root / ".recipe-staging").exists()
 
 
 def test_builtin_selection_reuses_pack_and_preserves_existing_profile(
@@ -242,5 +253,5 @@ def test_interrupted_generation_leaves_no_registered_pack_or_staging(
 
     monkeypatch.setattr(sample_recipes, "encode_clip", interrupted)
     with pytest.raises(Refusal, match="sample_pack_generation_failed"):
-        sample_media_admin.materialize(store, recipe)
+        store.materialize(recipe)
     assert not list(store.root.iterdir())
