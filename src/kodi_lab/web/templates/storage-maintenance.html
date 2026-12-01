@@ -172,6 +172,7 @@
 <section aria-labelledby="sample-media">
   <h2 id="sample-media">Sample libraries</h2>
   {% if sample_error %}<p class="notice" role="alert">{{ sample_error }}</p>{% endif %}
+  {% set setup_profiles = sample_media.setup_profiles if sample_media and sample_media.setup_profiles else {} %}
   <details>
     <summary>Generate a larger realistic library</summary>
     <p>Use a prepared, stopped working profile. These packs need more storage and provider scan time than Realistic Small.</p>
@@ -183,7 +184,6 @@
         <option value="large-3">Large · 250 movies and 750 episodes</option>
       </select>
       <label for="sample-large-generation">Stopped working profile</label>
-      {% set setup_profiles = sample_media.setup_profiles if sample_media and sample_media.setup_profiles else {} %}
       <select name="setup_profile" id="sample-large-generation" required>
         {% for generation, profile in setup_profiles.items() %}
         <option value="{{ generation }}:{{ profile }}"{% if generation == "omega" %} selected{% endif %}>{{ generation | capitalize }}</option>
@@ -216,12 +216,14 @@
       <input type="hidden" name="pack" value="{{ pack.id }}">
       <input type="hidden" name="manifest_sha256" value="{{ pack.manifest_sha256 }}">
       <label for="sample-generation-{{ pack.id }}">Stopped working profile</label>
-      <select name="generation" id="sample-generation-{{ pack.id }}" required>
-        {% for generation in generations %}
-        <option value="{{ generation }}">{{ generation | capitalize }}</option>
+      <select name="setup_profile" id="sample-generation-{{ pack.id }}" required>
+        {% for generation, profile in setup_profiles.items() %}
+        <option value="{{ generation }}:{{ profile }}"{% if generation == "omega" %} selected{% endif %}>{{ generation | capitalize }}</option>
+        {% else %}
+        <option value="">No prepared working profile available</option>
         {% endfor %}
       </select>
-      <button type="submit" name="operation" value="select">Select pack</button>
+      <button type="submit" name="operation" value="select"{% if not setup_profiles %} disabled{% endif %}>Select pack</button>
     </form>
     {% if pack.references == 0 %}
     <details>

@@ -1989,7 +1989,6 @@ def create_app(
         operation: Annotated[str, Form(max_length=12)],
         pack: Annotated[str, Form(max_length=64)],
         manifest_sha256: Annotated[str, Form(max_length=64)] = "",
-        generation: Annotated[str, Form(max_length=8)] = "",
         setup_profile: Annotated[str, Form(max_length=40)] = "",
         csrf_token: Annotated[str, Form(max_length=256)] = "",
         authenticated: AuthenticatedWebSession = Depends(current_session),
@@ -2002,7 +2001,7 @@ def create_app(
         arguments = {"pack": pack}
         if operation != "setup":
             arguments["manifest_sha256"] = manifest_sha256
-        if operation == "setup":
+        if operation in {"setup", "select"}:
             generation, separator, profile = setup_profile.partition(":")
             if (
                 not separator
@@ -2011,8 +2010,6 @@ def create_app(
             ):
                 raise HTTPException(422, "Select a working profile")
             arguments.update(generation=generation, profile=profile)
-        elif operation == "select":
-            arguments["generation"] = generation
         try:
             managed.request("admin", f"sample_media_{operation}", arguments)
         except ManagedRefusal as error:

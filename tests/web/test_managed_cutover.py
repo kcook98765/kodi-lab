@@ -119,6 +119,35 @@ def test_sample_library_web_setup_uses_administrator_route(
         "sample_media_setup",
         {"generation": "omega", "pack": "medium-3", "profile": profile},
     )
+    manifest = "b" * 64
+    selection = advanced | {"operation": "select", "manifest_sha256": manifest}
+    assert (
+        client.post(
+            "/storage-maintenance/sample-media",
+            data=selection | {"setup_profile": "", "generation": "omega"},
+            headers=ORIGIN,
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/storage-maintenance/sample-media",
+            data=selection,
+            headers=ORIGIN,
+            follow_redirects=False,
+        ).status_code
+        == 303
+    )
+    assert calls[-1] == (
+        "admin",
+        "sample_media_select",
+        {
+            "generation": "omega",
+            "pack": "medium-3",
+            "profile": profile,
+            "manifest_sha256": manifest,
+        },
+    )
     page = client.get("/managed-kodi")
     assert "Realistic Small" in page.text and "Offline test library" in page.text
 

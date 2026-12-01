@@ -301,13 +301,14 @@ def request(controller: Controller, operation: str, arguments: object) -> Docume
             "generation",
             "pack",
             "manifest_sha256",
+            "profile",
         }
         if setup or select:
             native = runtime_for(controller, arguments)
             native.require_not_retired()
             native.require_stopped()
             slot = native.read_pointer()
-            if setup and arguments["profile"] != slot:
+            if arguments["profile"] != slot:
                 raise Refusal("sample_pack_working_profile_changed")
             native.require_volume(slot)
             active = read_reference(native.root, slot)

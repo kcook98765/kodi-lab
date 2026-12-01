@@ -18,6 +18,9 @@ const sampleFeedback = document.querySelector("#managed-sample-feedback");
 let sampleIdentity = "";
 let samplePack;
 let sampleProfile;
+let sampleCanSetup = false;
+let refreshIssued = 0;
+let refreshRendered = 0;
 const saved = document.querySelector("#managed-snapshot");
 const snapshotCapacity = document.querySelector("#managed-snapshot-capacity");
 const viewer = document.querySelector("#managed-viewer");
@@ -99,9 +102,18 @@ function renderNetwork(profile) {
   networkStatus.textContent = `Saved policy: ${savedMode} · Current: ${effectiveMode}`;
 }
 
+function updateSampleSetup() {
+  sampleSetup.disabled = busy || !sampleCanSetup || Boolean(sampleChoice.selectedOptions[0]?.disabled);
+}
+
 async function refresh() {
+  const request = ++refreshIssued;
   const response = await fetch(base, {cache: "no-store"});
   if (response.status === 401) {
+    if (request < refreshRendered) return;
+    refreshRendered = request;
+    sampleCanSetup = false;
+    updateSampleSetup();
     ready = false;
     if (watching) stopWatching();
     updateViewerControls();
@@ -110,6 +122,8 @@ async function refresh() {
     return;
   }
   const data = await response.json();
+  if (request < refreshRendered) return;
+  refreshRendered = request;
   if (!response.ok) {
     if (data.code === "managed_busy") {
       if (!watching) statusLine.textContent = "Waiting for Kodi Lab to finish another operation…";
@@ -149,8 +163,8 @@ async function refresh() {
     mounted: "Library available · Media mounted",
   })[sample?.state] ?? "No sample library selected.";
   sampleLibrary.textContent = label ? `${label} · ${libraryStatus}` : libraryStatus;
-  sampleSetup.disabled = busy || state !== "stopped" || !sampleProfile
-    || Boolean(owner && owner !== "admin") || Boolean(sampleChoice.selectedOptions[0]?.disabled);
+  sampleCanSetup = state === "stopped" && Boolean(sampleProfile) && (!owner || owner === "admin");
+  updateSampleSetup();
   sampleCheck.disabled = busy || state !== "ready" || sample?.state !== "mounted";
 
   ready = state === "ready";
@@ -341,7 +355,7 @@ async function sampleAction(setup) {
 }
 
 sampleSetup.addEventListener("click", () => { void sampleAction(true); });
-sampleChoice.addEventListener("change", () => { void refresh(); });
+sampleChoice.addEventListener("change", updateSampleSetup);
 sampleCheck.addEventListener("click", () => { void sampleAction(false); });
 panel.addEventListener("click", event => {
   const button = event.target.closest("button[data-action]");

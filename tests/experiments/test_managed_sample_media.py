@@ -211,6 +211,15 @@ def test_builtin_selection_reuses_pack_and_preserves_existing_profile(
     assert (
         read_reference(runtime.root, slot) == controller.sample_media.get("small-3")[1]
     )
+    reference = controller.sample_media.get("small-3")[1]
+    select = args | {"manifest_sha256": reference.manifest_sha256}
+    with pytest.raises(Refusal, match="sample_pack_working_profile_changed"):
+        sample_media_admin.request(
+            controller, "sample_media_select", select | {"profile": "b" * 32}
+        )
+    assert (
+        sample_media_admin.request(controller, "sample_media_select", select) == result
+    )
     origin = controller.sample_media.root / "small-3" / GENERATED_ORIGIN
     origin.unlink()
     with pytest.raises(Refusal, match="sample_pack_identity_mismatch"):
