@@ -20,6 +20,7 @@ from .protocol import Document, Refusal
 from .sample_recipes import RECIPES
 
 MANIFEST = "sample-pack.json"
+GENERATED_ORIGIN = ".built-in-recipe"
 STORE_NAME = "sample-media"
 NATIVE_ROOT = "/kodi-lab-media"
 MAX_BYTES = 512 * 1024**2
@@ -332,6 +333,13 @@ class SampleMedia:
                             output.flush()
                             os.fsync(output.fileno())
                         manifest_path.chmod(0o444)
+                        if generated:
+                            origin = tree / GENERATED_ORIGIN
+                            with origin.open("x", encoding="ascii") as output:
+                                output.write(reference.manifest_sha256)
+                                output.flush()
+                                os.fsync(output.fileno())
+                            origin.chmod(0o444)
                         for directory in sorted(
                             (p for p in tree.rglob("*") if p.is_dir()), reverse=True
                         ):

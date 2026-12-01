@@ -292,6 +292,7 @@ async function sampleAction(setup) {
       message = ({
         sample_pack_profile_reset_required: "Save any profile you want to keep, then use Reset before switching libraries.",
         sample_pack_storage_limit: "There is too little free space to generate this library.",
+        sample_pack_identity_mismatch: "A different pack uses this library name. Review the stored pack.",
         sample_pack_generation_failed: "Kodi Lab could not generate this library. Verify storage and retry.",
         sample_pack_managed_owner: "Release the current managed owner before selecting a library.",
         operation_outcome_unconfirmed: "Check the working profile before retrying this operation.",

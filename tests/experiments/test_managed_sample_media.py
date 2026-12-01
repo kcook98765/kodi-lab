@@ -12,6 +12,7 @@ from kodi_lab.managed import sample_media_admin, sample_recipes
 from kodi_lab.managed.controller import Controller
 from kodi_lab.managed.protocol import Refusal
 from kodi_lab.managed.sample_media import (
+    GENERATED_ORIGIN,
     MANIFEST,
     Manifest,
     Reference,
@@ -205,6 +206,10 @@ def test_builtin_selection_reuses_pack_and_preserves_existing_profile(
     assert (
         read_reference(runtime.root, slot) == controller.sample_media.get("small-3")[1]
     )
+    origin = controller.sample_media.root / "small-3" / GENERATED_ORIGIN
+    origin.unlink()
+    with pytest.raises(Refusal, match="sample_pack_identity_mismatch"):
+        sample_media_admin.request(controller, "sample_media_setup", args)
 
 
 def test_interrupted_generation_leaves_no_registered_pack_or_staging(

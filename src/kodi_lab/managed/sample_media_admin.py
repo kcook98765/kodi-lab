@@ -18,6 +18,7 @@ from .protocol import Document, Refusal
 from .runtime import Runtime, require_unmounted_tree, sync_dir
 from .sample_media import (
     DIGEST,
+    GENERATED_ORIGIN,
     MAX_BYTES,
     NATIVE_ROOT,
     RESERVE,
@@ -112,7 +113,14 @@ def materialize(store: SampleMedia, recipe: Recipe) -> Reference:
         revision = recipe_revision(recipe)
         if folder.exists() or folder.is_symlink():
             manifest, reference = store.get(recipe.pack)
-            if manifest.source_revision != revision:
+            origin = folder / GENERATED_ORIGIN
+            if (
+                manifest.source_revision != revision
+                or origin.is_symlink()
+                or not origin.is_file()
+                or origin.stat().st_size != 64
+                or origin.read_bytes() != reference.manifest_sha256.encode("ascii")
+            ):
                 raise Refusal("sample_pack_identity_mismatch")
             return reference
         store.root.mkdir(mode=0o700, exist_ok=True)

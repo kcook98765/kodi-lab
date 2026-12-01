@@ -2023,6 +2023,9 @@ def create_app(
                 ),
                 "managed_recovery_required": "Finish the managed recovery first.",
                 "sample_pack_storage_limit": "Too little free space for this pack.",
+                "sample_pack_identity_mismatch": (
+                    "A different pack uses this library name. Review the stored pack."
+                ),
                 "sample_pack_generation_failed": "The pack could not be generated.",
             }.get(
                 str(error),
