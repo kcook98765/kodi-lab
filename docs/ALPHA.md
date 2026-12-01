@@ -1,6 +1,9 @@
-# Kodi Lab Alpha
+# Kodi Lab development first run
 
-The Alpha is for developers evaluating add-ons, services, plug-ins and skins
+Kodi Lab is available from source. The planned public Alpha remains a draft.
+See the [release readiness record](https://github.com/kcook98765/kodi-lab/issues/499).
+
+This guide is for developers evaluating add-ons, services, plug-ins and skins
 in managed Kodi. Start with a single Linux amd64 site and Kodi Omega 21.3.
 Keep source in your project repository and use controlled media and add-ons
 you trust. Managed Kodi isolation is designed for development.
@@ -8,8 +11,9 @@ you trust. Managed Kodi isolation is designed for development.
 ## Install and sign in
 
 Follow the [Ubuntu installation guide](HOST-INSTALLER.md) with its
-prerequisites and exact source revision. The default Web and agent listener is
-loopback. Access it on the host or through a protected connection. Keep
+prerequisites and exact source revision, or use the
+[Windows 11/WSL2 guide](WINDOWS-WSL2-INSTALL.md) within its qualified scope.
+The default Web and agent listener binds to loopback. Access it on the host or through a protected connection. Keep
 the Lab and its repository off the public Internet. If your devices need LAN
 access, review the [networking guide](WEB-NETWORKING.md) and
 [repository settings](REPOSITORY-NETWORKING.md).

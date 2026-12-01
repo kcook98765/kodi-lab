@@ -1,9 +1,9 @@
 # Windows host installation through WSL2 and Docker Desktop
 
 Windows 11 through Ubuntu 24.04 WSL2 and Docker Desktop's Linux engine is a
-qualified initial-release platform alongside Ubuntu 24.04 amd64. This guide
-covers Windows-hosted Linux containers. Native Windows server execution,
-macOS and ARM64 are not qualified.
+qualified source-installation path alongside Ubuntu 24.04 amd64. This guide
+covers Windows-hosted Linux containers and the tested managed-v2 scope.
+Native Windows server execution, macOS and ARM64 are outside that scope.
 
 ## Qualified managed-v2 scope
 

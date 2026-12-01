@@ -68,5 +68,9 @@ development and recovery guide](MANAGED-V2-FRESH-INSTALL.md).
 | Owns the Web administrator and viewer, target and MCP authorization, private workspace deployment, snapshots and recovery. | Provides agent configuration examples and optional clients for Lab's published contracts. The installed Lab decides authority and runtime state. |
 | Implements native capture, managed sample-library integration, and runtime credential storage and application. | Composes and reviews local media, including verified Lab exports. Generates optional publication packages and forum text. Owner-controlled YouTube authorization and upload run outside Lab. |
 
+The Lab’s private development feed handles managed package admission and
+installation. [kcook-lab-repo](https://github.com/kcook98765/kcook-lab-repo)
+independently distributes selected public Kodi add-ons.
+
 The Toolkit can reuse Lab receipts when checking exported originals. Independently
 supplied local media can use its own hashes and probed stream metadata.

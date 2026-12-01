@@ -1,96 +1,103 @@
 # Kodi Lab
 
-Kodi Lab gives Kodi add-on and skin developers a managed Kodi runtime to use
-with a coding agent. The agent can install and run an add-on, edit a private
-workspace, and check what happened in Kodi. The Web interface gives an
-administrator control of the Lab and an optional live view of Kodi. Use your
-own coding agent and model.
+Kodi Lab gives Kodi add-on and skin developers managed Kodi runtimes for native
+testing. Use the Web interface to run, view and control Kodi, keep recovery
+snapshots, and review private screenshots and recordings. An authorized coding
+agent can also test add-ons and edit a private development workspace. Manual
+operation needs only Kodi Lab, an administrator login and one acquired runtime.
 
-## Choose your home view
+## Release status
 
-New installations open **Essential**, which shows the selected Kodi version,
-its state and ownership, private review results, and storage
-notices. Open the optional first-run checklist to review one runtime, connect
-an external agent if desired, review maintenance and copy a starter prompt.
-Select **Hide checklist** when you are ready to work.
+Kodi Lab is available as source. There is no published GitHub software release
+or official public Alpha package. The `v1.0.0rc2` release is a draft. The
+`1.0.0rc2` package version also appears in development builds, so use the
+source commit and installation receipt to identify an exact candidate. See the
+[release readiness and qualification record](https://github.com/kcook98765/kodi-lab/issues/499).
 
-Use **Home view** to switch to **Advanced** for the full overview and existing
-administration routes. Existing installations default to Advanced until you
-choose a view. The preference is kept by the browser. You can switch views
-while Kodi is running. Use the dedicated **Managed Kodi** page for passive
-viewing, Take Control and Release Control.
+## Install from source
 
-## Start developing with an agent
+| Host | Install and qualification |
+| --- | --- |
+| **Ubuntu 24.04 amd64** | Use the downloaded Python bootstrap or a reviewed Git checkout with rootful Docker Engine and Compose V2. [Ubuntu installation](docs/HOST-INSTALLER.md) |
+| **Windows 11 amd64** | Use Ubuntu 24.04 under WSL2, Docker Desktop in Linux-container mode with WSL integration, and the documented PowerShell bootstrap. Keep checkout and Lab data on the Linux filesystem. Fresh bootstrap and managed Omega 21.3 workflows were qualified. Matrix, Nexus and Piers had catalog checks in that qualification. In-place updates and recording have separate Windows qualification limits. [Windows 11/WSL2 installation](docs/WINDOWS-WSL2-INSTALL.md) |
 
-1. **Install Kodi Lab.** Follow the [Ubuntu installation guide](docs/HOST-INSTALLER.md)
-   for Ubuntu 24.04 amd64, rootful Docker Engine, Compose V2 and Python 3.12.
-   Start with a reviewed source revision and empty volumes. For existing
-   managed-v2 sites, use the [in-place update guide](docs/MANAGED-V2-FRESH-INSTALL.md#update-a-managed-v2-site).
-   See the [Windows 11/WSL2 guide](docs/WINDOWS-WSL2-INSTALL.md) for its separately
-   qualified scope.
-2. **Acquire one runtime.** Sign in as administrator at `http://127.0.0.1:18100/login`
-   (the default). From **Essential** or **Kodi Runtimes**, review and approve one version, then wait
-   for **Ready**. The reviewed Ubuntu Omega 21.3 runtime is the recommended first choice. Lab downloads, verifies and
-   prepares the runtime files after approval.
-3. **Issue an agent credential.** In **Agents**, create a client, grant
-   **Trusted Managed Lab**, and issue a bearer token. Use this full development
-   role with a trusted agent and a Lab intended for development.
-4. **Connect your coding agent.** Use the default local endpoint
-   `http://127.0.0.1:18100/mcp` and keep the token in private configuration.
-   The [Toolkit's OpenCode setup](https://github.com/kcook98765/kodi-agent-toolkit/blob/main/docs/opencode-agents.md)
-   provides skills, a managed role and a connection example. Use the
-   [networking guide](docs/WEB-NETWORKING.md) for other listener configurations.
-5. **Ask for an ordinary development task.** For example, “Use the Omega Lab
-   runtime to test this add-on. Verify that it runs, make the requested change,
-   check it in Kodi, then stop Kodi and release ownership.”
+The host needs Git, Python 3.12 with venv support, Bash, `iproute2`, coreutils,
+`uv`, Docker Compose 2.24.4 or newer, internet access for the initial downloads,
+and free space for images, profiles and recovery copies. Use a fresh
+destination and empty volumes. See the
+[prerequisites and capacity guidance](docs/HOST-INSTALLER.md#prerequisites).
+Existing managed-v2 installations use the
+[in-place update procedure](docs/MANAGED-V2-FRESH-INSTALL.md#update-a-managed-v2-site).
+Native Windows server operation, macOS and ARM64 are outside the qualified scope.
 
-The authorized agent can acquire ownership, **Prepare** the working profile on
-first use, and **Start** and **Stop** Kodi. It can submit a package for native
-repository installation, verify execution, and deploy ordinary edits from its
-workspace. Kodi resolves dependencies from the approved private feed. A
-missing catalog entry needs host operator approval, and service activation
-requires explicit consent. Client permissions can also prompt for local
-validation or ZIP transfer. See the [managed development procedures](docs/MCP-TOOLS-AND-PERMISSIONS.md#managed-kodi)
-and [setup comparison](docs/DEVELOPMENT-SETUP.md).
+## First run
 
-## Review an agent's results
+1. Sign in with the administrator password chosen during installation. The
+   default Web address is `http://127.0.0.1:18100/login`.
+2. From **Essential** or **Kodi Runtimes**, review and approve one runtime, then
+   wait for **Ready**. Start with **Kodi 21.3 Omega**. Kodi Lab downloads and
+   verifies the selected runtime after approval.
+3. To work manually, open **Managed Kodi**, select the runtime, then
+   **Prepare** on first use and **Start**. Use **View** for passive watching,
+   **Take Control** for exclusive input, and **Release Control** to hand back
+   input. **Stop** retains your working profile. Before handing work to an
+   agent, use **Release managed ownership** if the administrator holds it.
+   [Managed Kodi and recovery](docs/MANAGED-V2-FRESH-INSTALL.md)
 
-Ask your agent to submit a selected screenshot or video and include its
-private link in the task report. Open **Media Review** from either home view
-to watch, download or delete review copies. Sign in to the Lab to use a link.
-[Media Review and private handoff](docs/MEDIA-REVIEW.md)
+**Essential** is the default home view for new sites. It shows your runtime,
+ownership, private review results, storage notices and an optional first-run
+checklist. Switch **Home view** to **Advanced** for the full overview and
+administration links. Existing sites start in Advanced until you select a
+preference. Both views use the same permissions.
 
-## Use Kodi from the browser
+## Optional coding agent setup
 
-In **Managed Kodi**, select **View** to watch a running profile without taking
-input ownership from the agent. **Take Control** gives you exclusive input for
-a limited time. **Release Control** returns to viewing and lets the agent
-resume input when its claim is still valid. You can also develop manually
-using **Prepare**, **Start** and **Stop** in the Web interface. Manual use needs
-only the Lab, one acquired runtime and the administrator login.
-[Viewer and lifecycle details](docs/MANAGED-V2-FRESH-INSTALL.md#watch-managed-kodi-during-development)
+In **Agents**, the administrator creates a client, grants **Trusted Managed
+Lab** to a trusted agent for development, and issues a private bearer token.
+Configure a compatible authenticated MCP client with the default local
+endpoint `http://127.0.0.1:18100/mcp`. Use your own agent and model. Keep the
+token in private client configuration. [Agent setup and permissions](docs/DEVELOPMENT-SETUP.md#when-someone-needs-to-act)
 
-## Add features as needed
+During ordinary work the authorized agent can acquire ownership, prepare,
+start and stop Kodi, install an admitted package, deploy edits from its private
+workspace while Kodi is stopped, verify the result, and release ownership.
+Missing dependency approvals belong to the host operator. Service activation
+requires explicit consent. The
+[managed workflows](docs/MCP-TOOLS-AND-PERMISSIONS.md#managed-kodi) define the
+operations permitted by the credential and target.
 
-- **Additional runtimes** for version-specific testing. Acquire Nexus 20.5,
-  legacy Matrix 19.5 or development-preview Piers 22.0 RC2 as needed.
+[Kodi Agent Toolkit](https://github.com/kcook98765/kodi-agent-toolkit) is
+independently usable. It adds source validation, portable skills, packaging
+guidance and optional OpenCode presets. Kodi Lab's Web and MCP workflows can
+operate without the Toolkit. The documented Toolkit ZIP transfer, recording
+export and media handoff commands use its CLI. See the
+[project setup comparison](docs/DEVELOPMENT-SETUP.md).
+
+For routine managed installs, Kodi Lab uses its own private development package feed.
+[kcook-lab-repo](https://github.com/kcook98765/kcook-lab-repo) is a separate
+public distribution repository. Each works independently.
+
+## Optional features and support
+
+- **Other runtimes** for version-specific testing. Review the scope for Nexus
+  20.5, legacy Matrix 19.5 and development-preview Piers 22.0 RC2.
   [Reviewed runtime matrix](docs/MANAGED-V2-FRESH-INSTALL.md#reviewed-runtimes)
-- **Sample libraries** for add-ons and skins that need media fixtures.
+- **Sample libraries** for controlled media fixtures.
   [Sample-library setup](docs/MANAGED-SAMPLE-LIBRARIES.md)
-- **Credential Vault** for administrator-approved add-on credential use.
+- **Credential Vault** for administrator-approved use of scoped aliases.
   [Vault and manual Kodi entry](docs/CREDENTIAL-VAULT.md)
-- **Network access** for work that needs LAN or internet access inside Kodi.
-  Ordinary development uses an isolated network and private feed.
-  [Managed network policy](docs/MANAGED-V2-FRESH-INSTALL.md#managed-kodi-network-access)
-- **Snapshots** for keeping and restoring stopped Kodi profiles.
-  [Profile snapshots, backups and recovery](docs/MANAGED-V2-FRESH-INSTALL.md#state-and-recovery)
-- **Recording and HD capture** for private review on supported runtime images.
-  [Managed recording](docs/MANAGED-RECORDING.md)
+- **Snapshots and backups** for stopped profiles and recovery.
+  [State and recovery](docs/MANAGED-V2-FRESH-INSTALL.md#state-and-recovery)
+- **Screenshots, recording and Media Review** for private handoff. Keep
+  originals within their issuing credential or session. Review media before
+  sharing it. [Managed recording](docs/MANAGED-RECORDING.md) ·
+  [Media Review](docs/MEDIA-REVIEW.md)
+- **Managed network access** when a task needs it. Routine development uses an
+  isolated network. Keep Web, MCP and the private feed off the public Internet.
+  [Managed network policy](docs/MANAGED-V2-FRESH-INSTALL.md#managed-kodi-network-access) ·
+  [Web networking](docs/WEB-NETWORKING.md)
 - **External Kodi targets** with separate Bridge pairing and per-target grants.
-  [External registration](docs/LINUX-V1-INSTALL.md#install-and-pair-a-remote-kodi-bridge)
-- **Publication preparation** using the Toolkit with local media or private
-  Lab exports. [Toolkit publication guide](https://github.com/kcook98765/kodi-agent-toolkit/blob/main/docs/publication.md)
+  [External setup](docs/LINUX-V1-INSTALL.md#install-and-pair-a-remote-kodi-bridge)
 
-See the [Alpha first-run guide](docs/ALPHA.md) for support and troubleshooting.
-The [project responsibilities](docs/DEVELOPMENT-SETUP.md#project-responsibilities)
-describe how Kodi Lab and the independently usable Toolkit fit together.
+Use controlled media and add-ons you trust. Managed isolation is for
+development. See the [first-run and troubleshooting guide](docs/ALPHA.md).
