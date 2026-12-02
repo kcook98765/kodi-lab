@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components/media-retention.html" import media_retention_form %}
 {% set nav_section = "managed" %}
 {% block title %}Storage &amp; Maintenance · Kodi Lab{% endblock %}
 {% block content %}
@@ -246,7 +247,9 @@
 {% include "recording-storage.html" %}
 <section class="kodi-panel" id="media-review-storage">
   <h2>Media Review storage</h2>
+  {% if review_error %}<p role="alert">{{ review_error }}</p>{% endif %}
   {% if media_review.available %}
+  {{ media_retention_form("/storage-maintenance/media-review/policy", "review", media_review, csrf_token, max_retention_hours) }}
   <p>{{ media_review.count }} of {{ media_review.slots }} review copies · {{ media_review.size }} of {{ media_review.limit }} used.{% if media_review.full %} Review storage is full.{% endif %}</p>
   <p>Copies stay available until an administrator explicitly deletes them.</p>
   {% else %}

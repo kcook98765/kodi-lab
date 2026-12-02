@@ -72,3 +72,11 @@ bytes and enforces its own quota. The Toolkit's private companion receipt
 links the submitted checksums to the original recording receipt. The
 submission process uses its own credential, while the viewer uses normal
 Web authentication. [Toolkit walkthrough guide](https://github.com/kcook98765/kodi-agent-toolkit/blob/main/docs/walkthrough.md)
+
+An administrator can set expiry in hours (0 disables expiry) and choose
+whether admission can retire the oldest eligible copies at capacity. Both
+settings default to off. Use **Protect this review copy** before relying on
+a link that must remain available. Protected copies require an administrator
+to remove protection before deletion. Playback, downloads and other active
+transfers protect the copy while the server is serving it. Admission can
+still refuse an upload when staging would consume the disk reserve.

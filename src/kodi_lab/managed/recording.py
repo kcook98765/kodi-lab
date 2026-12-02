@@ -20,6 +20,8 @@ from threading import Event, Lock, Thread
 from typing import BinaryIO
 from uuid import uuid4
 
+from kodi_lab.media_retention import RetentionPolicy
+
 from . import hd_launch
 from .protocol import Document, Refusal
 from .runtime import DOCKER, atomic, sync_dir
@@ -86,6 +88,7 @@ class Recordings:
         self.worker: Thread | None = None
         self.lock = Lock()
         self.quota = self.root / "capacity"
+        self.policy_file = self.root / "retention.json"
         self.retirement = self.root / ".retirement"
         self.transfers: set[str] = set()
         self.closed = False
@@ -126,6 +129,22 @@ class Recordings:
             atomic(self.quota, str(capacity).encode("ascii"))
         return {"capacity": capacity}
 
+    def policy(self) -> RetentionPolicy:
+        try:
+            return RetentionPolicy.read(self.policy_file, RETAIN_SECONDS // 3600)
+        except (OSError, ValueError):
+            raise Refusal("managed_recording_policy_unavailable") from None
+
+    def set_policy(self, hours: str, at_capacity: str) -> Document:
+        try:
+            policy = RetentionPolicy.form(hours, at_capacity)
+        except ValueError:
+            raise Refusal("invalid_recording_policy") from None
+        with self.lock:
+            atomic(self.policy_file, policy.model_dump_json().encode())
+            self.next_cleanup = 0
+        return {"hours": policy.hours, "at_capacity": policy.at_capacity}
+
     def _receipts(self) -> list[Path]:
         return [
             path
@@ -142,11 +161,12 @@ class Recordings:
         now = time.time()
         if now < self.next_cleanup:
             return
+        policy = self.policy()
         for receipt in self._receipts():
             if (
                 receipt.stem not in self.transfers
                 and not self._capturing(receipt.stem)
-                and now - receipt.lstat().st_mtime >= RETAIN_SECONDS
+                and policy.expired(receipt.lstat().st_mtime, now)
             ):
                 self._retire([receipt.stem])
         self.next_cleanup = now + 60
@@ -184,17 +204,47 @@ class Recordings:
             return "managed_recording_storage_limit"
         return None
 
+    def _pressure_selection(self, receipts: list[Path], capacity: int) -> list[str]:
+        required_slots = max(0, len(receipts) - capacity + 1)
+        required_bytes = FREE_RESERVE + MAX_BYTES - shutil.disk_usage(self.root).free
+        selected: list[str] = []
+        for receipt in sorted(
+            receipts, key=lambda item: (item.lstat().st_mtime_ns, item.name)
+        ):
+            try:
+                self._retirement_identity(receipt.stem)
+            except Refusal:
+                continue
+            video = receipt.with_suffix(".mp4").lstat()
+            # Count only exclusive allocations. Always recheck the actual reserve.
+            if video.st_nlink == 1:
+                required_bytes -= video.st_blocks * 512
+            selected.append(receipt.stem)
+            if len(selected) >= required_slots and required_bytes <= 0:
+                return selected
+        return []
+
     def inventory(self) -> Document:
         with self.lock:
-            self._cleanup()
             receipts = sorted(
                 self._receipts(),
                 key=lambda receipt: receipt.lstat().st_mtime_ns,
                 reverse=True,
             )
             capacity = self._capacity()
+            policy = self.policy()
             rows = [self._row(receipt) for receipt in receipts]
             active = self.active
+            blocked = self._blocked(len(rows), capacity)
+            can_reclaim = (
+                blocked
+                in {
+                    "managed_recording_artifact_limit",
+                    "managed_recording_storage_limit",
+                }
+                and policy.at_capacity
+                and bool(self._pressure_selection(receipts, capacity))
+            )
             return {
                 "recordings": rows,
                 "active": (
@@ -203,11 +253,14 @@ class Recordings:
                     else None
                 ),
                 "capacity": capacity,
+                "retention_hours": policy.hours,
+                "cleanup_at_capacity": policy.at_capacity,
                 "used": len(rows),
                 "available": max(0, capacity - len(rows) - int(active is not None)),
                 "retained_bytes": sum(row["bytes"] for row in rows),
                 "payload_limit": capacity * MAX_BYTES,
-                "blocked": self._blocked(len(rows), capacity),
+                "blocked": blocked,
+                "can_reclaim": can_reclaim,
             }
 
     def _row(self, receipt: Path) -> Document:
@@ -224,7 +277,9 @@ class Recordings:
         except (Refusal, OSError, KeyError):
             generation = None
             state = (
-                "expired" if time.time() - created >= RETAIN_SECONDS else "unavailable"
+                "expired"
+                if self.policy().expired(created, time.time())
+                else "unavailable"
             )
         if recording in self.transfers:
             state = "transferring"
@@ -316,7 +371,14 @@ class Recordings:
             if self.closed or self.active is not None:
                 raise Refusal("managed_recording_busy")
             self._cleanup()
-            if blocked := self._blocked(len(self._receipts()), self._capacity()):
+            receipts, capacity = self._receipts(), self._capacity()
+            blocked = self._blocked(len(receipts), capacity)
+            selected = (
+                self._pressure_selection(receipts, capacity)
+                if blocked and self.policy().at_capacity
+                else []
+            )
+            if blocked and not selected:
                 raise Refusal(blocked)
             if self.encoder_image is not None:
                 self._retire_encoders()
@@ -325,6 +387,11 @@ class Recordings:
                 raise Refusal("managed_recording_display_mismatch")
             if binding.display == hd_launch.HD and seconds > MAX_HD_SECONDS:
                 raise Refusal("managed_recording_hd_duration_limit")
+            if selected:
+                self._retire(selected)
+                blocked = self._blocked(len(self._receipts()), capacity)
+                if blocked:
+                    raise Refusal(blocked)
             capture = Capture(
                 identity,
                 binding,
@@ -405,9 +472,8 @@ class Recordings:
         receipt = self.root / (recording + ".json")
         try:
             entry = receipt.lstat()
-            if (
-                not stat.S_ISREG(entry.st_mode)
-                or time.time() - entry.st_mtime >= RETAIN_SECONDS
+            if not stat.S_ISREG(entry.st_mode) or self.policy().expired(
+                entry.st_mtime, time.time()
             ):
                 raise ValueError
             raw = receipt.read_bytes()

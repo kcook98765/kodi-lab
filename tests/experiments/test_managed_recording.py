@@ -301,3 +301,44 @@ def test_refuse_unsupported_recording_presets(arguments: dict[str, str]) -> None
     _, settings = validate("managed_recording_start", arguments)
     with pytest.raises(Refusal, match="invalid_arguments"):
         recording_rate(settings)
+
+
+def test_pressure_reclaims_oldest_eligible_and_inventory_is_read_only(
+    recordings: Recordings,
+) -> None:
+    old, next_old, recent = [create_recording(recordings) for _ in range(3)]
+    recordings.set_capacity("3")
+    recordings.set_policy("0", "yes")
+    with recordings.open_artifact(IDENTITY, old):
+        assert recordings.inventory()["can_reclaim"] is True
+        assert len(recordings.inventory()["recordings"]) == 3
+        newest = create_recording(recordings)
+        retained = {row["recording"] for row in recordings.inventory()["recordings"]}
+        assert retained == {old, recent, newest}
+        assert next_old not in retained
+
+
+def test_failed_admission_leaves_existing_recordings(recordings: Recordings) -> None:
+    old, new = [create_recording(recordings) for _ in range(2)]
+    recordings.set_capacity("1")
+    recordings.set_policy("0", "yes")
+    with recordings.open_artifact(IDENTITY, old):
+        assert recordings.inventory()["can_reclaim"] is False
+        with pytest.raises(Refusal, match="managed_recording_artifact_limit"):
+            recordings.start(IDENTITY, 2, 10, binding)
+    assert (recordings.root / f"{new}.mp4").exists()
+
+
+def test_configurable_recording_expiry_survives_restart(recordings: Recordings) -> None:
+    recording = create_recording(recordings)
+    receipt = recordings.root / f"{recording}.json"
+    age = time.time() - RETAIN_SECONDS * 2
+    os.utime(receipt, (age, age))
+    recordings.set_policy("0", "no")
+    with Recordings(recordings.root).open_artifact(IDENTITY, recording):
+        assert receipt.exists()
+    recordings.set_policy("1", "no")
+    assert recordings.inventory()["recordings"][0]["state"] == "expired"
+    assert receipt.exists()
+    recordings.cleanup()
+    assert not receipt.exists()

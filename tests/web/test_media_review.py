@@ -348,3 +348,88 @@ def test_delete_form_is_bounded_and_handles_non_ascii(client: TestClient) -> Non
     )
     client.cookies.clear()
     assert client.post(path, content=oversized, headers=form).status_code == 401
+
+
+def test_retention_policy_preserves_protected_media(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    agent = credential(client)
+    protected = submit(client, make_png("red"), agent, "Protected")
+    oldest = submit(client, make_png("blue"), agent, "Replace me")
+    csrf = login(client)
+    assert (
+        client.post(
+            f"/media-review/{protected}/protection",
+            data={"csrf_token": csrf, "pinned": "yes"},
+            headers=ORIGIN,
+            follow_redirects=False,
+        ).status_code
+        == 303
+    )
+    monkeypatch.setattr(review_media, "SLOT_LIMIT", 2)
+    assert (
+        client.post(
+            "/storage-maintenance/media-review/policy",
+            data={"csrf_token": csrf, "hours": "0", "at_capacity": "yes"},
+            headers=ORIGIN,
+            follow_redirects=False,
+        ).status_code
+        == 303
+    )
+    invalid = b"not an image"
+    assert (
+        client.post(
+            "/mcp",
+            content=invalid,
+            headers=headers(invalid, agent, "Invalid"),
+        ).status_code
+        == 422
+    )
+    assert client.get(f"/api/media-review/{oldest}/content").status_code == 200
+    submit(client, make_png("green"), agent, "Replacement")
+    assert client.get(f"/api/media-review/{protected}/content").status_code == 200
+    assert client.get(f"/api/media-review/{oldest}/content").status_code == 404
+
+
+def test_expiry_and_manual_delete_defer_active_review_read(tmp_path: Path) -> None:
+    import fcntl
+    from datetime import UTC, datetime
+
+    from kodi_lab.application.review_media import ReviewStorageError
+    from kodi_lab.media_retention import RetentionPolicy
+
+    store = ReviewStore(tmp_path)
+    data = make_png()
+    with (
+        store.directory(create=True) as directory,
+        store.locked(directory),
+        store.stage(directory, len(data)) as file,
+    ):
+        file.write(data)
+        asset = store.commit(
+            directory,
+            file,
+            issuer=uuid4(),
+            digest=hashlib.sha256(data).hexdigest(),
+            size=len(data),
+            name="Still",
+            kind="screenshot",
+            check_authority=lambda: None,
+        )
+    assert asset.submitted_at < datetime.now(UTC)
+    store.set_policy(RetentionPolicy(hours=1, at_capacity=False))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(
+            review_media.time, "time", lambda: asset.submitted_at.timestamp() + 4000
+        )
+        with store.directory() as directory:
+            _, reader = store.open(directory, asset.id, lock=fcntl.LOCK_SH)
+        with reader:
+            info = os.fstat(reader.fileno())
+            with pytest.raises(ReviewStorageError, match="review_asset_in_use"):
+                store.remove({asset.id: (asset.sha256, info.st_dev, info.st_ino)})
+            store.expire()
+            assert store.list() == [asset]
+        store.expire()
+    assert store.list() == []
