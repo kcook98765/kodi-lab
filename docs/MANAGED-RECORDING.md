@@ -112,3 +112,20 @@ profile. Confirm that the current recorder supports the requested display and
 cadence. Report the original capture geometry separately from any derived
 canvas size. Use the first-frame `started_at` and the finalized receipt for
 any instructional caption timeline. [Public repository test](MANAGED-PUBLIC-REPOSITORY.md)
+
+
+### Instructional pacing and assigned sites
+
+Toolkit can hold verified focus before activation and use the same
+first-frame clock for the caption cue and the later action. Its standard
+walkthrough preset provides a 1.75-second focus pause, checked keyboard
+entry and confirmation pauses, and longer result holds. These timings
+belong to the walkthrough plan. Kodi Lab continues to capture the
+native display independently at its selected recording cadence.
+
+For an unattended run, assign an isolated Lab slot and give the
+walkthrough credential access to the exact reviewed named baseline.
+Toolkit can select among those assignments and rehearse, restore,
+capture and release. Use an administrator-prepared runtime, pack and
+approved add-on catalog. Keep the walkthrough connection separate from
+production managed profiles.
