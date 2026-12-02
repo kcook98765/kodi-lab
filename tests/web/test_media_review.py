@@ -421,7 +421,8 @@ def test_expiry_and_manual_delete_defer_active_review_read(tmp_path: Path) -> No
     store.set_policy(RetentionPolicy(hours=1, at_capacity=False))
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(
-            review_media.time, "time", lambda: asset.submitted_at.timestamp() + 4000
+            "kodi_lab.application.review_media.time.time",
+            lambda: asset.submitted_at.timestamp() + 4000,
         )
         with store.directory() as directory:
             _, reader = store.open(directory, asset.id, lock=fcntl.LOCK_SH)
