@@ -95,6 +95,7 @@ SOURCE_REPOSITORY = "https://github.com/kcook98765/kodi-lab.git"
 ARCHIVE_OVERLAY = "compose.media-archive.json"
 ARCHIVE_CATEGORIES = ("recordings", "screenshots", "walkthroughs")
 ARCHIVE_GID = 10001
+ARCHIVE_STATUS = "archive-status"
 COMPOSE_COMMANDS = {"config", "exec", "logs", "ps", "run", "stop", "up"}
 GIT_DIRECTORY_OVERRIDES = {
     "GIT_DIR",
@@ -208,8 +209,8 @@ def compose(root: Path, data: dict[str, Any]) -> list[str]:
         command += ["-f", str(root / "compose.windows.yaml")]
     if data.get("web_access_mode") == "lan-http":
         command += ["-f", str(root / "bundle/compose.lan-http.yaml")]
-    if (root / ARCHIVE_OVERLAY).is_file():
-        command += ["-f", str(root / ARCHIVE_OVERLAY)]
+    if (archive := archive_overlay(root)) is not None:
+        command += ["-f", str(archive)]
     return [*command, "--profile", "lab"]
 
 
@@ -1413,6 +1414,78 @@ def configure_successor(args: argparse.Namespace) -> None:
     )
 
 
+def archive_overlay(root: Path) -> Path | None:
+    configured = root / ARCHIVE_OVERLAY
+    if not configured.exists() and not configured.is_symlink():
+        return None
+    value = "invalid"
+    try:
+        if configured.is_symlink() or configured.stat().st_size > 16 * 1024:
+            raise ValueError("unsafe archive configuration")
+        overlay = json.loads(configured.read_text())["services"]["web"]
+        value = overlay["environment"]["KODI_LAB_MEDIA_ARCHIVE"]
+        settings = json.loads(value)
+        path = Path(settings["host_path"])
+        if path.resolve(strict=True) != path:
+            raise ValueError("archive path changed")
+        paths = [path, *(path / category for category in ARCHIVE_CATEGORIES)]
+        expected = [
+            settings["root"],
+            *(settings["directories"][category] for category in ARCHIVE_CATEGORIES),
+        ]
+        for directory, binding in zip(paths, expected, strict=True):
+            info = directory.lstat()
+            if (
+                not stat.S_ISDIR(info.st_mode)
+                or [info.st_dev, info.st_ino] != binding
+                or stat.S_IMODE(info.st_mode) != 0o2770
+                or info.st_gid != ARCHIVE_GID
+            ):
+                raise ValueError("archive directory identity changed")
+        status = root / ARCHIVE_STATUS
+        status_info = status.lstat()
+        if (
+            not stat.S_ISDIR(status_info.st_mode)
+            or [
+                status_info.st_dev,
+                status_info.st_ino,
+            ]
+            != settings["status"]
+        ):
+            raise ValueError("archive status directory changed")
+        return configured
+    except (OSError, ValueError, KeyError, TypeError):
+        degraded = root / "compose.media-archive-unavailable.json"
+        write_archive_overlay(
+            root,
+            degraded,
+            {
+                "services": {
+                    "web": {
+                        "environment": {"KODI_LAB_MEDIA_ARCHIVE": value},
+                    }
+                }
+            },
+        )
+        print(
+            "Archive destination unavailable. Existing internal services can start.",
+            file=sys.stderr,
+        )
+        return degraded
+
+
+def write_archive_overlay(root: Path, overlay: Path, document: dict[str, Any]) -> None:
+    with tempfile.NamedTemporaryFile(mode="w", dir=root, delete=False) as stream:
+        staged = Path(stream.name)
+        try:
+            json.dump(document, stream, indent=2)
+            stream.flush()
+            os.fsync(stream.fileno())
+            staged.replace(overlay)
+        finally:
+            staged.unlink(missing_ok=True)
+
+
 def configure_archive(
     root: Path, data: dict[str, Any], args: argparse.Namespace
 ) -> None:
@@ -1482,7 +1555,14 @@ def configure_archive(
     }
     if any(value[0] != identity[0] for value in directories.values()):
         raise ValueError("archive categories must be on the archive filesystem")
+    status_root = root / ARCHIVE_STATUS
+    status_root.mkdir(mode=0o755, exist_ok=True)
+    status_info = status_root.lstat()
+    if not stat.S_ISDIR(status_info.st_mode) or status_info.st_uid != os.getuid():
+        raise ValueError("unsafe archive status directory")
+    status_root.chmod(0o755)
     settings = {
+        "status": (status_info.st_dev, status_info.st_ino),
         "host_path": str(path),
         "root": identity,
         "directories": directories,
@@ -1498,20 +1578,19 @@ def configure_archive(
                         "source": str(path),
                         "target": "/srv/kodi-lab-media-archive",
                         "bind": {"create_host_path": False},
-                    }
+                    },
+                    {
+                        "type": "bind",
+                        "source": str(status_root),
+                        "target": "/srv/kodi-lab-archive-status",
+                        "read_only": True,
+                        "bind": {"create_host_path": False},
+                    },
                 ],
             }
         }
     }
-    with tempfile.NamedTemporaryFile(mode="w", dir=root, delete=False) as stream:
-        staged = Path(stream.name)
-        try:
-            json.dump(render, stream, indent=2)
-            stream.flush()
-            os.fsync(stream.fileno())
-            staged.replace(overlay)
-        finally:
-            staged.unlink(missing_ok=True)
+    write_archive_overlay(root, overlay, render)
     print("Archive site configuration saved. Apply with the normal start command.")
 
 

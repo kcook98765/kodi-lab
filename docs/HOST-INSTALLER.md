@@ -203,3 +203,51 @@ The installer retains the destination and last completed stage. Inspect its
 error and actual state before resuming with the documented command. Use a newly
 allocated directory and volumes for another independent installation. For
 backups and current-schema recovery see [managed-v2 recovery](MANAGED-V2-FRESH-INSTALL.md).
+
+### Optional media archive on Ubuntu
+
+The application normally uses its private recording and Media Review volumes.
+To enable a separate archive, provision a dedicated, physical directory on a
+local ext4 filesystem. Give only the intended host users read or maintenance
+access. The packaged Web service uses GID 10001. Provision the root and all
+three subdirectories with GID 10001 and mode 2770. Published media is 0640.
+Use an established private group and verify that it gives access to the
+intended people before enabling automatic export.
+
+```bash
+python3 ~/kodi-lab-install/kodi-lab.py archive-configure \
+  --directory ~/kodi-lab-install --archive-path /srv/kodi-media
+python3 ~/kodi-lab-install/kodi-lab.py start --directory ~/kodi-lab-install
+```
+
+**Storage & Maintenance** shows the path, availability, category policy and
+most recent export outcome. The managed recording action uses the originating
+Web session. Media Review provides an explicit export action for selected
+review copies. Copy failures leave the internal source available for ordinary
+retention, playback and download.
+
+Automatic export defaults off. Add one or more `--archive-auto` flags with
+`recordings`, `screenshots` or `walkthroughs`, and pass
+`--confirm-archive-audience` once the operator has authorized the archive
+readers for those categories. This archives new Web recordings under their
+current issuing session. The recording option leaves MCP-issued recordings
+private. The screenshot option applies to screenshots deliberately submitted
+for owner Media Review. The Toolkit walkthrough option requires enrollment
+in the operator-owned project registry and uses the complete package export.
+The site uses one archive path with `recordings/`, `screenshots/` and
+`walkthroughs/`.
+
+Use `archive-disable --directory SITE` and the normal start command to turn
+off the mount. Reconfigure explicitly when changing the path, moving to a
+different filesystem, or configuring a new compatible installation
+directory. Stop the site before detaching an in-use archive filesystem. An
+unavailable or changed destination at activation leaves internal operation
+available and reports the archive as unavailable. Only dedicated, local
+Ubuntu ext4 destinations are supported in this increment. WSL2, Windows
+mounts and network filesystems require separate qualification.
+
+The user owns archive backup, renames, moves and removal. Site upgrade,
+rollback, disablement, uninstall and internal cleanup leave published files
+in place. Existing copies are never imported or exported automatically on
+upgrade. The archive configuration and its one-line Toolkit status receipt
+live in the installation directory, outside all published media.

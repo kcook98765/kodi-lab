@@ -30,6 +30,7 @@ LIMITS: Mapping[Category, int] = {
 }
 RESERVE = 256 * 1024**2
 MOUNT = Path("/srv/kodi-lab-media-archive")
+STATUS_MOUNT = Path("/srv/kodi-lab-archive-status")
 DIRSTAT = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 IDENTITY = tuple[int, int]
 
@@ -50,6 +51,7 @@ class ArchiveConfig(BaseModel):
     root: IDENTITY
     directories: dict[Category, IDENTITY]
     automatic: frozenset[Category] = frozenset()
+    status: IDENTITY | None = None
 
 
 @dataclass
@@ -106,6 +108,7 @@ def identity(info: os.stat_result) -> tuple[int, int]:
 class MediaArchive:
     def __init__(self, raw: str = "", mount: Path = MOUNT) -> None:
         self.mount = mount
+        self.status_mount = STATUS_MOUNT
         self.config: ArchiveConfig | None = None
         self.invalid = False
         if raw:
@@ -127,6 +130,33 @@ class MediaArchive:
         with self._lock:
             self._results[category] = code
 
+    def _walkthrough_result(self) -> str | None:
+        if self.config is None or self.config.status is None:
+            return None
+        try:
+            directory = os.open(self.status_mount, DIRSTAT)
+            try:
+                if identity(os.fstat(directory)) != self.config.status:
+                    return None
+                fd = os.open(
+                    "walkthrough.txt",
+                    os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                    dir_fd=directory,
+                )
+                try:
+                    if not stat.S_ISREG(os.fstat(fd).st_mode):
+                        return None
+                    code = os.read(fd, 80).decode("ascii").strip()
+                finally:
+                    os.close(fd)
+            finally:
+                os.close(directory)
+        except (OSError, ValueError):
+            return None
+        if re.fullmatch(r"archive_[a-z_]{1,48}", code):
+            return code
+        return None
+
     def status(self) -> dict[str, object]:
         if self.config is None:
             return {"state": "invalid" if self.invalid else "disabled"}
@@ -140,12 +170,16 @@ class MediaArchive:
             state = "archive_unavailable"
         else:
             state = "available"
+        status = self._walkthrough_result()
         with self._lock:
+            results = dict(self._results)
+            if status is not None:
+                results["walkthroughs"] = status
             return {
                 "state": state,
                 "path": self.config.host_path,
                 "automatic": self.config.automatic,
-                "results": dict(self._results),
+                "results": results,
             }
 
     @contextmanager

@@ -15,6 +15,7 @@ ARCHIVE_MESSAGES = {
     ),
     "archive_recording_unavailable": "The recording is unavailable to this session.",
     "archive_busy": "Another archive export is in progress.",
+    "archive_walkthrough_failed": "Walkthrough export failed. Check the Toolkit job.",
     "archive_integrity": "The source media failed integrity checks.",
 }
 
