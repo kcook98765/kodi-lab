@@ -56,3 +56,19 @@ earlier generation restores its earlier state. A compatible forward restore
 can restore the later state and review links from the later backup. Preserve
 both backups for as long as they are needed for recovery. Do not copy loose
 internal files between live volumes. [Managed state and recovery](MANAGED-V2-FRESH-INSTALL.md#state-and-recovery)
+
+## Walkthrough companions
+
+Media Review accepts PNG and silent H.264 MP4. Submit the clean or captioned
+copy selected for owner review. Keep the checksummed original and deliver SRT,
+WebVTT, chapter timestamps, written instructions and the manifest through the
+authorized private project workspace. The review link plays the submitted
+pixels. Captions rendered into the video appear directly in that player.
+
+An isolated walkthrough can export using its recording issuer and submit
+the checked variants through the Toolkit to an operator-assigned
+owner-facing Media Review site. The receiving site verifies the submitted
+bytes and enforces its own quota. The Toolkit's private companion receipt
+links the submitted checksums to the original recording receipt. The
+submission process uses its own credential, while the viewer uses normal
+Web authentication. [Toolkit walkthrough guide](https://github.com/kcook98765/kodi-agent-toolkit/blob/main/docs/walkthrough.md)

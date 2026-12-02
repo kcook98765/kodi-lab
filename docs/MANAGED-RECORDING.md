@@ -88,3 +88,72 @@ r4 and Ubuntu Omega 21.3 r6 recipes. A matching Kodi generation label alone
 does not establish compatibility. Piers RC2, the alternate Flathub Omega
 pilot and old pinned recipes use standard resolution. Supported HD runs at
 5 FPS. HD capture at 10 FPS and native 1080p remain deferred.
+
+## Instructional walkthroughs
+
+Use an assigned isolated working profile with the reviewed generation, skin
+and sample library the procedure needs. Kodi Lab prepares and runs that
+profile. Kodi Agent Toolkit supplies the **Kodi Walkthrough** OpenCode role,
+the portable skill, checked GUI replay and caption processing. Select the
+role and describe the intended Kodi version, audience and result.
+[Toolkit setup and examples](https://github.com/kcook98765/kodi-agent-toolkit/blob/main/docs/walkthrough.md)
+
+A named snapshot can restore a rehearsal baseline when it is visible to the
+credential, compatible with the runtime, and the assigned working profile
+is stopped. Restore replaces that working profile. Use a slot reserved for
+the walkthrough and preserve the original snapshot. Sample library choice
+and network access follow the existing Lab administrator workflow.
+[Managed sample libraries](MANAGED-SAMPLE-LIBRARIES.md)
+
+The approved public repository test profile has stricter lifecycle and capture
+rules. Use its receipts to verify public package provenance, then install the
+verified package using the native private repository in a recordable working
+profile. Confirm that the current recorder supports the requested display and
+cadence. Report the original capture geometry separately from any derived
+canvas size. Use the first-frame `started_at` and the finalized receipt for
+any instructional caption timeline. [Public repository test](MANAGED-PUBLIC-REPOSITORY.md)
+
+
+### Instructional pacing and assigned sites
+
+Toolkit can hold verified focus before activation and use the same
+first-frame clock for the caption cue and the later action. Its standard
+walkthrough preset provides a 1.75-second focus pause, checked keyboard
+entry and confirmation pauses, and longer result holds. These timings
+belong to the walkthrough plan. Kodi Lab continues to capture the
+native display independently at its selected recording cadence.
+
+For an unattended run, assign an isolated Lab slot and give the
+walkthrough credential access to the exact reviewed named baseline.
+Toolkit can select among those assignments and rehearse, restore,
+capture and release. Use an administrator-prepared runtime, pack and
+approved add-on catalog. Keep the walkthrough connection separate from
+production managed profiles.
+
+### Walkthrough capacity probes
+
+An assigned walkthrough site needs a live capacity probe before Toolkit
+prepares Kodi. Use the existing recording inventory in **Storage &
+Maintenance** as the source for available slots and admission status. Keep
+the probe in an operator-controlled process and return only the aggregate
+`available` count and `blocked` reason to Toolkit.
+
+On a Docker installation, an operator can bind a fixed helper to the exact
+isolated site's Web container. Run this code under the Web service identity
+using its existing managed broker mount. Bind the engine and container in the
+helper's configuration and keep the helper behind the assigned launcher.
+
+```python
+import json
+import os
+from pathlib import Path
+
+from kodi_lab.managed.broker import BrokerClient
+
+socket = Path(os.environ["KODI_LAB_RUNTIME_ROOT"]) / "managed/control.sock"
+inventory = BrokerClient(socket).request("admin", "storage_recordings", {})["result"]
+print(json.dumps({key: inventory[key] for key in ("available", "blocked")}))
+```
+
+The existing recorder enforces admission again when capture starts.
+Site operators review retained recordings and recording limits in Web.
