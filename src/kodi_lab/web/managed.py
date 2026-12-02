@@ -23,7 +23,9 @@ from kodi_lab.managed.broker import BrokerClient
 from kodi_lab.managed.protocol import VERSION_SCOPED, Refusal
 from kodi_lab.managed.recording import RECORDING_ID
 from kodi_lab.managed.snapshots import SNAPSHOT_ERRORS
+from kodi_lab.media_archive import ArchiveError, MediaArchive
 
+from .archive import archive_response
 from .managed_view import stream_view
 
 WEB_OPERATIONS = frozenset(
@@ -73,10 +75,12 @@ def managed_router(
     cookie_name: str,
     same_origin: Callable[[WebSocket], bool],
     require_https: bool,
+    archive: MediaArchive | None = None,
 ) -> APIRouter:
     router = APIRouter()
     session = Depends(current_session)
     mutation = Depends(mutation_session)
+    archive = archive or MediaArchive()
 
     @router.get("/managed-kodi", response_class=HTMLResponse, name="managed_kodi_page")
     def page(
@@ -95,6 +99,8 @@ def managed_router(
             "managed-kodi.html",
             {
                 "csrf_token": authenticated.csrf_token,
+                "archive_recording": archive.config is not None,
+                "archive_recording_auto": archive.automatic("recordings"),
                 "generation": generation,
                 "versions": versions,
             },
@@ -215,7 +221,64 @@ def managed_router(
             raise HTTPException(401)
         return token, WebAuthenticationService.token_digest(token)
 
-    async def renew(token: str, credential: str, recording: str) -> None:
+    async def publish_recording(
+        token: str, credential: str, version: str, recording: str, *, wait: bool = False
+    ) -> str:
+        if archive.config is None:
+            raise ArchiveError("archive_disabled")
+        try:
+            async with asyncio.timeout(68):
+                for _ in range(12 if wait else 1):
+                    if await asyncio.to_thread(recheck_passive_session, token) is None:
+                        raise ArchiveError("archive_authority_lost")
+                    response = await asyncio.to_thread(
+                        broker.request,
+                        "admin",
+                        "web_recording_status",
+                        {
+                            "generation": version,
+                            "credential": credential,
+                            "recording": recording,
+                        },
+                    )
+                    result = response["result"]
+                    if not isinstance(result, dict):
+                        raise ArchiveError("archive_integrity")
+                    own = result.get("own")
+                    if isinstance(own, dict) and own.get("state") == "ready":
+                        break
+                    if (
+                        not wait
+                        or not isinstance(own, dict)
+                        or own.get("state") != "finalizing"
+                    ):
+                        raise ArchiveError("archive_recording_unavailable")
+                    await asyncio.sleep(1)
+                else:
+                    raise ArchiveError("archive_recording_unavailable")
+                digest = own.get("sha256")
+                if own.get("recording") != recording or not isinstance(digest, str):
+                    raise ArchiveError("archive_integrity")
+                async with broker.download(
+                    "admin", credential, recording, web=True
+                ) as (reader, size):
+                    if own.get("bytes") != size:
+                        raise ArchiveError("archive_integrity")
+                    with archive.stage("recordings", recording, size, digest) as stage:
+                        remaining = size
+                        while remaining:
+                            data = await reader.read(min(65536, remaining))
+                            if not data:
+                                break
+                            stage.write(data)
+                            remaining -= len(data)
+                        return stage.publish(
+                            lambda: recheck_passive_session(token) is not None
+                        )
+        except (Refusal, TimeoutError) as error:
+            raise ArchiveError("archive_recording_unavailable") from error
+
+    async def renew(token: str, credential: str, version: str, recording: str) -> None:
         try:
             while True:
                 await asyncio.sleep(2)
@@ -227,12 +290,39 @@ def managed_router(
                     "web_recording_renew",
                     {"credential": credential, "recording": recording},
                 )
-        except Refusal:
-            return
+        except Refusal as error:
+            if str(error) == "managed_recording_not_active" and archive.automatic(
+                "recordings"
+            ):
+                try:
+                    await publish_recording(
+                        token, credential, version, recording, wait=True
+                    )
+                except ArchiveError as failure:
+                    archive.result("recordings", str(failure))
         except Exception:
             logging.getLogger(__name__).warning(
                 "Web recording authority check unavailable"
             )
+
+    @router.post("/api/managed-kodi/{version}/recordings/{recording}/export")
+    async def export_recording(
+        request: Request,
+        version: str,
+        recording: str,
+        _admin: AuthenticatedWebSession = mutation,
+    ) -> Response:
+        require_version(version)
+        require_recording(recording)
+        token, credential = identity(request)
+        try:
+            filename = await publish_recording(token, credential, version, recording)
+        except ArchiveError as error:
+            archive.result("recordings", str(error))
+            return archive_response(str(error))
+        return JSONResponse(
+            {"filename": filename}, headers={"Cache-Control": "no-store"}
+        )
 
     @router.get("/api/managed-kodi/{version}/recording")
     def recording_status(
@@ -286,7 +376,9 @@ def managed_router(
                 raise Refusal("operation_outcome_unconfirmed")
         except Refusal as error:
             return refused(error)
-        task = asyncio.create_task(renew(token, credential, result["recording"]))
+        task = asyncio.create_task(
+            renew(token, credential, version, result["recording"])
+        )
         recording_tasks.add(task)
         task.add_done_callback(recording_tasks.discard)
         return JSONResponse(result, headers={"Cache-Control": "no-store"})

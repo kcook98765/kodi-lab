@@ -244,6 +244,25 @@
   {% endif %}
 </section>
 
+<section class="kodi-panel" id="media-archive">
+  <h2>Media archive</h2>
+  {% if archive.state == "disabled" %}
+  <p>Disabled. A host operator can configure an archive directory.</p>
+  {% else %}
+  <p>{{ "Available" if archive.state == "available" else archive_messages.get(archive.state, "Archive configuration is unavailable.") }}</p>
+  {% if archive.path %}
+  <p>Host directory <code>{{ archive.path }}</code></p>
+  <ul>
+    {% for category in ("recordings", "screenshots", "walkthroughs") %}
+    <li>{{ category | capitalize }} automatic export {{ "on" if category in archive.automatic else "off" }}.
+      {% if category in archive.results %}{{ archive_messages.get(archive.results[category], "Export result unavailable.") }}{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <p>Manage published files directly on the host.</p>
+  {% endif %}
+  {% endif %}
+</section>
 {% include "recording-storage.html" %}
 <section class="kodi-panel" id="media-review-storage">
   <h2>Media Review storage</h2>

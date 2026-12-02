@@ -6,6 +6,7 @@ const preset = document.querySelector("#managed-recording-preset");
 const state = document.querySelector("#managed-recording-state");
 const elapsed = document.querySelector("#managed-recording-elapsed");
 const download = document.querySelector("#managed-recording-download");
+const exportButton = document.querySelector("#managed-recording-export");
 const messages = {
   managed_recording_busy: "A recording is already in progress.",
   managed_recording_artifact_limit: "Recording capacity is full. Review Storage & Maintenance.",
@@ -51,6 +52,10 @@ function render() {
   elapsed.hidden = own?.state !== "recording" || !own.started_at;
   ageAnchor = elapsed.hidden ? null : Date.parse(own.started_at);
   download.hidden = own?.state !== "ready";
+  if (exportButton) {
+    exportButton.hidden = download.hidden;
+    exportButton.disabled = busy;
+  }
   if (download.hidden) download.removeAttribute("href");
   else download.href = "/api/managed-recordings/" + own.recording + "/download";
 }
@@ -95,9 +100,11 @@ async function change(url, body) {
       headers: {"Content-Type": "application/json", "X-Kodi-Lab-CSRF": panel.dataset.csrf},
       body: JSON.stringify(body),
     });
-    if (!response.ok) {
+    if (response.ok && url.endsWith("/export")) {
+      error = "Exported to the media archive.";
+    } else if (!response.ok) {
       const result = await response.json();
-      error = messages[result.code] || "Recording request could not be completed.";
+      error = messages[result.code] || result.message || "Recording request could not be completed.";
     }
     await refresh();
   } catch {
@@ -113,6 +120,12 @@ start.addEventListener("click", () => {
 });
 stop.addEventListener("click", () => {
   if (observation.own) void change("/api/managed-recordings/" + observation.own.recording + "/stop", {});
+});
+
+exportButton?.addEventListener("click", () => {
+  if (observation.own?.state === "ready") {
+    void change(endpoint + "s/" + observation.own.recording + "/export", {});
+  }
 });
 
 window.setInterval(() => {

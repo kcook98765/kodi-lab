@@ -14,6 +14,7 @@ from starlette.requests import ClientDisconnect, Request
 from starlette.responses import JSONResponse, Response
 
 from kodi_lab.application.review_media import (
+    HEADER,
     HEX,
     TITLE,
     ReviewStorageError,
@@ -24,12 +25,16 @@ from kodi_lab.application.review_media_formats import (
     VIDEO_LIMIT,
     InvalidReviewMedia,
 )
+from kodi_lab.media_archive import ArchiveError, MediaArchive
 
 CONTENT_TYPE = "application/vnd.kodi-lab.media-review"
 
 
 def upload_handler(
-    store: ReviewStore, authority: Callable[[], tuple[UUID, Callable[[], None]]]
+    store: ReviewStore,
+    authority: Callable[[], tuple[UUID, Callable[[], None]]],
+    *,
+    archive: MediaArchive | None = None,
 ) -> Callable[[Request], Awaitable[Response]]:
     async def upload(request: Request) -> Response:
         try:
@@ -56,6 +61,7 @@ def upload_handler(
         size = int(length)
         if size > (PNG_LIMIT if kind == "screenshot" else VIDEO_LIMIT):
             return failure("review_file_limit", 413)
+        export_status = None
         try:
             with (
                 store.directory(create=True) as directory,
@@ -84,6 +90,34 @@ def upload_handler(
                         check_authority=recheck,
                     )
                 )
+                if (
+                    archive is not None
+                    and kind == "screenshot"
+                    and archive.automatic("screenshots")
+                ):
+
+                    def active() -> bool:
+                        try:
+                            recheck()
+                        except PermissionError:
+                            return False
+                        return True
+
+                    try:
+                        file.seek(HEADER)
+                        await run_in_threadpool(
+                            archive.publish_stream,
+                            "screenshots",
+                            asset.id.hex,
+                            asset.size,
+                            asset.sha256,
+                            file,
+                            active,
+                        )
+                        export_status = "archive_published"
+                    except ArchiveError as error:
+                        export_status = str(error)
+                        archive.result("screenshots", export_status)
         except TimeoutError:
             return failure("review_transfer_timeout", 408)
         except ClientDisconnect:
@@ -110,6 +144,7 @@ def upload_handler(
                     "path": f"/media-review/{asset.id.hex}",
                     "size": asset.size,
                     "sha256": asset.sha256,
+                    **({"archive": export_status} if export_status else {}),
                 }
             },
             headers={"Cache-Control": "no-store"},

@@ -39,6 +39,8 @@ from kodi_lab.application.review_media import (
     ReviewStore,
 )
 from kodi_lab.auth.service import AuthenticatedWebSession
+from kodi_lab.media_archive import ArchiveError, Category, MediaArchive
+from kodi_lab.web.archive import ARCHIVE_MESSAGES, archive_status
 from kodi_lab.web.storage_inventory import byte_size
 
 Filter = Literal["all", "screenshots", "videos"]
@@ -131,9 +133,11 @@ def owner_media_router(
     authorize_origin: Callable[[Request], None],
     resolve_session: Callable[[str | None], AuthenticatedWebSession | None],
     cookie_name: str,
+    archive: MediaArchive | None = None,
 ) -> APIRouter:
     router = APIRouter()
     session = Depends(authenticate)
+    archive = archive or MediaArchive()
     key = secrets.token_bytes(32)
     video_readers = BoundedSemaphore(ACTIVE_VIDEO_READS)
     image_readers = BoundedSemaphore(PAGE_SIZE)
@@ -226,6 +230,7 @@ def owner_media_router(
             admin,
             asset=asset,
             pinned=pinned,
+            archive_enabled=archive.config is not None,
             view_query=view_query(show, page),
         )
 
@@ -366,6 +371,55 @@ def owner_media_router(
             ) from error
         return RedirectResponse(
             f"/media-review/{identifier.hex}" + view_query(show, page), status_code=303
+        )
+
+    @router.post("/media-review/{identifier}/export", response_class=HTMLResponse)
+    async def export(
+        request: Request,
+        identifier: UUID,
+        admin: AuthenticatedWebSession = session,
+        show: Filter = "all",
+        page: ReviewPage = 1,
+    ) -> Response:
+        await read_form(request, admin, set())
+        token = request.cookies.get(cookie_name)
+
+        def publish() -> str:
+            with store.directory() as directory:
+                asset, file = store.open(directory, identifier, lock=fcntl.LOCK_SH)
+            with file:
+                file.seek(HEADER)
+                category: Category = (
+                    "screenshots" if asset.kind == "screenshot" else "recordings"
+                )
+                try:
+                    archive.publish_stream(
+                        category,
+                        asset.id.hex,
+                        asset.size,
+                        asset.sha256,
+                        file,
+                        lambda: resolve_session(token) is not None,
+                    )
+                except ArchiveError as error:
+                    archive.result(category, str(error))
+                    return str(error)
+                return "archive_published"
+
+        try:
+            result = await asyncio.to_thread(publish)
+        except FileNotFoundError:
+            raise HTTPException(404) from None
+        except (OSError, ReviewStorageError):
+            result = "archive_unavailable"
+        return render(
+            request,
+            "media-export-result.html",
+            admin,
+            status=200 if result == "archive_published" else archive_status(result),
+            result=ARCHIVE_MESSAGES.get(result),
+            identifier=identifier.hex,
+            view_query=view_query(show, page),
         )
 
     @router.post("/media-review/actions/preview", response_class=HTMLResponse)

@@ -33,6 +33,12 @@
   <button name="pinned" value="yes">Protect this review copy</button>
   {% endif %}
 </form>
+{% if archive_enabled %}
+<form method="post" action="/media-review/{{ asset.id.hex }}/export{{ view_query }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button>Export to media archive</button>
+</form>
+{% endif %}
 {% else %}
 <h1>Review copy unavailable</h1>
 <p>The copy may have been removed. Return to Media Review or ask for a new handoff.</p>
