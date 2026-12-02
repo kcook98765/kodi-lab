@@ -129,3 +129,31 @@ Toolkit can select among those assignments and rehearse, restore,
 capture and release. Use an administrator-prepared runtime, pack and
 approved add-on catalog. Keep the walkthrough connection separate from
 production managed profiles.
+
+### Walkthrough capacity probes
+
+An assigned walkthrough site needs a live capacity probe before Toolkit
+prepares Kodi. Use the existing recording inventory in **Storage &
+Maintenance** as the source for available slots and admission status. Keep
+the probe in an operator-controlled process and return only the aggregate
+`available` count and `blocked` reason to Toolkit.
+
+On a Docker installation, an operator can bind a fixed helper to the exact
+isolated site's Web container. Run this code under the Web service identity
+using its existing managed broker mount. Bind the engine and container in the
+helper's configuration and keep the helper behind the assigned launcher.
+
+```python
+import json
+import os
+from pathlib import Path
+
+from kodi_lab.managed.broker import BrokerClient
+
+socket = Path(os.environ["KODI_LAB_RUNTIME_ROOT"]) / "managed/control.sock"
+inventory = BrokerClient(socket).request("admin", "storage_recordings", {})["result"]
+print(json.dumps({key: inventory[key] for key in ("available", "blocked")}))
+```
+
+The existing recorder enforces admission again when capture starts.
+Site operators review retained recordings and recording limits in Web.
