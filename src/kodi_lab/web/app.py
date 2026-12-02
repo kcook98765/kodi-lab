@@ -275,6 +275,7 @@ from kodi_lab.mcp.lan import McpLanStatus, check_http_proxy, check_lan_endpoint
 from kodi_lab.mcp.registry import build_mcp_tool_registry
 from kodi_lab.mcp.tools import McpTargetToolService
 from kodi_lab.mcp.transport import McpHttpTransport, build_mcp_http_transport
+from kodi_lab.media_archive import MediaArchive
 from kodi_lab.media_retention import MAX_RETENTION_HOURS, RetentionPolicy
 from kodi_lab.repository.development import (
     DevelopmentRepositoryService,
@@ -302,6 +303,7 @@ from kodi_lab.web.admin_views import (
     admin_view_context,
     admin_view_return_path,
 )
+from kodi_lab.web.archive import ARCHIVE_MESSAGES
 from kodi_lab.web.credential_vault import vault_router
 from kodi_lab.web.development_targets import development_target_view
 from kodi_lab.web.environment_identity import environment_identity
@@ -1047,8 +1049,10 @@ def create_app(
     ]
     managed = ManagedBrokerClient(settings.runtime_root / "managed/control.sock")
     review_store = ReviewStore(settings.data_root)
+    media_archive = MediaArchive(os.getenv("KODI_LAB_MEDIA_ARCHIVE", ""))
     mcp_transport = build_mcp_http_transport(
         review_store=review_store,
+        media_archive=media_archive,
         managed=managed,
         authentication=McpAuthenticationService(session_factory),
         authorization=mcp_authorization,
@@ -1333,6 +1337,7 @@ def create_app(
             templates,
             current_session,
             authorize_review_form,
+            archive=media_archive,
             authorize_origin=_require_same_origin,
             resolve_session=context.auth.resolve_read_only,
             cookie_name=settings.web_session_cookie_name,
@@ -1943,6 +1948,7 @@ def create_app(
             cookie_name=settings.web_session_cookie_name,
             same_origin=_websocket_same_origin,
             require_https=settings.web_requires_https,
+            archive=media_archive,
         )
     )
 
@@ -1983,6 +1989,8 @@ def create_app(
                 "media_review": usage(review_store),
                 "max_retention_hours": MAX_RETENTION_HOURS,
                 "review_error": review_error,
+                "archive": media_archive.status(),
+                "archive_messages": ARCHIVE_MESSAGES,
                 "recording_error": recording_error,
                 "sample_media": sample_media,
                 "sample_error": sample_error,

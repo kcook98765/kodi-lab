@@ -92,6 +92,10 @@ done
 """
 MIN_FREE_BYTES = 8 * 1024**3
 SOURCE_REPOSITORY = "https://github.com/kcook98765/kodi-lab.git"
+ARCHIVE_OVERLAY = "compose.media-archive.json"
+ARCHIVE_CATEGORIES = ("recordings", "screenshots", "walkthroughs")
+ARCHIVE_GID = 10001
+ARCHIVE_STATUS = "archive-status"
 COMPOSE_COMMANDS = {"config", "exec", "logs", "ps", "run", "stop", "up"}
 GIT_DIRECTORY_OVERRIDES = {
     "GIT_DIR",
@@ -205,6 +209,8 @@ def compose(root: Path, data: dict[str, Any]) -> list[str]:
         command += ["-f", str(root / "compose.windows.yaml")]
     if data.get("web_access_mode") == "lan-http":
         command += ["-f", str(root / "bundle/compose.lan-http.yaml")]
+    if (archive := archive_overlay(root)) is not None:
+        command += ["-f", str(archive)]
     return [*command, "--profile", "lab"]
 
 
@@ -1408,6 +1414,186 @@ def configure_successor(args: argparse.Namespace) -> None:
     )
 
 
+def archive_overlay(root: Path) -> Path | None:
+    configured = root / ARCHIVE_OVERLAY
+    if not configured.exists() and not configured.is_symlink():
+        return None
+    value = "invalid"
+    try:
+        if configured.is_symlink() or configured.stat().st_size > 16 * 1024:
+            raise ValueError("unsafe archive configuration")
+        overlay = json.loads(configured.read_text())["services"]["web"]
+        value = overlay["environment"]["KODI_LAB_MEDIA_ARCHIVE"]
+        settings = json.loads(value)
+        path = Path(settings["host_path"])
+        if path.resolve(strict=True) != path:
+            raise ValueError("archive path changed")
+        paths = [path, *(path / category for category in ARCHIVE_CATEGORIES)]
+        expected = [
+            settings["root"],
+            *(settings["directories"][category] for category in ARCHIVE_CATEGORIES),
+        ]
+        for directory, binding in zip(paths, expected, strict=True):
+            info = directory.lstat()
+            if (
+                not stat.S_ISDIR(info.st_mode)
+                or [info.st_dev, info.st_ino] != binding
+                or stat.S_IMODE(info.st_mode) != 0o2770
+                or info.st_gid != ARCHIVE_GID
+            ):
+                raise ValueError("archive directory identity changed")
+        status = root / ARCHIVE_STATUS
+        status_info = status.lstat()
+        if (
+            not stat.S_ISDIR(status_info.st_mode)
+            or [
+                status_info.st_dev,
+                status_info.st_ino,
+            ]
+            != settings["status"]
+        ):
+            raise ValueError("archive status directory changed")
+        return configured
+    except (OSError, ValueError, KeyError, TypeError):
+        degraded = root / "compose.media-archive-unavailable.json"
+        write_archive_overlay(
+            root,
+            degraded,
+            {
+                "services": {
+                    "web": {
+                        "environment": {"KODI_LAB_MEDIA_ARCHIVE": value},
+                    }
+                }
+            },
+        )
+        print(
+            "Archive destination unavailable. Existing internal services can start.",
+            file=sys.stderr,
+        )
+        return degraded
+
+
+def write_archive_overlay(root: Path, overlay: Path, document: dict[str, Any]) -> None:
+    with tempfile.NamedTemporaryFile(mode="w", dir=root, delete=False) as stream:
+        staged = Path(stream.name)
+        try:
+            json.dump(document, stream, indent=2)
+            stream.flush()
+            os.fsync(stream.fileno())
+            staged.replace(overlay)
+        finally:
+            staged.unlink(missing_ok=True)
+
+
+def configure_archive(
+    root: Path, data: dict[str, Any], args: argparse.Namespace
+) -> None:
+    overlay = root / ARCHIVE_OVERLAY
+    if args.action == "archive-disable":
+        overlay.unlink(missing_ok=True)
+        print("Archive disabled in site configuration. Apply with the start command.")
+        return
+    if data["host"] != "ubuntu":
+        raise ValueError("archive configuration requires the Ubuntu host installation")
+    if not args.archive_path:
+        raise ValueError("archive-configure requires --archive-path")
+    path = Path(args.archive_path)
+    if (
+        not path.is_absolute()
+        or path.resolve(strict=True) != path
+        or path == Path("/")
+        or path.is_relative_to(Path("/mnt"))
+        or any(char in str(path) for char in ("$", "\n", "\r", "\0"))
+    ):
+        raise ValueError("choose a physical, dedicated Linux archive directory")
+    docker_root = Path(
+        subprocess.check_output(
+            ["docker", "info", "--format", "{{.DockerRootDir}}"],
+            text=True,
+            env=environment(),
+        ).strip()
+    ).resolve(strict=True)
+    protected = (
+        root,
+        docker_root,
+        Path("/etc"),
+        Path("/proc"),
+        Path("/sys"),
+        Path("/dev"),
+    )
+    if any(
+        path.is_relative_to(other) or other.is_relative_to(path) for other in protected
+    ):
+        raise ValueError("archive must be separate from application and system storage")
+    fs = subprocess.check_output(
+        ["findmnt", "--noheadings", "--target", str(path), "--output", "FSTYPE"],
+        text=True,
+    ).strip()
+    if fs != "ext4":
+        raise ValueError("the archive requires a local ext4 filesystem")
+    if args.archive_auto and len(set(args.archive_auto)) != len(args.archive_auto):
+        raise ValueError("select each automatic export category once")
+    if (args.archive_auto or []) and not args.confirm_archive_audience:
+        raise ValueError("confirm that archive readers may access the selected media")
+
+    def binding(directory: Path) -> tuple[int, int]:
+        info = directory.lstat()
+        if (
+            not stat.S_ISDIR(info.st_mode)
+            or stat.S_IMODE(info.st_mode) != 0o2770
+            or info.st_gid != ARCHIVE_GID
+        ):
+            raise ValueError(
+                "pre-provision archive directories with mode 2770 and GID 10001"
+            )
+        return info.st_dev, info.st_ino
+
+    identity = binding(path)
+    directories = {
+        category: binding(path / category) for category in ARCHIVE_CATEGORIES
+    }
+    if any(value[0] != identity[0] for value in directories.values()):
+        raise ValueError("archive categories must be on the archive filesystem")
+    status_root = root / ARCHIVE_STATUS
+    status_root.mkdir(mode=0o755, exist_ok=True)
+    status_info = status_root.lstat()
+    if not stat.S_ISDIR(status_info.st_mode) or status_info.st_uid != os.getuid():
+        raise ValueError("unsafe archive status directory")
+    status_root.chmod(0o755)
+    settings = {
+        "status": (status_info.st_dev, status_info.st_ino),
+        "host_path": str(path),
+        "root": identity,
+        "directories": directories,
+        "automatic": args.archive_auto or [],
+    }
+    render = {
+        "services": {
+            "web": {
+                "environment": {"KODI_LAB_MEDIA_ARCHIVE": json.dumps(settings)},
+                "volumes": [
+                    {
+                        "type": "bind",
+                        "source": str(path),
+                        "target": "/srv/kodi-lab-media-archive",
+                        "bind": {"create_host_path": False},
+                    },
+                    {
+                        "type": "bind",
+                        "source": str(status_root),
+                        "target": "/srv/kodi-lab-archive-status",
+                        "read_only": True,
+                        "bind": {"create_host_path": False},
+                    },
+                ],
+            }
+        }
+    }
+    write_archive_overlay(root, overlay, render)
+    print("Archive site configuration saved. Apply with the normal start command.")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -1416,6 +1602,8 @@ def main() -> int:
             "bootstrap",
             "install",
             "configure-successor",
+            "archive-configure",
+            "archive-disable",
             "retain-images",
             "start",
             "stop",
@@ -1450,8 +1638,15 @@ def main() -> int:
     parser.add_argument("--https-port", type=int)
     parser.add_argument("--windows-route", action="append")
     parser.add_argument("--previous-installation")
+    parser.add_argument("--archive-path")
+    parser.add_argument("--archive-auto", action="append", choices=ARCHIVE_CATEGORIES)
+    parser.add_argument("--confirm-archive-audience", action="store_true")
     args, extra = parser.parse_known_args()
     try:
+        if args.action != "archive-configure" and any(
+            (args.archive_path, args.archive_auto, args.confirm_archive_audience)
+        ):
+            raise ValueError("archive options require archive-configure")
         if args.previous_installation and args.action != "configure-successor":
             raise ValueError("--previous-installation requires configure-successor")
         if args.remove_https_proxy and args.action != "configure-successor":
@@ -1505,6 +1700,9 @@ def main() -> int:
             install(args)
         elif args.action == "configure-successor":
             configure_successor(args)
+        elif args.action in {"archive-configure", "archive-disable"}:
+            root = installation_path(args.directory)
+            configure_archive(root, load(root), args)
         elif args.action == "retain-images":
             root = installation_path(args.directory)
             retain_images(root, load(root))

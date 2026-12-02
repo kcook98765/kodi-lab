@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% set nav_section = "media" %}
+{% block title %}Export result · Kodi Lab{% endblock %}
+{% block content %}
+<h1>Media archive export</h1>
+<p role="status">{{ result }}</p>
+<p><a href="/media-review/{{ identifier }}{{ view_query }}">Return to review copy</a></p>
+{% endblock %}

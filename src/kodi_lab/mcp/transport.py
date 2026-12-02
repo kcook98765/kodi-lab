@@ -133,6 +133,7 @@ from kodi_lab.mcp.tools import (
     WorkspaceValidateInput,
     WorkspaceValidateResult,
 )
+from kodi_lab.media_archive import MediaArchive
 from kodi_lab.screenshot_diagnostics import (
     emit_screenshot_observation,
     emit_screenshot_stage,
@@ -796,6 +797,7 @@ def build_mcp_http_transport(
     concurrency_limiter: BoundedConcurrencyLimiter | None = None,
     development_read_limiter: BoundedTokenBucketLimiter | None = None,
     review_store: ReviewStore | None = None,
+    media_archive: MediaArchive | None = None,
     additional_allowed_hosts: tuple[str, ...] = (),
     additional_allowed_origins: tuple[str, ...] = (),
 ) -> McpHttpTransport:
@@ -1738,7 +1740,7 @@ def build_mcp_http_transport(
         return principal.credential_id, recheck
 
     review_handler = (
-        review_upload_handler(review_store, review_authority)
+        review_upload_handler(review_store, review_authority, archive=media_archive)
         if review_store is not None
         else None
     )

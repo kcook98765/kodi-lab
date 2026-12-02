@@ -324,6 +324,7 @@ class ReviewStore:
         name: str,
         kind: Kind,
         check_authority: Callable[[], None],
+        on_new: Callable[[Asset], None] | None = None,
     ) -> Asset:
         stream.flush()
         stream.seek(HEADER)
@@ -365,6 +366,8 @@ class ReviewStore:
             follow_symlinks=True,
         )
         os.fsync(directory)
+        if on_new is not None:
+            on_new(asset)
         return asset
 
     def remove(self, expected: dict[UUID, tuple[str, int, int]]) -> None:
