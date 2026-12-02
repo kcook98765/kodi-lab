@@ -17,6 +17,7 @@ from kodi_lab.application.review_media import (
     HEADER,
     HEX,
     TITLE,
+    Asset,
     ReviewStorageError,
     ReviewStore,
 )
@@ -77,36 +78,25 @@ def upload_handler(
                         await run_in_threadpool(file.write, chunk)
                 if received != size:
                     return failure("review_incomplete_transfer", 400)
-                asset = await run_in_threadpool(
-                    partial(
-                        store.commit,
-                        directory,
-                        file,
-                        issuer=issuer,
-                        digest=digest,
-                        size=size,
-                        name=name,
-                        kind=kind,
-                        check_authority=recheck,
-                    )
-                )
-                if (
-                    archive is not None
-                    and kind == "screenshot"
-                    and archive.automatic("screenshots")
-                ):
 
-                    def active() -> bool:
-                        try:
-                            recheck()
-                        except PermissionError:
-                            return False
-                        return True
+                def active() -> bool:
+                    try:
+                        recheck()
+                    except PermissionError:
+                        return False
+                    return True
 
+                def export_new(asset: Asset) -> None:
+                    nonlocal export_status
+                    if (
+                        archive is None
+                        or kind != "screenshot"
+                        or not archive.automatic("screenshots")
+                    ):
+                        return
                     try:
                         file.seek(HEADER)
-                        await run_in_threadpool(
-                            archive.publish_stream,
+                        archive.publish_stream(
                             "screenshots",
                             asset.id.hex,
                             asset.size,
@@ -118,6 +108,24 @@ def upload_handler(
                     except ArchiveError as error:
                         export_status = str(error)
                         archive.result("screenshots", export_status)
+                    except OSError:
+                        export_status = "archive_unavailable"
+                        archive.result("screenshots", export_status)
+
+                asset = await run_in_threadpool(
+                    partial(
+                        store.commit,
+                        directory,
+                        file,
+                        issuer=issuer,
+                        digest=digest,
+                        size=size,
+                        name=name,
+                        kind=kind,
+                        check_authority=recheck,
+                        on_new=export_new,
+                    )
+                )
         except TimeoutError:
             return failure("review_transfer_timeout", 408)
         except ClientDisconnect:

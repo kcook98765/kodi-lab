@@ -135,6 +135,8 @@ def test_review_archive_keeps_exact_payload_after_internal_deletion(
     assert physical.read_bytes() == data
     assert "Host directory" in client.get("/storage-maintenance").text
     physical.rename(physical.with_name("user-managed.png"))
+    assert submit(client, data, agent, "Archive automatically") == screenshot
+    assert not physical.exists()
     assert client.get(f"/api/media-review/{screenshot}/content").content == data
     assert (
         client.post(url, data={"csrf_token": csrf}, headers=ORIGIN).status_code == 200

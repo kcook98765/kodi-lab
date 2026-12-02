@@ -250,7 +250,8 @@ def managed_router(
                     if (
                         not wait
                         or not isinstance(own, dict)
-                        or own.get("state") != "finalizing"
+                        or own.get("state")
+                        not in {"starting", "recording", "finalizing"}
                     ):
                         raise ArchiveError("archive_recording_unavailable")
                     await asyncio.sleep(1)
