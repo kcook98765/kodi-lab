@@ -1,7 +1,7 @@
 <section aria-labelledby="recording-storage">
   <h2 id="recording-storage">Recording storage</h2>
   {% if recording_error %}<p class="notice" role="alert">{{ recording_error }}</p>{% endif %}
-  <p>Broker copies expire after 24 hours. Private exports, composed videos and LAN gallery copies are stored separately.</p>
+
   {% if recording_storage %}
   {% set storage = recording_storage %}
   <p><strong>{{ storage.used }} of {{ storage.capacity }} slots used</strong> · {{ storage.available }} available{% if storage.active %} · 1 reserved for an active capture{% endif %}</p>
@@ -23,6 +23,10 @@
     <button type="submit">Save recording capacity</button>
   </form>
   <p id="recording-capacity-help">Choose 1–{{ recording_capacity_max }} slots shared by all managed Kodi versions. Each slot holds up to 64 MiB. Lowering capacity preserves existing recordings.</p>
+  {% if storage.retention_hours is defined %}
+  {{ media_retention_form("/storage-maintenance/recordings/policy", "recording", storage, csrf_token, max_retention_hours) }}
+  {% endif %}
+  {% if storage.can_reclaim %}<p>Cleanup can reclaim space for a new recording. Eligibility is checked again when it starts.</p>{% endif %}
   {% if storage.recordings %}
   <form method="post" action="/storage-maintenance/recordings/review">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

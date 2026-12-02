@@ -15,6 +15,7 @@ OPERATIONS = frozenset(
     {
         "storage_recordings",
         "storage_set_recording_capacity",
+        "storage_set_recording_policy",
         "storage_review_recordings",
         "storage_delete_recordings",
     }
@@ -50,6 +51,8 @@ def request(
         return recordings.inventory()
     if name == "storage_set_recording_capacity" and set(args) == {"capacity"}:
         return recordings.set_capacity(args["capacity"])
+    if name == "storage_set_recording_policy" and set(args) == {"hours", "at_capacity"}:
+        return recordings.set_policy(args["hours"], args["at_capacity"])
     if name == "storage_review_recordings" and set(args) == {"recordings", "session"}:
         rows, identities = recordings.review_retirement(
             recording_selection(args["recordings"])

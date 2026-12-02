@@ -157,3 +157,10 @@ print(json.dumps({key: inventory[key] for key in ("available", "blocked")}))
 
 The existing recorder enforces admission again when capture starts.
 Site operators review retained recordings and recording limits in Web.
+
+**Recording storage** also sets broker-copy expiration in hours and whether
+new captures can retire the oldest eligible recordings when capacity is full.
+The defaults remain 24 hours and cleanup at capacity off. Enter 0 to keep
+copies until manual deletion or explicitly enabled cleanup at capacity.
+Saving applies to existing eligible recordings. Capture admission rechecks
+available space and protects active captures and transfers.

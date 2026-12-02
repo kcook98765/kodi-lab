@@ -1,0 +1,10 @@
+{% macro media_retention_form(action, key, policy, csrf_token, limit) %}
+<form method="post" action="{{ action }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label for="{{ key }}-expiry">Expire internal copies after (hours)</label>
+  <input type="number" id="{{ key }}-expiry" name="hours" min="0" max="{{ limit }}" step="1" value="{{ policy.retention_hours }}" required>
+  <label><input type="checkbox" name="at_capacity" value="yes"{% if policy.cleanup_at_capacity %} checked{% endif %}> Remove oldest eligible copies when capacity is full</label>
+  <p>Enter 0 to turn expiration off. Saving applies the policy to all eligible internal copies, including existing copies.</p>
+  <button type="submit">Save retention policy</button>
+</form>
+{% endmacro %}

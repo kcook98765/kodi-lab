@@ -22,7 +22,16 @@
 <form class="actions" method="post" action="/media-review/actions/preview{{ view_query }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <a class="button-link" href="/api/media-review/{{ asset.id.hex }}/content?download=true">Download exact file</a>
-  <button name="one" value="{{ asset.id.hex }}">Review deletion</button>
+  {% if not pinned %}<button name="one" value="{{ asset.id.hex }}">Review deletion</button>{% endif %}
+</form>
+<form method="post" action="/media-review/{{ asset.id.hex }}/protection{{ view_query }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {% if pinned %}
+  <p>This copy is protected from cleanup.</p>
+  <button name="pinned" value="no">Remove protection</button>
+  {% else %}
+  <button name="pinned" value="yes">Protect this review copy</button>
+  {% endif %}
 </form>
 {% else %}
 <h1>Review copy unavailable</h1>

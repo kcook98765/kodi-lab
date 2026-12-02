@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import ipaddress
 import json
@@ -194,7 +195,7 @@ from kodi_lab.application.production_transient_approvals import (
     ProductionApprovalRead,
     ProductionTransientApprovalService,
 )
-from kodi_lab.application.review_media import ReviewStore
+from kodi_lab.application.review_media import ReviewStorageError, ReviewStore
 from kodi_lab.application.runtime_installations import (
     GENERATIONS as REVIEWED_INSTALL_GENERATIONS,
 )
@@ -274,6 +275,7 @@ from kodi_lab.mcp.lan import McpLanStatus, check_http_proxy, check_lan_endpoint
 from kodi_lab.mcp.registry import build_mcp_tool_registry
 from kodi_lab.mcp.tools import McpTargetToolService
 from kodi_lab.mcp.transport import McpHttpTransport, build_mcp_http_transport
+from kodi_lab.media_retention import MAX_RETENTION_HOURS, RetentionPolicy
 from kodi_lab.repository.development import (
     DevelopmentRepositoryService,
 )
@@ -1139,6 +1141,12 @@ def create_app(
         mcp_workspace_development.configure_repository(development_repository)
     development_repository_error: str | None = None
 
+    async def expire_review_media() -> None:
+        while True:
+            with suppress(ReviewStorageError, OSError):
+                await asyncio.to_thread(review_store.expire)
+            await asyncio.sleep(60)
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         nonlocal development_repository_error
@@ -1174,9 +1182,13 @@ def create_app(
         context.agent_workspace_cleanup_executor.start()
         context.mcp_workspace_retention.sweep(force=True)
         async with context.mcp_transport.server.session_manager.run():
+            review_expiry = asyncio.create_task(expire_review_media())
             try:
                 yield
             finally:
+                review_expiry.cancel()
+                with suppress(asyncio.CancelledError):
+                    await review_expiry
                 context.mcp_transport.close_recordings()
                 storage_inventory.close()
                 context.agent_workspace_executor.close()
@@ -1940,6 +1952,7 @@ def create_app(
         *,
         error: str | None = None,
         recording_error: str | None = None,
+        review_error: str | None = None,
         sample_error: str | None = None,
         status_code: int = 200,
     ) -> Response:
@@ -1968,6 +1981,8 @@ def create_app(
                 "recording_storage": recordings,
                 "recording_capacity_max": MAX_RECORDING_CAPACITY,
                 "media_review": usage(review_store),
+                "max_retention_hours": MAX_RETENTION_HOURS,
+                "review_error": review_error,
                 "recording_error": recording_error,
                 "sample_media": sample_media,
                 "sample_error": sample_error,
@@ -2106,6 +2121,10 @@ def create_app(
                     422,
                     f"Enter a whole number from 1 to {MAX_RECORDING_CAPACITY}.",
                 ),
+                "invalid_recording_policy": (
+                    422,
+                    f"Enter whole hours from 0 to {MAX_RETENTION_HOURS}.",
+                ),
                 "invalid_recording_selection": (
                     422,
                     "Select one or more distinct recordings.",
@@ -2161,6 +2180,55 @@ def create_app(
             csrf_token,
             "storage_set_recording_capacity",
             {"capacity": capacity},
+        )
+
+    @app.post("/storage-maintenance/recordings/policy", response_class=HTMLResponse)
+    def set_recording_media_policy(
+        request: Request,
+        hours: Annotated[str, Form(max_length=4)],
+        csrf_token: Annotated[str, Form(max_length=256)],
+        at_capacity: Annotated[Literal["yes", "no"], Form()] = "no",
+        authenticated: AuthenticatedWebSession = Depends(current_session),
+    ) -> Response:
+        return recording_storage_action(
+            request,
+            authenticated,
+            csrf_token,
+            "storage_set_recording_policy",
+            {"hours": hours, "at_capacity": at_capacity},
+        )
+
+    @app.post("/storage-maintenance/media-review/policy", response_class=HTMLResponse)
+    def set_review_media_policy(
+        request: Request,
+        hours: Annotated[str, Form(max_length=4)],
+        csrf_token: Annotated[str, Form(max_length=256)],
+        at_capacity: Annotated[Literal["yes", "no"], Form()] = "no",
+        authenticated: AuthenticatedWebSession = Depends(current_session),
+    ) -> Response:
+        _require_same_origin(request)
+        if not context.auth.csrf_matches(authenticated, csrf_token):
+            raise HTTPException(403)
+        try:
+            policy = RetentionPolicy.form(hours, at_capacity)
+        except ValueError:
+            return render_storage_maintenance(
+                request,
+                authenticated,
+                review_error=f"Enter whole hours from 0 to {MAX_RETENTION_HOURS}.",
+                status_code=422,
+            )
+        try:
+            review_store.set_policy(policy)
+        except (OSError, ReviewStorageError):
+            return render_storage_maintenance(
+                request,
+                authenticated,
+                review_error="Review policy could not be updated.",
+                status_code=503,
+            )
+        return RedirectResponse(
+            "/storage-maintenance#media-review-storage", status_code=303
         )
 
     @app.post("/storage-maintenance/recordings/review", response_class=HTMLResponse)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import fcntl
 import hashlib
 import hmac
 import json
@@ -86,11 +87,14 @@ def view_query(show: Filter, page: int) -> str:
 def usage(store: ReviewStore) -> dict[str, int | str | bool]:
     try:
         entries = store.list()
+        policy = store.policy()
     except (ReviewStorageError, OSError):
         return {"available": False}
     size = sum(entry.size for entry in entries)
     return {
         "available": True,
+        "retention_hours": policy.hours,
+        "cleanup_at_capacity": policy.at_capacity,
         "count": len(entries),
         "size": byte_size(size),
         "limit": byte_size(BYTE_LIMIT),
@@ -204,6 +208,7 @@ def owner_media_router(
             with store.directory() as directory:
                 asset, file = store.open(directory, identifier)
                 file.close()
+            pinned = identifier in store.pins()
         except FileNotFoundError:
             return render(
                 request,
@@ -220,6 +225,7 @@ def owner_media_router(
             "media-review-detail.html",
             admin,
             asset=asset,
+            pinned=pinned,
             view_query=view_query(show, page),
         )
 
@@ -236,7 +242,7 @@ def owner_media_router(
     ) -> Response:
         try:
             with store.directory() as directory:
-                asset, file = store.open(directory, identifier)
+                asset, file = store.open(directory, identifier, lock=fcntl.LOCK_SH)
         except FileNotFoundError as error:
             raise HTTPException(404) from error
         except (ReviewStorageError, OSError) as error:
@@ -340,6 +346,28 @@ def owner_media_router(
             raise HTTPException(400)
         return data
 
+    @router.post("/media-review/{identifier}/protection")
+    async def protect(
+        request: Request,
+        identifier: UUID,
+        admin: AuthenticatedWebSession = session,
+        show: Filter = "all",
+        page: ReviewPage = 1,
+    ) -> Response:
+        form = await read_form(request, admin, {"pinned"})
+        selected = form.get("pinned")
+        if selected not in (["yes"], ["no"]):
+            raise HTTPException(400)
+        try:
+            await asyncio.to_thread(store.set_pinned, identifier, selected == ["yes"])
+        except (OSError, ReviewStorageError) as error:
+            raise HTTPException(
+                409, "Review copy protection could not be updated"
+            ) from error
+        return RedirectResponse(
+            f"/media-review/{identifier.hex}" + view_query(show, page), status_code=303
+        )
+
     @router.post("/media-review/actions/preview", response_class=HTMLResponse)
     async def preview(
         request: Request,
@@ -435,7 +463,7 @@ def owner_media_router(
                 "media-review-confirm.html",
                 admin,
                 status=409,
-                error="Selection changed or storage is busy. Review again.",
+                error="A copy changed, is in use or is protected. Review again.",
                 view_query=view_query(show, page),
             )
         return RedirectResponse(

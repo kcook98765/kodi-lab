@@ -7,14 +7,18 @@ import hashlib
 import os
 import re
 import stat
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+import time
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import ExitStack, contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, BinaryIO
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+
+from kodi_lab.managed.runtime import atomic
+from kodi_lab.media_retention import RetentionPolicy
 
 from .review_media_formats import Kind, validate
 
@@ -24,6 +28,9 @@ BYTE_LIMIT = 256 * 1024**2
 RESERVE = 2 * 1024**3
 HEX = re.compile(r"[0-9a-f]{64}")
 IDENTIFIER = re.compile(r"[0-9a-f]{32}")
+PINS: TypeAdapter[frozenset[UUID]] = TypeAdapter(
+    Annotated[frozenset[UUID], Field(max_length=SLOT_LIMIT)]
+)
 TITLE = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._()-]{0,79}")
 
 
@@ -53,6 +60,8 @@ class Asset(BaseModel):
 class ReviewStore:
     def __init__(self, data_root: Path):
         self.root = data_root
+        self.policy_file = data_root / "database" / "media-review-retention.json"
+        self.pins_file = data_root / "database" / "media-review-pins.json"
 
     @contextmanager
     def directory(self, *, create: bool = False) -> Iterator[int]:
@@ -125,7 +134,9 @@ class ReviewStore:
         ):
             raise ReviewStorageError("review_storage_unavailable")
 
-    def open(self, directory: int, identifier: UUID) -> tuple[Asset, BinaryIO]:
+    def open(
+        self, directory: int, identifier: UUID, *, lock: int | None = None
+    ) -> tuple[Asset, BinaryIO]:
         try:
             fd = os.open(
                 identifier.hex,
@@ -138,6 +149,11 @@ class ReviewStore:
             raise ReviewStorageError("review_storage_unavailable") from error
         file = os.fdopen(fd, "rb")
         try:
+            if lock is not None:
+                try:
+                    fcntl.flock(fd, lock | fcntl.LOCK_NB)
+                except BlockingIOError as error:
+                    raise ReviewStorageError("review_asset_in_use") from error
             observed = os.fstat(fd)
             self._private_file(observed)
             header = file.read(HEADER)
@@ -181,6 +197,102 @@ class ReviewStore:
                 return self.entries(directory)
         except FileNotFoundError:
             return []
+
+    def policy(self) -> RetentionPolicy:
+        try:
+            return RetentionPolicy.read(self.policy_file, 0)
+        except (OSError, ValueError) as error:
+            raise ReviewStorageError("review_policy_unavailable") from error
+
+    def set_policy(self, policy: RetentionPolicy) -> None:
+        with self.directory(create=True) as directory, self.locked(directory):
+            atomic(self.policy_file, policy.model_dump_json().encode())
+
+    def pins(self) -> frozenset[UUID]:
+        try:
+            with self.pins_file.open("rb") as stream:
+                return PINS.validate_json(stream.read(2049))
+        except FileNotFoundError:
+            return frozenset()
+        except (OSError, ValueError) as error:
+            raise ReviewStorageError("review_protection_unavailable") from error
+
+    def set_pinned(self, identifier: UUID, pinned: bool) -> None:
+        with self.directory() as directory, self.locked(directory):
+            _, file = self.open(directory, identifier)
+            file.close()
+            pins = self.pins()
+            pins = pins | {identifier} if pinned else pins - {identifier}
+            atomic(self.pins_file, PINS.dump_json(pins))
+
+    def expire(self) -> None:
+        policy = self.policy()
+        if not policy.hours:
+            return
+        with (
+            suppress(FileNotFoundError),
+            self.directory() as directory,
+            self.locked(directory),
+        ):
+            policy = self.policy()
+            now = time.time()
+            expired = [
+                asset
+                for asset in self.entries(directory)
+                if policy.expired(asset.submitted_at.timestamp(), now)
+            ]
+            with ExitStack() as leases:
+                selected = self._eligible(directory, expired, leases)
+                self._unlink(directory, [asset.id for asset in selected])
+
+    def _eligible(
+        self, directory: int, assets: Sequence[Asset], leases: ExitStack
+    ) -> Iterator[Asset]:
+        pins = self.pins()
+        for asset in reversed(assets):
+            if asset.id in pins:
+                continue
+            try:
+                current, file = self.open(directory, asset.id, lock=fcntl.LOCK_EX)
+            except ReviewStorageError as error:
+                if str(error) != "review_asset_in_use":
+                    raise
+                continue
+            leases.enter_context(file)
+            if current != asset:
+                raise ReviewStorageError("review_selection_changed")
+            yield asset
+
+    @staticmethod
+    def _unlink(directory: int, selected: Sequence[UUID]) -> None:
+        for identifier in selected:
+            os.unlink(identifier.hex, dir_fd=directory)
+        if selected:
+            os.fsync(directory)
+
+    def _admit_capacity(
+        self,
+        directory: int,
+        existing: Sequence[Asset],
+        size: int,
+        check_authority: Callable[[], None],
+    ) -> None:
+        count = len(existing)
+        total = sum(row.size for row in existing) + size
+        if count < SLOT_LIMIT and total <= BYTE_LIMIT:
+            return
+        if self.policy().at_capacity:
+            with ExitStack() as leases:
+                selected = []
+                for asset in self._eligible(directory, existing, leases):
+                    selected.append(asset.id)
+                    total -= asset.size
+                    if count - len(selected) < SLOT_LIMIT and total <= BYTE_LIMIT:
+                        check_authority()
+                        self.admit_space(directory, 0)
+                        self._unlink(directory, selected)
+                        return
+        raise ReviewStorageError("review_capacity")
 
     @staticmethod
     def admit_space(directory: int, count: int) -> None:
@@ -226,11 +338,6 @@ class ReviewStore:
             if asset.issuer == issuer and asset.sha256 == digest and asset.kind == kind:
                 check_authority()
                 return asset
-        if (
-            len(existing) >= SLOT_LIMIT
-            or sum(row.size for row in existing) + size > BYTE_LIMIT
-        ):
-            raise ReviewStorageError("review_capacity")
         self.admit_space(directory, 0)
         details = validate(stream, HEADER, size, kind)
         asset = Asset(
@@ -250,6 +357,7 @@ class ReviewStore:
         stream.flush()
         os.fsync(stream.fileno())
         check_authority()
+        self._admit_capacity(directory, existing, size, check_authority)
         os.link(
             f"/proc/self/fd/{stream.fileno()}",
             asset.id.hex,
@@ -260,13 +368,17 @@ class ReviewStore:
         return asset
 
     def remove(self, expected: dict[UUID, tuple[str, int, int]]) -> None:
-        with self.directory() as directory, self.locked(directory):
+        with (
+            self.directory() as directory,
+            self.locked(directory),
+            ExitStack() as leases,
+        ):
+            if self.pins().intersection(expected):
+                raise ReviewStorageError("review_asset_protected")
             for identifier, identity in expected.items():
-                asset, file = self.open(directory, identifier)
-                with file:
-                    info = os.fstat(file.fileno())
-                    if (asset.sha256, info.st_dev, info.st_ino) != identity:
-                        raise ReviewStorageError("review_selection_changed")
-            for identifier in expected:
-                os.unlink(identifier.hex, dir_fd=directory)
-            os.fsync(directory)
+                asset, file = self.open(directory, identifier, lock=fcntl.LOCK_EX)
+                leases.enter_context(file)
+                info = os.fstat(file.fileno())
+                if (asset.sha256, info.st_dev, info.st_ino) != identity:
+                    raise ReviewStorageError("review_selection_changed")
+            self._unlink(directory, list(expected))
