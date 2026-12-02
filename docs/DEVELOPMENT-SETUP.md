@@ -60,6 +60,16 @@ storage if space is still insufficient.
 See the [managed MCP contracts](MCP-TOOLS-AND-PERMISSIONS.md) and [managed
 development and recovery guide](MANAGED-V2-FRESH-INSTALL.md).
 
+## Kodi walkthroughs
+
+For a private captioned walkthrough, use a dedicated managed working profile
+and select **Kodi Walkthrough** in OpenCode after installing the Toolkit role
+and skill. Describe the procedure, desired Kodi version, skin, add-ons or
+saved baseline in ordinary language. Lab supplies managed environment and
+capture. Toolkit turns verified GUI observations into a walkthrough and
+companion files. [Managed capture for walkthroughs](MANAGED-RECORDING.md#instructional-walkthroughs)
+ · [Private owner review](MEDIA-REVIEW.md#walkthrough-companions)
+
 ## Project responsibilities
 
 | Kodi Lab server | Kodi Agent Toolkit |
