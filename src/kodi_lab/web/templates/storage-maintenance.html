@@ -252,6 +252,9 @@
   <p>{{ "Available" if archive.state == "available" else archive_messages.get(archive.state, "Archive configuration is unavailable.") }}</p>
   {% if archive.path %}
   <p>Host directory <code>{{ archive.path }}</code></p>
+  <p>Exported media is outside Kodi Lab's access controls. Other host or network
+    users may read or change it. The operator is responsible for permissions,
+    security, backups, retention and cleanup.</p>
   <ul>
     {% for category in ("recordings", "screenshots", "walkthroughs") %}
     <li>{{ category | capitalize }} automatic export {{ "on" if category in archive.automatic else "off" }}.

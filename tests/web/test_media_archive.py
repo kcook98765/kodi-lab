@@ -63,7 +63,8 @@ def test_archive_skips_partial_and_changed_authority(archive: MediaArchive) -> N
         archive.stage("recordings", identifier, len(data), digest) as staged,
     ):
         staged.write(data[:5])
-        assert list(folder.iterdir()) == []
+        assert not list(folder.glob("*.mp4"))
+        assert len(list(folder.glob(".kodi-lab-export-*.part"))) == 1
         raise RuntimeError("interrupted")
     with pytest.raises(ArchiveError, match="archive_authority_lost"):
         archive.publish_stream(
@@ -97,7 +98,7 @@ def test_archive_disk_and_replacement_fail_closed(
             os,
             "fstatvfs",
             lambda _fd: SimpleNamespace(
-                f_frsize=4096, f_bavail=1, f_favail=9000, f_flag=0
+                f_frsize=4096, f_bavail=1, f_files=9000, f_favail=9000, f_flag=0
             ),
         )
         with pytest.raises(ArchiveError, match="headroom"):
@@ -119,6 +120,46 @@ def test_archive_disk_and_replacement_fail_closed(
     assert not list(folder.iterdir())
 
 
+@pytest.mark.parametrize("inode_count", [0, 10])
+def test_archive_allows_unknown_but_not_exhausted_inode_count(
+    archive: MediaArchive, monkeypatch: pytest.MonkeyPatch, inode_count: int
+) -> None:
+    import os
+
+    folder = archive.mount / "recordings"
+    folder.chmod(0o777)
+    monkeypatch.setattr(
+        os,
+        "fstatvfs",
+        lambda _fd: SimpleNamespace(
+            f_frsize=4096, f_bavail=100000, f_files=inode_count, f_favail=0, f_flag=0
+        ),
+    )
+    data = b"complete"
+    with archive.directory("recordings"):
+        if inode_count:
+            with pytest.raises(ArchiveError, match="headroom"):
+                archive.publish_stream(
+                    "recordings",
+                    "a" * 32,
+                    len(data),
+                    hashlib.sha256(data).hexdigest(),
+                    io.BytesIO(data),
+                    lambda: True,
+                )
+        else:
+            name = archive.publish_stream(
+                "recordings",
+                "a" * 32,
+                len(data),
+                hashlib.sha256(data).hexdigest(),
+                io.BytesIO(data),
+                lambda: True,
+            )
+            assert (folder / name).read_bytes() == data
+    assert not list(folder.glob("*.part"))
+
+
 def test_review_archive_keeps_exact_payload_after_internal_deletion(
     archive: MediaArchive, client: TestClient
 ) -> None:
@@ -134,7 +175,9 @@ def test_review_archive_keeps_exact_payload_after_internal_deletion(
     duplicate = client.post(url, data={"csrf_token": csrf}, headers=ORIGIN)
     assert duplicate.status_code == 409
     assert physical.read_bytes() == data
-    assert "Host directory" in client.get("/storage-maintenance").text
+    maintenance = client.get("/storage-maintenance").text
+    assert "Host directory" in maintenance
+    assert "Exported media is outside Kodi Lab's access controls" in maintenance
     physical.rename(physical.with_name("user-managed.png"))
     assert submit(client, data, agent, "Archive automatically") == screenshot
     assert not physical.exists()

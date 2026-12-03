@@ -94,7 +94,6 @@ MIN_FREE_BYTES = 8 * 1024**3
 SOURCE_REPOSITORY = "https://github.com/kcook98765/kodi-lab.git"
 ARCHIVE_OVERLAY = "compose.media-archive.json"
 ARCHIVE_CATEGORIES = ("recordings", "screenshots", "walkthroughs")
-ARCHIVE_GID = 10001
 ARCHIVE_STATUS = "archive-status"
 COMPOSE_COMMANDS = {"config", "exec", "logs", "ps", "run", "stop", "up"}
 GIT_DIRECTORY_OVERRIDES = {
@@ -1435,12 +1434,7 @@ def archive_overlay(root: Path) -> Path | None:
         ]
         for directory, binding in zip(paths, expected, strict=True):
             info = directory.lstat()
-            if (
-                not stat.S_ISDIR(info.st_mode)
-                or [info.st_dev, info.st_ino] != binding
-                or stat.S_IMODE(info.st_mode) != 0o2770
-                or info.st_gid != ARCHIVE_GID
-            ):
+            if not stat.S_ISDIR(info.st_mode) or [info.st_dev, info.st_ino] != binding:
                 raise ValueError("archive directory identity changed")
         status = root / ARCHIVE_STATUS
         status_info = status.lstat()
@@ -1615,7 +1609,6 @@ def configure_archive(
         not path.is_absolute()
         or path.resolve(strict=True) != path
         or path == Path("/")
-        or path.is_relative_to(Path("/mnt"))
         or any(char in str(path) for char in ("$", "\n", "\r", "\0"))
     ):
         raise ValueError("choose a physical, dedicated Linux archive directory")
@@ -1638,12 +1631,6 @@ def configure_archive(
         path.is_relative_to(other) or other.is_relative_to(path) for other in protected
     ):
         raise ValueError("archive must be separate from application and system storage")
-    fs = subprocess.check_output(
-        ["findmnt", "--noheadings", "--target", str(path), "--output", "FSTYPE"],
-        text=True,
-    ).strip()
-    if fs != "ext4":
-        raise ValueError("the archive requires a local ext4 filesystem")
     if args.archive_auto and len(set(args.archive_auto)) != len(args.archive_auto):
         raise ValueError("select each automatic export category once")
     if (args.archive_auto or []) and not args.confirm_archive_audience:
@@ -1651,22 +1638,14 @@ def configure_archive(
 
     def binding(directory: Path) -> tuple[int, int]:
         info = directory.lstat()
-        if (
-            not stat.S_ISDIR(info.st_mode)
-            or stat.S_IMODE(info.st_mode) != 0o2770
-            or info.st_gid != ARCHIVE_GID
-        ):
-            raise ValueError(
-                "pre-provision archive directories with mode 2770 and GID 10001"
-            )
+        if not stat.S_ISDIR(info.st_mode):
+            raise ValueError("pre-provision physical archive directories")
         return info.st_dev, info.st_ino
 
     identity = binding(path)
     directories = {
         category: binding(path / category) for category in ARCHIVE_CATEGORIES
     }
-    if any(value[0] != identity[0] for value in directories.values()):
-        raise ValueError("archive categories must be on the archive filesystem")
     status_root = root / ARCHIVE_STATUS
     status_root.mkdir(mode=0o755, exist_ok=True)
     status_info = status_root.lstat()
@@ -1704,6 +1683,11 @@ def configure_archive(
     }
     write_archive_overlay(root, overlay, render)
     print("Archive site configuration saved.")
+    print(
+        "Exported media is outside Kodi Lab's access controls. Other host or network "
+        "users may read or change it. You are responsible for permissions, security, "
+        "backups, retention and cleanup."
+    )
 
 
 def main() -> int:

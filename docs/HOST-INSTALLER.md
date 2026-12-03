@@ -207,12 +207,16 @@ backups and current-schema recovery see [managed-v2 recovery](MANAGED-V2-FRESH-I
 ### Optional media archive on Ubuntu
 
 The application normally uses its private recording and Media Review volumes.
-To enable a separate archive, provision a dedicated, physical directory on a
-local ext4 filesystem. Give only the intended host users read or maintenance
-access. The packaged Web service uses GID 10001. Provision the root and all
-three subdirectories with GID 10001 and mode 2770. Published media is 0640.
-Use an established private group and verify that it gives access to the
-intended people before enabling automatic export.
+To enable a separate archive, choose an existing physical destination and
+create its `recordings`, `screenshots` and `walkthroughs` subdirectories.
+Give the Web service write access to the categories it exports and the Toolkit
+process write access to `walkthroughs` if used.
+
+**Exported media is outside Kodi Lab's access controls.** Other host or
+network users may be able to read or change exported media, including data
+in progress. The operator is responsible for permissions, security, backups,
+retention and cleanup. Check who can access the destination before exporting
+sensitive media.
 
 ```bash
 python3 ~/kodi-lab-install/kodi-lab.py archive-configure \
@@ -233,7 +237,8 @@ readers for those categories. This archives new Web recordings under their
 current issuing session. The recording option leaves MCP-issued recordings
 private. The screenshot option applies to screenshots deliberately submitted
 for owner Media Review. The Toolkit walkthrough option requires enrollment
-in the operator-owned project registry and uses the complete package export.
+in the operator-owned project registry and approval for each verified
+complete package.
 The site uses one archive path with `recordings/`, `screenshots/` and
 `walkthroughs/`.
 
@@ -242,9 +247,22 @@ off the mount. Reconfigure explicitly when changing the path, moving to a
 different filesystem, or configuring a new compatible installation
 directory. Stop the site before detaching an in-use archive filesystem. An
 unavailable or changed destination at activation leaves internal operation
-available and reports the archive as unavailable. Only dedicated, local
-Ubuntu ext4 destinations are supported in this increment. WSL2, Windows
-mounts and network filesystems require separate qualification.
+available and reports the archive as unavailable. For a network destination,
+verify the expected mount with `findmnt --target ARCHIVE_PATH` before
+configuring or applying the archive. Create the archive directory only on
+the mounted filesystem. Leave the underlying local mount directory without
+an archive directory. The Compose bind configuration disables implicit
+creation of its source path. The operator manages mounting and credentials.
+
+Export requires exclusive staging-file creation, file and directory sync, and
+same-directory hard links that fail when the final name already exists.
+Filesystems that cannot perform these operations report export failures.
+Test these operations on the intended destination before relying on it.
+A hard NFS mount can delay a write until the server responds. A sudden
+process or connection failure can leave a hidden
+`.kodi-lab-export-*.part` file. The operator can remove abandoned staging
+files after confirming the relevant export is no longer running. If
+publication cannot be confirmed, check the destination before retrying.
 
 The user owns archive backup, renames, moves and removal. Site upgrade,
 rollback, disablement, uninstall and internal cleanup leave published files
@@ -288,5 +306,4 @@ To disable the archive use `archive-disable` with the same bundle and project,
 then apply Web with the original Compose files and no archive file. After an
 upgrade or rollback, configure the archive against the active bundle, if that
 bundle supports the feature. Keep the archive path separate from any bundle
-or backed-up application state. This procedure retains the existing Ubuntu
-local ext4 restrictions.
+or backed-up application state.
