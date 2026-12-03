@@ -9,12 +9,14 @@ device.
 
 ## Work manually in Web and Kodi
 
-1. Open **Kodi Runtimes**, review the Omega 21.3 recipe and approve acquisition.
-   Wait for **Ready**. Open **Managed Kodi**, select Omega, and choose
+1. Follow [first login and next task](getting-started.md#first-login-and-next-task)
+   to approve the reviewed Omega 21.3 runtime in **Kodi Runtimes**. After
+   **Ready**, open **Managed Kodi**, select Omega and choose
    **Prepare profile** once. Prepare binds the reviewed runtime and creates a
    stopped working profile. Choose **Start** and wait for Kodi readiness.
 2. Choose **View**. Use **Take Control** when you want to drive Kodi, and
-   **Release Control** when finished. Input access is temporary. The shared
+   **Release Control** when finished and wait for **View only**. Input access
+   is temporary. The shared
    runtime owner separately controls lifecycle and profile mutations.
 3. Use a reviewed and reachable test repository. Approve required dependency
    artifacts in advance, and obtain consent before any package can activate
@@ -117,7 +119,8 @@ Use [Production Integration](production-integration.md) for everyday Kodi.
 
 Check your exact runtime status, package digest and native Kodi dialog before
 retrying. Read the [common troubleshooting steps](reference.md#troubleshooting-and-reporting).
-The [qualification record](status.md) identifies the earlier native program,
-viewer and agent evidence and the scope of the current application tree.
-This guide's fixture example and manual repository path require your own
-controlled end-to-end check before relying on them on a new host.
+The [qualification record](status.md) identifies the exact candidate and
+what was exercised. The optional client installed and ran the licensed
+sample through Kodi's private feed on native Omega 21.3. The operator-owned
+manual repository and the stopped source-deployment example need their own
+controlled end-to-end checks before you rely on them on a new host.

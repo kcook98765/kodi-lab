@@ -44,9 +44,11 @@ For an inspection-only client, name the exact registered production target
 and request read-only status. In a controlled fixture, confirm that a client
 with only managed authority is denied access to the external target and
 that a production inspection client cannot mutate the managed profile.
-An unexpected grant or mismatched identity is a stop condition. These negative
-boundaries are exercised by the repository's authorization fixtures. The
-complete two-device journey still requires a controlled native check.
+An unexpected grant or mismatched identity is a stop condition. In the
+controlled native qualification, the managed client was denied external
+status, the production client was denied managed Start and external
+navigation was refused while production mutations were suspended. The same
+authorized external fixture returned status before and after managed Stop.
 [Application evidence and limits](status.md)
 
 ## Review and distribute deliberately
