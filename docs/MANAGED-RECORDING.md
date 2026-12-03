@@ -164,3 +164,8 @@ The defaults remain 24 hours and cleanup at capacity off. Enter 0 to keep
 copies until manual deletion or explicitly enabled cleanup at capacity.
 Saving applies to existing eligible recordings. Capture admission rechecks
 available space and protects active captures and transfers.
+
+When the host archive automatically exports Web recordings, finalization
+reserves the source for that export attempt. The issuing session can
+transfer it while the broker keeps it out of cleanup. A lost attempt
+releases its reservation after 90 seconds.

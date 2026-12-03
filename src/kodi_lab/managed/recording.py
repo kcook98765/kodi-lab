@@ -33,6 +33,7 @@ MAX_RECORDING_CAPACITY = 32
 RETAIN_SECONDS = 24 * 60 * 60
 FREE_RESERVE = 2 * 1024**3
 AUTHORITY_SECONDS = 6
+ARCHIVE_HOLD_SECONDS = 90
 ENCODER_LABEL = "io.kodi-lab.recording-scope"
 ENCODER_NAME = "kodi-lab-recording-"
 CONTAINER_ID = re.compile(r"[0-9a-f]{64}")
@@ -67,6 +68,7 @@ class Capture:
     authority_until: float
     stop: Event
     reason: str = "stopped"
+    archive_requested: bool = False
 
 
 class Recordings:
@@ -91,6 +93,7 @@ class Recordings:
         self.policy_file = self.root / "retention.json"
         self.retirement = self.root / ".retirement"
         self.transfers: set[str] = set()
+        self.pending_exports: dict[str, float] = {}
         self.closed = False
         self.next_cleanup = 0.0
         self.root.mkdir(mode=0o700, exist_ok=True)
@@ -158,6 +161,12 @@ class Recordings:
 
     def _cleanup(self) -> None:
         self._resume_retirement()
+        live = time.monotonic()
+        self.pending_exports = {
+            key: expires
+            for key, expires in self.pending_exports.items()
+            if expires > live
+        }
         now = time.time()
         if now < self.next_cleanup:
             return
@@ -166,6 +175,7 @@ class Recordings:
             if (
                 receipt.stem not in self.transfers
                 and not self._capturing(receipt.stem)
+                and not self._export_pending(receipt.stem)
                 and policy.expired(receipt.lstat().st_mtime, now)
             ):
                 self._retire([receipt.stem])
@@ -285,6 +295,8 @@ class Recordings:
             state = "transferring"
         elif self._capturing(recording):
             state = "finalizing"
+        elif self._export_pending(recording):
+            state = "export pending"
         return {
             "recording": recording,
             "created_at": datetime.fromtimestamp(created, UTC).strftime(
@@ -325,8 +337,15 @@ class Recordings:
             receipt + f":{entry.st_dev}:{entry.st_ino}:{entry.st_ctime_ns}".encode()
         ).hexdigest()
 
-    def _protect(self, recording: str) -> None:
-        if self._capturing(recording) or recording in self.transfers:
+    def _export_pending(self, recording: str) -> bool:
+        return self.pending_exports.get(recording, 0) > time.monotonic()
+
+    def _protect(self, recording: str, *, for_transfer: bool = False) -> None:
+        if (
+            self._capturing(recording)
+            or recording in self.transfers
+            or (not for_transfer and self._export_pending(recording))
+        ):
             raise Refusal("managed_recording_in_use")
 
     def viewer_status(
@@ -366,6 +385,7 @@ class Recordings:
         bind: Callable[[], CaptureBinding],
         *,
         expected_display: str = hd_launch.STANDARD,
+        archive_requested: bool = False,
     ) -> Document:
         with self.lock:
             if self.closed or self.active is not None:
@@ -405,6 +425,7 @@ class Recordings:
                 },
                 time.monotonic() + AUTHORITY_SECONDS,
                 Event(),
+                archive_requested=archive_requested,
             )
             self.active = capture
             self.latest = capture
@@ -437,6 +458,10 @@ class Recordings:
                     raise Refusal("managed_recording_not_active")
                 capture.authority_until = time.monotonic() + AUTHORITY_SECONDS
                 return {"state": "active"}
+            if operation == "archive_done":
+                self._artifact(identity, recording)
+                self.pending_exports.pop(recording, None)
+                return {"state": "released"}
             if operation == "delete":
                 self._artifact(identity, recording)
                 self._protect(recording)
@@ -503,7 +528,7 @@ class Recordings:
     ) -> Iterator[tuple[BinaryIO, Document]]:
         with self.lock:
             path, result = self._artifact(identity, recording)
-            self._protect(recording)
+            self._protect(recording, for_transfer=True)
             file = path.open("rb")
             self.transfers.add(recording)
         try:
@@ -564,6 +589,10 @@ class Recordings:
                 path.unlink(missing_ok=True)
             with self.lock:
                 capture.data.update(result)
+                if capture.archive_requested and result.get("state") == "ready":
+                    self.pending_exports[recording] = (
+                        time.monotonic() + ARCHIVE_HOLD_SECONDS
+                    )
                 self.active = None
 
     def _encode(self, capture: Capture, path: Path) -> Document:

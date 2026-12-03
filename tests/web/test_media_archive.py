@@ -9,6 +9,7 @@ import json
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -17,7 +18,7 @@ from fastapi.testclient import TestClient
 
 from kodi_lab.auth.service import WebAuthenticationService
 from kodi_lab.managed.broker import BrokerClient
-from kodi_lab.managed.protocol import OperationReply
+from kodi_lab.managed.protocol import OperationReply, Refusal
 from kodi_lab.media_archive import CATEGORIES, ArchiveError, MediaArchive, identity
 from tests.web.conftest import ORIGIN, login
 from tests.web.test_media_review import confirm, credential, make_png, submit
@@ -211,3 +212,65 @@ def test_recording_export_uses_originating_web_session(
         == 404
     )
     assert destination.read_bytes() == original
+
+
+def test_web_auto_export_releases_the_issuing_session_hold(
+    archive: MediaArchive, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert archive.config is not None
+    archive.config = archive.config.model_copy(
+        update={"automatic": frozenset({"recordings"})}
+    )
+    identifier = uuid4().hex
+    payload = b"auto export fixture"
+    release = Event()
+    finished = {
+        "recording": identifier,
+        "state": "ready",
+        "sha256": hashlib.sha256(payload).hexdigest(),
+        "bytes": len(payload),
+    }
+    csrf = login(client)
+    ((_, token),) = dict(client.cookies).items()
+    issuer = WebAuthenticationService.token_digest(token)
+
+    def broker(
+        _client: BrokerClient, actor: str, operation: str, args: Mapping[str, str]
+    ) -> OperationReply:
+        assert actor == "admin" and args["credential"] == issuer
+        result: dict[str, object]
+        if operation == "web_recording_start":
+            assert args["archive"] == "yes"
+            result = {"recording": identifier}
+        elif operation == "web_recording_renew":
+            raise Refusal("managed_recording_not_active")
+        elif operation == "web_recording_status":
+            result = {"own": finished}
+        else:
+            assert operation == "web_recording_archive_done"
+            assert args["recording"] == identifier
+            release.set()
+            result = {"state": "released"}
+        return {"elapsed_seconds": 0, "result": result}
+
+    @asynccontextmanager
+    async def transfer(
+        _client: BrokerClient, actor: str, key: str, recording: str, *, web: bool
+    ) -> AsyncIterator[tuple[asyncio.StreamReader, int]]:
+        assert actor == "admin" and key == issuer and recording == identifier and web
+        reader = asyncio.StreamReader()
+        reader.feed_data(payload)
+        reader.feed_eof()
+        yield reader, len(payload)
+
+    monkeypatch.setattr(BrokerClient, "request", broker)
+    monkeypatch.setattr(BrokerClient, "download", transfer)
+    response = client.post(
+        "/api/managed-kodi/omega/recording",
+        headers={**ORIGIN, "X-Kodi-Lab-CSRF": csrf},
+        json={"preset": "demonstration", "incarnation": "f" * 64},
+    )
+    assert response.status_code == 200
+    assert release.wait(8)
+    published = archive.mount / "recordings" / f"recording-{identifier}.mp4"
+    assert published.read_bytes() == payload
