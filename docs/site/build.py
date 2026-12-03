@@ -9,6 +9,7 @@ import subprocess
 import sys
 from hashlib import sha256
 from html.parser import HTMLParser
+from importlib.metadata import distribution
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit, urlunsplit
@@ -154,6 +155,30 @@ def validate_repository_readme():
                 raise ValueError(f"README broken anchor: {reference}")
 
 
+def write_licenses(output):
+    sections = [("Kodi Lab source and artwork", ROOT / "LICENSE")]
+    for package in ("mkdocs", "mkdocs-material"):
+        installed = distribution(package)
+        license_file = next(
+            file
+            for file in installed.files or ()
+            if file.name == "LICENSE" and ".dist-info/licenses" in str(file)
+        )
+        sections.append((f"{package} {installed.version}", license_file.locate()))
+    material = distribution("mkdocs-material")
+    for name in ("material", "fontawesome", "octicons", "simple"):
+        icon_dir = material.locate_file(f"material/templates/.icons/{name}")
+        notice = next(icon_dir.glob("LICENSE*"))
+        sections.append((f"Material theme icons: {name}", notice))
+    (output / "LICENSES.txt").write_text(
+        "\n\n".join(
+            f"{title}\n{'=' * len(title)}\n{path.read_text().strip()}"
+            for title, path in sections
+        )
+        + "\n"
+    )
+
+
 def validate_output(output):
     pages = {file: read_page(file.read_text()) for file in output.glob("*.html")}
     checked = 0
@@ -184,7 +209,7 @@ def validate_output(output):
             raise ValueError(f"Unexpected output path: {relative}")
         if (
             file.is_file()
-            and file.name != "sitemap.xml.gz"
+            and file.name not in {"sitemap.xml.gz", "LICENSES.txt"}
             and file.suffix
             not in {
                 ".html",
@@ -232,6 +257,7 @@ def main():
             check=True,
             env={**os.environ, "SOURCE_DATE_EPOCH": epoch},
         )
+        write_licenses(rendered)
         validate_output(rendered)
         shutil.copytree(rendered, output)
     print("Built", output)

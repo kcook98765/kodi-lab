@@ -14,7 +14,8 @@ Use Python 3.12. The baseline uses MkDocs 1.6.1 (BSD-2-Clause) and Material
 [requirements.lock](site/requirements.lock). Material supplies the keyboard
 navigation, color modes, copy controls and local search used in the staged
 preview. Font, analytics and hosted search services are disabled. The
-site's search index stays on the preview origin. Review the
+site's search index stays on the preview origin. Generated output includes
+`LICENSES.txt` for the site, theme and bundled icon sets. Review the
 [theme maintenance horizon](https://squidfunk.github.io/mkdocs-material/changelog/)
 before changing the pinned toolchain or scheduling a launch. The Markdown
 guides and artwork do not depend on Material syntax.
