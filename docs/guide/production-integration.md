@@ -39,9 +39,12 @@ control of add-on installation, update, restart and backup on that device.
 The deployed device and exact Bridge build determine available operations.
 See [Bridge compatibility](../BRIDGE.md#version-and-capability-matrix),
 [external setup](../LINUX-V1-INSTALL.md#install-and-pair-a-remote-kodi-bridge)
-and the [qualification record](status.md). Current documentation checks
-exercise source and synthetic failures/success. Any new device or deployment
-combination needs its own controlled native acceptance.
+and the [qualification record](status.md). The exact candidate paired with a
+controlled external Omega 21.3 installation with Bridge 1.1.35 before any
+managed runtime had been prepared or started. This exercised the reviewed
+local Bridge ZIP fixture and the Web connection and transport consent flow.
+Qualify repository delivery and any new device or platform combination on
+your intended setup.
 
 ## Inspection and operation permissions
 
@@ -66,7 +69,8 @@ is optional and connects only to the external client.
 ## Maintain or disconnect a target
 
 Use the target's connection details to inspect its last verification and
-current trust. Follow the [recovery and troubleshooting table](../PRODUCTION-OPERATIONS.md#recovery-and-troubleshooting)
+current trust. In **Agents**, remove the exact target grant, revoke a scope,
+or revoke the credential according to the access you intend to withdraw. Follow the [recovery and troubleshooting table](../PRODUCTION-OPERATIONS.md#recovery-and-troubleshooting)
 for changed identity, credentials or address, pairing failure, suspension
 and rollback. Review a changed device before reconnecting. Suspend controls
 before fixing uncertain state. Revoke the affected grant or token when access

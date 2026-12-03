@@ -61,9 +61,12 @@ The version check must report the same full commit. Select the intended
 private repository address and enter the administrator password when prompted.
 The installer builds and verifies a local bundle, records its identity and
 checks Web, broker and repository health. Retain the private
-`INSTALLATION.json` and bundle. For a bundle supplied by an authorized operator,
-verify its SHA-256 against their recorded identity before installation. Use
-the bundle verifier to check the included package and Bridge artifacts.
+`INSTALLATION.json` and bundle. If an authorized operator supplies the retained bundle, start with the
+[low-level Linux staging procedure](../LINUX-SOURCE-INSTALL.md#clone-and-stage-the-application).
+Compare the bundle SHA-256 with the operator's record and run the bundle
+verifier to check the included package and Bridge artifacts. The
+[qualification record](status.md#evidence-baseline) distinguishes this route
+from the source bootstrap and the historical WSL2 installation.
 
 - [Ubuntu installer options and observed defaults](../HOST-INSTALLER.md#fresh-ubuntu-installation)
 - [Windows/WSL2 checkout and PowerShell paths](../WINDOWS-WSL2-INSTALL.md#install)
@@ -75,8 +78,10 @@ the bundle verifier to check the included package and Bridge artifacts.
    sign in with the password entered during setup. Confirm a healthy
    **Web**, **broker** and **repository** using the installation helper's
    [status command](../HOST-INSTALLER.md#start-stop-and-diagnose).
-2. For development, open **Kodi Runtimes**, review Omega 21.3, approve
-   acquisition and wait for **Ready**. In **Managed Kodi**, use **Prepare
+2. For development, open **Kodi Runtimes**, select Omega 21.3 and choose
+   **Show version and next step**. Review the exact recipe, select
+   **I reviewed this runtime and action**, then choose **Approve this setup
+   action**. Wait for the runtime to be **Ready**. In **Managed Kodi**, use **Prepare
    profile**, **Start**, **View**, then **Stop**. Continue with
    [Development Only](development-only.md) for the full no-agent and optional
    client workflows.
