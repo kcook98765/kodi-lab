@@ -26,3 +26,34 @@
 .md-typeset a code {
   color: inherit;
 }
+
+.md-typeset a {
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+
+.md-banner__inner a {
+  color: #fff9f3;
+}
+
+.md-footer-meta .md-copyright,
+.md-footer-meta .md-copyright a {
+  color: #eee5f5;
+}
+
+[data-md-color-scheme="default"] .highlight .nv {
+  color: #7b155c;
+}
+
+[data-md-color-scheme="slate"] .highlight .nb {
+  color: #ffcf96;
+}
+
+.md-typeset a code {
+  background: transparent;
+}
+
+#kodi-lab-documentation + p img {
+  width: min(100%, 500px);
+  border-radius: 0.4rem;
+}
