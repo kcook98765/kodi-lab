@@ -1,3 +1,5 @@
+# ruff: noqa: E501
+# Keep authored SVG geometry and display text intact.
 """Editable architecture plates, built with original SVG illustration and type."""
 
 from pathlib import Path
