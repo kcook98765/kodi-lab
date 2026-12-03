@@ -74,6 +74,8 @@ def source_map():
     files = {Path("docs/guide") / name: Path(name) for name in GUIDES}
     files[VISUALS / "architecture/README.md"] = Path("architecture.md")
     files[VISUALS / "brand/README.md"] = Path("visual-identity.md")
+    capture = Path("qualification/bridge-repository-omega-21.3.webp")
+    files[Path("docs/images") / capture] = Path("assets") / capture
     for group in ("brand", "architecture"):
         manifest = ROOT / VISUALS / group / "SHA256SUMS"
         for line in manifest.read_text().splitlines():
