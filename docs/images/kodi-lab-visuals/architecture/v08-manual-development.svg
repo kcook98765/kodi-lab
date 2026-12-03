@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="846" viewBox="0 0 1280 846" role="img" aria-labelledby="title desc" font-family="DejaVu Sans, Arial, sans-serif">
+<title id="title">Manual development workflow</title><desc id="desc">Acquire a reviewed runtime, Prepare profile and Start from Web. Install from an approved repository and test with native Kodi. Edit and package independently, review evidence privately, then Stop for snapshot or repetition.</desc>
+<defs>
+<linearGradient id="brand-gradient" x2="100%" y2="44%">
+  <stop stop-color="#ffab16"/><stop offset=".38" stop-color="#ff711c"/>
+  <stop offset=".72" stop-color="#bd39ed"/><stop offset="1" stop-color="#651aff"/>
+</linearGradient>
+<linearGradient id="orange-ribbon" x1="6%" x2="78%" y2="78%">
+  <stop stop-color="#591b5a"/><stop offset=".39" stop-color="#d84a13"/>
+  <stop offset=".67" stop-color="#ff9d0a"/><stop offset=".85" stop-color="#ff5711"/>
+  <stop offset="1" stop-color="#641a68"/>
+</linearGradient>
+<linearGradient id="purple-ribbon" x1="15%" x2="93%" y2="80%">
+  <stop stop-color="#301447" stop-opacity=".1"/><stop offset=".39" stop-color="#531a91"/>
+  <stop offset=".67" stop-color="#a72bfa"/><stop offset="1" stop-color="#471178"/>
+</linearGradient>
+<radialGradient id="charcoal" cx="50%" cy="46%" r="79%">
+  <stop stop-color="#20182c"/><stop offset=".73" stop-color="#12101e"/><stop offset="1" stop-color="#191021"/>
+</radialGradient>
+<radialGradient id="orange-light"><stop stop-color="#ff8812" stop-opacity=".53"/><stop offset="1" stop-color="#ff8812" stop-opacity="0"/></radialGradient>
+<radialGradient id="purple-light"><stop stop-color="#a23dff" stop-opacity=".56"/><stop offset="1" stop-color="#842bec" stop-opacity="0"/></radialGradient>
+<linearGradient id="panel-orange" x2="95%" y2="100%">
+  <stop stop-color="#412317"/><stop offset=".42" stop-color="#261927"/><stop offset="1" stop-color="#1c1729"/>
+</linearGradient>
+<linearGradient id="panel-purple" x2="95%" y2="100%">
+  <stop stop-color="#392252"/><stop offset=".52" stop-color="#281d3b"/><stop offset="1" stop-color="#1c1729"/>
+</linearGradient>
+<linearGradient id="panel-neutral" x2="85%" y2="100%">
+  <stop stop-color="#302d44"/><stop offset="1" stop-color="#201b32"/>
+</linearGradient>
+<linearGradient id="screen" x2="14%" y2="100%">
+  <stop stop-color="#242b51"/><stop offset=".68" stop-color="#75367f"/><stop offset="1" stop-color="#ed925a"/>
+</linearGradient>
+<linearGradient id="desk" x1="33%" x2="75%" y2="100%">
+  <stop stop-color="#b86841"/><stop offset=".62" stop-color="#5a3449"/><stop offset="1" stop-color="#2e1e36"/>
+</linearGradient>
+<linearGradient id="twilight" x1="10%" x2="88%" y2="100%">
+  <stop stop-color="#f1a870"/><stop offset=".48" stop-color="#604874"/><stop offset="1" stop-color="#27243d"/>
+</linearGradient>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="context-stroke"/></marker>
+<linearGradient id="light-paper" x2="92%" y2="100%"><stop stop-color="#fffbf5"/><stop offset="1" stop-color="#f6eefb"/></linearGradient>
+<filter id="glow" x="-.6" y="-.6" width="2.2" height="2.2"><feGaussianBlur stdDeviation="13"/></filter>
+</defs>
+<rect width="100%" height="100%" fill="url(#charcoal)"/><g transform="scale(1.0 1.175)"><path d="M0 0H234C111 12 90 45 0 96Z" fill="url(#orange-ribbon)"/><path d="M0 42C97 2 144 5 214 0H0Z" fill="#ffb233" opacity=".56"/><path d="M1280 0h-160c75 18 106 48 160 86Z" fill="url(#purple-ribbon)"/><path d="M1280 720h-300c152-24 242-58 300-143Z" fill="url(#purple-ribbon)"/><path d="M0 720v-79c70 42 133 54 210 79Z" fill="url(#orange-ribbon)"/></g><g transform="translate(39 2) scale(0.68)"><path d="M27 77Q49 66 62 78T89 78L102 108Q106 121 94 121H26Q14 121 19 108Z" fill="#df6310"/><path d="M42 29H78M44 29Q36 29 38 35Q39 40 45 40V57L17 105Q8 122 24 125H96Q112 122 103 105L75 57V40Q81 40 82 35Q84 29 76 29" fill="none" stroke="#f7b06a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M52 66Q50 65 50 69V91Q50 95 54 93L74 82Q78 80 74 78Z" transform="translate(0 13)" fill="#fff9f3"/></g><text x="137" y="59" fill="#fff9f3" font-size="42" font-weight="700" text-anchor="start">Manual development workflow</text><text x="139" y="94" fill="#ded5eb" font-size="22" font-weight="400" text-anchor="start">A person works in Web and native Kodi. No MCP client or AI is required.</text><path d="M137 114H1229" stroke="url(#brand-gradient)" stroke-width="3"/><g transform="translate(49 146) scale(0.97)"><rect x="0" y="0" width="370" height="202" rx="14" fill="url(#twilight)" stroke="#966b93" stroke-width="2" /><ellipse cx="78" cy="64" rx="92" ry="83" fill="url(#orange-light)"/><path d="M0 148l101-32 269 18v51q0 17-17 17H17Q0 202 0 185z" fill="url(#desk)"/><path d="M8 154l91-27 251 13M31 173l125-26M223 181l134-23" stroke="#efae85" opacity=".35"/><ellipse cx="185" cy="169" rx="162" ry="18" fill="#160f23" opacity=".55"/>
+    <g transform="translate(19 70) scale(0.67)">
+      <path d="M31 78C36 58 29 42 18 21m13 56c-2-23 14-44 21-59m-21 62c1-21-15-24-25-33" fill="none" stroke="#42483c" stroke-width="3"/>
+      <path d="M28 57C10 45 6 20 7 8c18 8 26 33 21 49zm8-3c1-20 12-36 31-42 0 19-14 38-31 42zm-12 14C12 67 1 58-2 45c13 2 23 7 26 23z" fill="#5c7256"/>
+      <path d="M13 74h36l-7 34H20z" fill="#af6554" stroke="#d79677"/>
+      <ellipse cx="31" cy="74" rx="18" ry="4" fill="#3f343c"/>
+    </g>
+    <g transform="translate(150 32) scale(1.01)">
+      <path d="M14 7l173-7 5 104-174 9z" fill="#1b172a" stroke="#ae85ae" stroke-width="2"/>
+      <path d="M21 14l158-7 4 87-158 8z" fill="url(#screen)"/>
+      <path d="M24 74l41-34 25 15 42-32 49 32 2 39-158 8z" fill="#352949"/>
+      <path d="M24 85l43-24 38 13 36-22 40 21 2 21-158 8z" fill="#242337"/>
+      <path d="M86 46l24 12-23 14z" fill="#ffd3ab"/>
+      <path d="M86 106h23l2 17 24 5-63 4 14-10z" fill="#252137" stroke="#786383"/>
+    </g>
+    <g transform="translate(58 87) scale(0.8)">
+      <path d="M16 8l119-9 14 72-119 14z" fill="#12101c" stroke="#937a9e" stroke-width="3"/>
+      <path d="M24 16l104-8 11 55-105 12z" fill="#36334f"/>
+      <path d="M90 27l-10 10 11 7m20-20 10 8-10 10m-7-21-6 26" fill="none" stroke="#f4c0fc" stroke-width="2.5"/>
+      <path d="M36 26l24-2m-23 11 35-3m-33 13 18-2m-17 10 29-3" stroke="#f8a45e" stroke-width="2"/>
+      <path d="M30 85l119-14 36 20-143 18L0 101z" fill="#c9a7bc" stroke="#302435" stroke-width="2"/>
+      <path d="M40 85l99-11 24 13-104 13z" fill="#342d48"/>
+      <path d="M16 101l149-17" stroke="#f2c4c4" opacity=".55"/>
+    </g>
+    <g transform="translate(182 124) scale(0.84)">
+      <path d="M0 13l16-13h97l20 12-12 13H12z" fill="#63506a"/>
+      <path d="M0 13h121v44H0z" fill="#241c31" stroke="#745675"/>
+      <path d="M121 13l12-1v36l-12 9z" fill="#1b1325"/>
+      <path d="M10 32h36m-36 8h36m47-10h17m-17 9h17" stroke="#ffb25a" stroke-width="2"/>
+      <g transform="translate(53 16) scale(0.28)"><path d="M27 77Q49 66 62 78T89 78L102 108Q106 121 94 121H26Q14 121 19 108Z" fill="#df6310"/><path d="M42 29H78M44 29Q36 29 38 35Q39 40 45 40V57L17 105Q8 122 24 125H96Q112 122 103 105L75 57V40Q81 40 82 35Q84 29 76 29" fill="none" stroke="#f7b06a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M52 66Q50 65 50 69V91Q50 95 54 93L74 82Q78 80 74 78Z" transform="translate(0 13)" fill="#fff9f3"/></g>
+    </g></g><g data-box="445 146 789 194"><rect x="445" y="146" width="789" height="194" rx="17" fill="url(#panel-orange)" stroke="#ffad60" stroke-width="2" /><g transform="translate(463 163) scale(0.9375)" fill="none" stroke="#ffad60" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="26" height="22" rx="3"/><path d="M3 11H29M8 8h1m3 0h1"/></g><text x="507" y="186" fill="#fff9f3" font-size="22" font-weight="700" text-anchor="start">Work in your editor, Web browser and native Kodi</text><text x="465" y="213" fill="#ded5eb" font-size="19" font-weight="400" text-anchor="start">Edit and package add-ons in your own development environment.</text><text x="465" y="238" fill="#ded5eb" font-size="19" font-weight="400" text-anchor="start">Use the Web interface to manage the reviewed runtime.</text><text x="465" y="263" fill="#ded5eb" font-size="19" font-weight="400" text-anchor="start">Perform native tests in Kodi with temporary viewer input.</text></g><text x="69" y="367" fill="#ded5eb" font-size="16" font-weight="400" text-anchor="start">Illustration</text><g data-box="46 388 370 147"><rect x="46" y="388" width="370" height="147" rx="17" fill="url(#panel-orange)" stroke="#ffad60" stroke-width="2" /><g transform="translate(64 405) scale(0.9375)" fill="none" stroke="#ffad60" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3v18m-7-7 7 7 7-7M4 22v7h24v-7"/></g><text x="108" y="428" fill="#fff9f3" font-size="22" font-weight="700" text-anchor="start">1  Acquire and prepare</text><text x="66" y="455" fill="#ded5eb" font-size="17" font-weight="400" text-anchor="start">In Kodi Runtimes, approve a recipe.</text><text x="66" y="480" fill="#ded5eb" font-size="17" font-weight="400" text-anchor="start">In Managed Kodi, use Prepare profile.</text><text x="66" y="505" fill="#ded5eb" font-size="17" font-weight="400" text-anchor="start">Then Start the prepared runtime.</text></g><g data-box="455 388 370 147"><rect x="455" y="388" width="370" height="147" rx="17" fill="url(#panel-orange)" stroke="#ffad60" stroke-width="2" /><g transform="translate(473 405) scale(0.9375)" fill="none" stroke="#ffad60" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 12 6v14l-12 6-12-6V9Zm0 13L4 9m12 7 12-7m-12 7v13M10 6l12 7"/></g><text x="517" y="428" fill="#fff9f3" font-size="22" font-weight="700" text-anchor="start">2  Install in Kodi</text><text x="475" y="455" fill="#ded5eb" font-size="17" font-weight="400" text-anchor="start">Use an approved reachable repository.</text><text x="475" y="480" fill="#ded5eb" font-size="17" font-weight="400" text-anchor="start">Kodi resolves approved dependencies.</text><text x="475" y="505" fill="#ded5eb" font-size="17" font-weight="400" text-anchor="start">Consent before activating service code.</text></g><g data-box="864 388 370 147"><rect x="864" y="388" width="370" height="147" rx="17" fill="url(#panel-orange)" stroke="#ffad60" stroke-width="2" /><g transform="translate(882 405) scale(0.9375)" fill="none" stroke="#ffad60" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="26" height="20" rx="2"/><path d="M16 24v5m-8 0h16"/><path d="M13 9l8 5-8 5Z"/></g><text x="926" y="428" fill="#fff9f3" font-size="22" font-weight="700" text-anchor="start">3  Test in Kodi</text><text x="884" y="455" fill="#ded5eb" font-size="17" font-weight="400" text-anchor="start">Open View. Use Take Control for input.</text><text x="884" y="480" fill="#ded5eb" font-size="17" font-weight="400" text-anchor="start">Run the add-on in native Kodi.</text><text x="884" y="505" fill="#ded5eb" font-size="17" font-weight="400" text-anchor="start">Release Control when finished.</text></g><g data-box="864 569 370 147"><rect x="864" y="569" width="370" height="147" rx="17" fill="url(#panel-orange)" stroke="#ffad60" stroke-width="2" /><g transform="translate(882 586) scale(0.9375)" fill="none" stroke="#ffad60" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m10 8-7 8 7 8m12-16 7 8-7 8M19 4l-6 24"/></g><text x="926" y="609" fill="#fff9f3" font-size="22" font-weight="700" text-anchor="start">4  Edit and iterate</text><text x="884" y="636" fill="#ded5eb" font-size="17" font-weight="400" text-anchor="start">Edit and package outside Lab.</text><text x="884" y="661" fill="#ded5eb" font-size="17" font-weight="400" text-anchor="start">Update through the native package</text><text x="884" y="686" fill="#ded5eb" font-size="17" font-weight="400" text-anchor="start">path for your approved repository.</text></g><g data-box="455 569 370 147"><rect x="455" y="569" width="370" height="147" rx="17" fill="url(#panel-orange)" stroke="#ffad60" stroke-width="2" /><g transform="translate(473 586) scale(0.9375)" fill="none" stroke="#ffad60" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h7l2-4h8l2 4h7v18H3Z"/><circle cx="16" cy="17" r="5"/></g><text x="517" y="609" fill="#fff9f3" font-size="22" font-weight="700" text-anchor="start">5  Review results</text><text x="475" y="636" fill="#ded5eb" font-size="17" font-weight="400" text-anchor="start">Observe playback or behavior.</text><text x="475" y="661" fill="#ded5eb" font-size="17" font-weight="400" text-anchor="start">Capture privately where supported.</text><text x="475" y="686" fill="#ded5eb" font-size="17" font-weight="400" text-anchor="start">Review before exporting or sharing.</text></g><g data-box="46 569 370 147"><rect x="46" y="569" width="370" height="147" rx="17" fill="url(#panel-orange)" stroke="#ffad60" stroke-width="2" /><g transform="translate(64 586) scale(0.9375)" fill="none" stroke="#ffad60" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="13"/><rect x="11" y="11" width="10" height="10" rx="1"/></g><text x="108" y="609" fill="#fff9f3" font-size="22" font-weight="700" text-anchor="start">6  Stop or recover</text><text x="66" y="636" fill="#ded5eb" font-size="17" font-weight="400" text-anchor="start">Stop to preserve the profile.</text><text x="66" y="661" fill="#ded5eb" font-size="17" font-weight="400" text-anchor="start">Save or load a compatible snapshot</text><text x="66" y="686" fill="#ded5eb" font-size="17" font-weight="400" text-anchor="start">while stopped, then repeat if needed.</text></g><path d="M416 463H455" fill="none" stroke="#ffad60" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#arrow)"/><path d="M825 463H864" fill="none" stroke="#ffad60" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#arrow)"/><path d="M1049 535V569" fill="none" stroke="#ffad60" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#arrow)"/><path d="M864 644H825" fill="none" stroke="#ffad60" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#arrow)"/><path d="M455 644H416" fill="none" stroke="#ffad60" stroke-width="2.8" stroke-linejoin="round" marker-end="url(#arrow)"/><path d="M46 791H1234" stroke="url(#brand-gradient)" stroke-width="2"/><rect x="46" y="799" width="1188" height="37" rx="10" fill="#21172c" stroke="none" stroke-width="2" /><text x="640" y="823" fill="#d5a2ff" font-size="19" font-weight="400" text-anchor="middle">The Web runtime controls handle lifecycle. Native Kodi handles install and test.</text>
+</svg>
