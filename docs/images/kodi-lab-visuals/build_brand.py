@@ -1,3 +1,5 @@
+# ruff: noqa: E501
+# Keep authored SVG geometry and display text intact.
 """Build the editable brand family from the canonical vector geometry."""
 
 from pathlib import Path
