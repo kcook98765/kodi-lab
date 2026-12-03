@@ -1486,15 +1486,123 @@ def write_archive_overlay(root: Path, overlay: Path, document: dict[str, Any]) -
             staged.unlink(missing_ok=True)
 
 
+def verify_compose_archive_site(bundle: Path, project: str) -> None:
+    """Identify an existing Ubuntu Compose deployment without an installer receipt."""
+    if host_kind() != "ubuntu":
+        raise ValueError("Compose archive configuration requires the Ubuntu host")
+    if re.fullmatch(r"[a-z0-9][a-z0-9_-]*", project) is None:
+        raise ValueError("Specify the exact existing Compose project name")
+    if any(
+        os.path.lexists(bundle / name) for name in ("INSTALLATION.json", "SITE.json")
+    ):
+        raise ValueError(
+            "Use the existing host installation procedure for a site with a receipt"
+        )
+    for name in ("BUNDLE.json", "linux-v1-bundle", "compose.release.yaml", ".env"):
+        path = bundle / name
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(
+                "Use the configured release bundle of the existing Compose project"
+            )
+    engine(bundle, "ubuntu")
+    run(
+        [sys.executable, str(bundle / "linux-v1-bundle"), "verify", str(bundle)],
+        bundle,
+        capture=True,
+    )
+    manifest = json.loads((bundle / "BUNDLE.json").read_bytes())
+    images = manifest["application"]["images"]
+    ids = run(
+        [
+            "docker",
+            "ps",
+            "--all",
+            "--quiet",
+            "--no-trunc",
+            "--filter",
+            f"label=com.docker.compose.project={project}",
+            "--filter",
+            "label=com.docker.compose.oneoff=False",
+        ],
+        bundle,
+        capture=True,
+    ).splitlines()
+    if not ids:
+        raise ValueError("The existing Compose project has no application containers")
+    if any(re.fullmatch(r"[a-f0-9]{64}", identifier) is None for identifier in ids):
+        raise ValueError("Could not identify the existing Compose containers")
+    inspected = run(
+        [
+            "docker",
+            "inspect",
+            "--type",
+            "container",
+            "--format",
+            "{{json .Config.Labels}} {{.Image}}",
+            *ids,
+        ],
+        bundle,
+        capture=True,
+    ).splitlines()
+    if len(inspected) != len(ids):
+        raise ValueError("The existing Compose project changed during inspection")
+    expected = {"web": "web", "broker": "broker", "repository": "web"}
+    seen: set[str] = set()
+    for line in inspected:
+        raw_labels, image = line.rsplit(" ", 1)
+        labels = json.loads(raw_labels)
+        if not isinstance(labels, dict):
+            raise ValueError("The existing Compose container has no service labels")
+        service = labels.get("com.docker.compose.service")
+        if service not in expected:
+            continue
+        pin = images[expected[service]]
+        if (
+            service in seen
+            or labels.get("com.docker.compose.project") != project
+            or labels.get("com.docker.compose.oneoff") != "False"
+            or labels.get("com.docker.compose.project.working_dir") != str(bundle)
+            or labels.get("com.docker.compose.project.config_files", "").split(",")[0]
+            != str(bundle / "compose.release.yaml")
+            or image not in {pin["saved_image_id"], pin["config_image_id"]}
+        ):
+            raise ValueError(
+                "Live Compose service identity differs from the verified release bundle"
+            )
+        seen.add(service)
+    if seen != set(expected):
+        raise ValueError(
+            "The existing Compose project must contain Web, broker and repository"
+        )
+
+
+def compose_archive_state(bundle: Path, project: str, *, create: bool) -> Path:
+    # The verified bundle permits only its exact release inventory and .env.
+    state = bundle.with_name(f".{bundle.name}.media-archive-{project}")
+    if create:
+        state.mkdir(mode=0o700, exist_ok=True)
+    if os.path.lexists(state):
+        info = state.lstat()
+        if (
+            not stat.S_ISDIR(info.st_mode)
+            or stat.S_IMODE(info.st_mode) != 0o700
+            or info.st_uid != os.geteuid()
+        ):
+            raise ValueError(
+                "Compose archive configuration must be private to the host operator"
+            )
+    return state
+
+
 def configure_archive(
-    root: Path, data: dict[str, Any], args: argparse.Namespace
+    root: Path, host: str, args: argparse.Namespace, *, bundle: Path | None = None
 ) -> None:
     overlay = root / ARCHIVE_OVERLAY
     if args.action == "archive-disable":
         overlay.unlink(missing_ok=True)
-        print("Archive disabled in site configuration. Apply with the start command.")
+        print("Archive disabled in site configuration.")
         return
-    if data["host"] != "ubuntu":
+    if host != "ubuntu":
         raise ValueError("archive configuration requires the Ubuntu host installation")
     if not args.archive_path:
         raise ValueError("archive-configure requires --archive-path")
@@ -1521,7 +1629,7 @@ def configure_archive(
         Path("/proc"),
         Path("/sys"),
         Path("/dev"),
-    )
+    ) + ((bundle,) if bundle is not None else ())
     if any(
         path.is_relative_to(other) or other.is_relative_to(path) for other in protected
     ):
@@ -1591,7 +1699,7 @@ def configure_archive(
         }
     }
     write_archive_overlay(root, overlay, render)
-    print("Archive site configuration saved. Apply with the normal start command.")
+    print("Archive site configuration saved.")
 
 
 def main() -> int:
@@ -1604,6 +1712,7 @@ def main() -> int:
             "configure-successor",
             "archive-configure",
             "archive-disable",
+            "archive-compose-file",
             "retain-images",
             "start",
             "stop",
@@ -1638,6 +1747,10 @@ def main() -> int:
     parser.add_argument("--https-port", type=int)
     parser.add_argument("--windows-route", action="append")
     parser.add_argument("--previous-installation")
+    parser.add_argument(
+        "--compose-project",
+        help="existing Ubuntu Compose project for archive configuration",
+    )
     parser.add_argument("--archive-path")
     parser.add_argument("--archive-auto", action="append", choices=ARCHIVE_CATEGORIES)
     parser.add_argument("--confirm-archive-audience", action="store_true")
@@ -1647,6 +1760,17 @@ def main() -> int:
             (args.archive_path, args.archive_auto, args.confirm_archive_audience)
         ):
             raise ValueError("archive options require archive-configure")
+        archive_actions = {
+            "archive-configure",
+            "archive-disable",
+            "archive-compose-file",
+        }
+        if args.compose_project is not None and args.action not in archive_actions:
+            raise ValueError(
+                "--compose-project is available only for archive configuration"
+            )
+        if args.action == "archive-compose-file" and args.compose_project is None:
+            raise ValueError("archive-compose-file requires --compose-project")
         if args.previous_installation and args.action != "configure-successor":
             raise ValueError("--previous-installation requires configure-successor")
         if args.remove_https_proxy and args.action != "configure-successor":
@@ -1700,9 +1824,22 @@ def main() -> int:
             install(args)
         elif args.action == "configure-successor":
             configure_successor(args)
-        elif args.action in {"archive-configure", "archive-disable"}:
+        elif args.action in archive_actions:
             root = installation_path(args.directory)
-            configure_archive(root, load(root), args)
+            if args.compose_project is not None:
+                verify_compose_archive_site(root, args.compose_project)
+                state = compose_archive_state(
+                    root,
+                    args.compose_project,
+                    create=args.action == "archive-configure",
+                )
+                if args.action == "archive-compose-file":
+                    if (overlay := archive_overlay(state)) is not None:
+                        print(overlay)
+                else:
+                    configure_archive(state, "ubuntu", args, bundle=root)
+            else:
+                configure_archive(root, load(root)["host"], args)
         elif args.action == "retain-images":
             root = installation_path(args.directory)
             retain_images(root, load(root))

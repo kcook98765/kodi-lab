@@ -251,3 +251,42 @@ rollback, disablement, uninstall and internal cleanup leave published files
 in place. Existing copies are never imported or exported automatically on
 upgrade. The archive configuration and its one-line Toolkit status receipt
 live in the installation directory, outside all published media.
+
+#### Existing Ubuntu sites managed directly with Compose
+
+Use the [verified release-bundle upgrade and rollback procedure](LINUX-V1-UPGRADE-ROLLBACK.md)
+for application version changes. Once the Web, broker and repository
+containers exist for the verified bundle, the standalone host installer can
+prepare the media archive overlay for that exact Compose project. This
+requires neither an installer receipt nor a second installation. The command
+verifies the local engine, bundle and exact existing Compose service image and
+configuration paths before writing the overlay. It leaves services, volumes,
+credentials, and existing Compose files and environment settings in place.
+It stores the overlay in a private directory beside the bundle, so the
+bundle's verified file inventory remains intact.
+
+```bash
+python3 /path/to/kodi-lab.py archive-configure \
+  --directory /path/to/active-verified-bundle --compose-project EXISTING_PROJECT \
+  --archive-path /srv/kodi-media
+overlay=$(python3 /path/to/kodi-lab.py archive-compose-file \
+  --directory /path/to/active-verified-bundle --compose-project EXISTING_PROJECT) || exit
+```
+
+Use the exact existing Compose project, project directory, environment file
+and ordered Compose files for **Web**. Append `--file "$overlay"` if the
+command printed a path, then apply by running `up -d --no-deps --wait
+--no-build web` with those same options. Preserve existing ingress overlays
+and continue to use the existing broker and repository commands. The path
+command reports a mount-free fallback overlay if the configured directory
+identity changed. The Web UI then shows the archive as unavailable while
+internal storage stays usable. If the project's containers were removed, start
+the verified bundle with the ordinary Compose files first to establish
+identity, then validate and apply the archive overlay.
+
+To disable the archive use `archive-disable` with the same bundle and project,
+then apply Web with the original Compose files and no archive file. After an
+upgrade or rollback, configure the archive against the active bundle, if that
+bundle supports the feature. Keep the archive path separate from any bundle
+or backed-up application state. This procedure retains the existing Ubuntu
+local ext4 restrictions.
