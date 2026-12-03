@@ -84,6 +84,9 @@ with its own `linux-v1-bundle verify`, inspect the exact old Web and broker IDs
 from its verified configuration, and retain unique local references to those IDs
 before staging. Verify the separately selected `OLD_ADMIN_IMAGE` too when the
 lock-compatibility procedure below requires an amended administrator image.
+After the running Ubuntu site is on the verified bundle, use the
+[existing Compose archive procedure](https://github.com/kcook98765/kodi-lab/blob/main/docs/HOST-INSTALLER.md#existing-ubuntu-sites-managed-directly-with-compose)
+if the operator enables an archive.
 
 ### Recover a missing old application image
 
