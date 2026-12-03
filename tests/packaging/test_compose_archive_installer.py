@@ -246,3 +246,17 @@ def test_compose_refuses_a_redirected_archive_configuration_directory(
     )
     assert not (site.destination / install.ARCHIVE_OVERLAY).exists()
     assert not (site.destination / install.ARCHIVE_STATUS).exists()
+
+
+def test_compose_checks_the_verifier_identity_before_executing_it(
+    site: ComposeArchive,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    marker = site.destination / "executed"
+    (site.bundle / "linux-v1-bundle").write_text(
+        f"from pathlib import Path\nPath({str(marker)!r}).touch()\n"
+    )
+    assert action(site, "archive-compose-file", monkeypatch) == 1
+    assert "verifier identity differs" in capsys.readouterr().err
+    assert not marker.exists()

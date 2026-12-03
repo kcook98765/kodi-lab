@@ -1505,12 +1505,16 @@ def verify_compose_archive_site(bundle: Path, project: str) -> None:
                 "Use the configured release bundle of the existing Compose project"
             )
     engine(bundle, "ubuntu")
+    manifest = json.loads((bundle / "BUNDLE.json").read_bytes())
+    verifier = bundle / "linux-v1-bundle"
+    verifier_hash = "sha256:" + hashlib.sha256(verifier.read_bytes()).hexdigest()
+    if verifier_hash != manifest["files"][verifier.name]["sha256"]:
+        raise ValueError("Release bundle verifier identity differs")
     run(
-        [sys.executable, str(bundle / "linux-v1-bundle"), "verify", str(bundle)],
+        [sys.executable, str(verifier), "verify", str(bundle)],
         bundle,
         capture=True,
     )
-    manifest = json.loads((bundle / "BUNDLE.json").read_bytes())
     images = manifest["application"]["images"]
     ids = run(
         [
