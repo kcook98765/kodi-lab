@@ -44,9 +44,12 @@ class Page(HTMLParser):
         self.ids = set()
         self.references = []
         self.missing_alt = 0
+        self.remote_repository_widget = False
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        if tag == "a" and attrs.get("data-md-component") == "source":
+            self.remote_repository_widget = True
         if attrs.get("id"):
             self.ids.add(attrs["id"])
         if tag == "a" and attrs.get("name"):
@@ -186,6 +189,8 @@ def validate_output(output):
     for file, page in pages.items():
         if page.missing_alt:
             raise ValueError(f"{file.name}: image without alt text")
+        if page.remote_repository_widget:
+            raise ValueError(f"{file.name}: automatic repository metadata requests")
         for asset, reference in page.references:
             url = urlsplit(reference)
             if url.scheme or url.netloc:

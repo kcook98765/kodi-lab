@@ -13,8 +13,9 @@ Use Python 3.12. The baseline uses MkDocs 1.6.1 (BSD-2-Clause) and Material
 9.7.6 (MIT), with every dependency pinned and hashed in
 [requirements.lock](site/requirements.lock). Material supplies the keyboard
 navigation, color modes, copy controls and local search used in the staged
-preview. Font, analytics and hosted search services are disabled. The
-site's search index stays on the preview origin. Generated output includes
+preview. Fonts, analytics and hosted search services are disabled. The
+repository link opens GitHub on request. The theme's automatic repository
+metadata requests are disabled. The search index stays on the preview origin. Generated output includes
 `LICENSES.txt` for the site, theme and bundled icon sets. Review the
 [theme maintenance horizon](https://squidfunk.github.io/mkdocs-material/changelog/)
 before changing the pinned toolchain or scheduling a launch. The Markdown
