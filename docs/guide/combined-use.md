@@ -34,7 +34,7 @@ verify the separately authorized external registration is still available.
 A stopped runtime does not stop or reset the external device.
 
 With optional MCP clients, discover capabilities separately and confirm the
-intended target identity. Example task for a managed client:
+intended target identity. Give the managed client a bounded task like this.
 
 > Test the reviewed fixture on managed Omega 21.3. Confirm you hold managed
 > ownership and use only this generation. Report native evidence, then Stop

@@ -50,7 +50,7 @@ combination needs its own controlled native acceptance.
 | Native read-only inspection | Current verified native identity, enabled production registration and applicable inspection authority. An MCP credential needs the Production Inspection preset, exact target grant and current `inspect` scope. |
 | Bridge-backed inspection | Current pairing, verified capability and target permissions. Native fallback is available for some observations. |
 | Screenshots | Default Off. Enable **Allow screenshots** on the device record if needed. Current inspection scope, exact grant, verified Bridge support and applicable HTTP acknowledgement still apply. |
-| Remote navigation | Default Off. Enable **Allow remote navigation** for the documented seven actions: Up, Down, Left, Right, Back, Home and Info. Current inspection authority and support apply. Target suspension overrides it. |
+| Remote navigation | Default Off. Enable **Allow remote navigation** for the documented seven actions (Up, Down, Left, Right, Back, Home and Info). Current inspection authority and support apply. Target suspension overrides it. |
 | Playback and volume | Separate Production Remote Kodi authority, current `request_transient_control` scope and exact one-shot Web approval, with native-control HTTP acknowledgement where required. |
 
 To use an optional client, create a separate scoped credential and authorize

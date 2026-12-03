@@ -16,7 +16,9 @@ device.
 2. Choose **View**. Use **Take Control** when you want to drive Kodi, and
    **Release Control** when finished. Input access is temporary. The shared
    runtime owner separately controls lifecycle and profile mutations.
-3. Use a reviewed and reachable test repository. In Kodi, open **Add-ons**,
+3. Use a reviewed and reachable test repository. Approve required dependency
+   artifacts in advance, and obtain consent before any package can activate
+   service code. In Kodi, open **Add-ons**,
    select the package icon and choose **Install from repository**. Select
    the reviewed package and run it from its native add-on category. The Lab
    repository used for external Bridge onboarding is a separate delivery path.
