@@ -1,0 +1,28 @@
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #351d50;
+  --md-primary-fg-color--dark: #241432;
+  --md-accent-fg-color: #873c00;
+  --md-typeset-a-color: #60228e;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #2a1a3b;
+  --md-primary-fg-color--dark: #1b1328;
+  --md-accent-fg-color: #ffad60;
+  --md-typeset-a-color: #d5a2ff;
+}
+
+.md-typeset img {
+  height: auto;
+}
+
+.md-typeset a:focus-visible,
+.md-header a:focus-visible,
+.md-nav a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.md-typeset a code {
+  color: inherit;
+}
