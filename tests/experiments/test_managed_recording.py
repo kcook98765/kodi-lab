@@ -78,8 +78,11 @@ def binding() -> CaptureBinding:
     return CaptureBinding("omega", "id", "start", "image", "profile", lambda: "profile")
 
 
-def create_recording(recordings: Recordings) -> str:
-    recording = str(recordings.start(IDENTITY, 2, 10, binding)["recording"])
+def create_recording(recordings: Recordings, *, archive_requested: bool = False) -> str:
+    result = recordings.start(
+        IDENTITY, 2, 10, binding, archive_requested=archive_requested
+    )
+    recording = str(result["recording"])
     recordings.request(IDENTITY, recording, "stop")
     assert recordings.worker is not None
     recordings.worker.join(5)
@@ -342,3 +345,36 @@ def test_configurable_recording_expiry_survives_restart(recordings: Recordings) 
     assert receipt.exists()
     recordings.cleanup()
     assert not receipt.exists()
+
+
+def test_pending_automatic_export_protects_finalized_recording(
+    recordings: Recordings,
+) -> None:
+    recording = create_recording(recordings, archive_requested=True)
+    recordings.set_capacity("1")
+    recordings.set_policy("0", "yes")
+    assert recordings.inventory()["recordings"][0]["state"] == "export pending"
+    assert recordings.inventory()["can_reclaim"] is False
+    with pytest.raises(Refusal, match="managed_recording_artifact_limit"):
+        recordings.start(IDENTITY, 2, 10, binding)
+    with pytest.raises(Refusal, match="managed_recording_in_use"):
+        recordings.review_retirement([recording])
+    with pytest.raises(Refusal, match="managed_recording_not_found"):
+        recordings.request((ACTOR, str(uuid4())), recording, "archive_done")
+    with recordings.open_artifact(IDENTITY, recording) as (stream, _):
+        assert stream.read() == PAYLOAD
+        assert recordings.request(IDENTITY, recording, "archive_done") == {
+            "state": "released"
+        }
+        assert recordings.inventory()["can_reclaim"] is False
+    assert recordings.inventory()["can_reclaim"] is True
+    replacement = create_recording(recordings)
+    assert recordings.inventory()["recordings"][0]["recording"] == replacement
+
+
+def test_unclaimed_automatic_export_hold_expires(recordings: Recordings) -> None:
+    recording = create_recording(recordings, archive_requested=True)
+    recordings.pending_exports[recording] = time.monotonic() - 1
+    recordings.cleanup()
+    assert recording not in recordings.pending_exports
+    assert recordings.inventory()["recordings"][0]["state"] == "ready"

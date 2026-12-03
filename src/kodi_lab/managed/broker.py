@@ -234,6 +234,7 @@ class Broker(socketserver.ThreadingUnixStreamServer):
             "web_recording_status",
             "web_recording_stop",
             "web_recording_renew",
+            "web_recording_archive_done",
         ):
             return self.web_recording_request(actor, operation, request["args"])
         if isinstance(operation, str) and operation in RECORDING_TOOLS | {
@@ -314,6 +315,9 @@ class Broker(socketserver.ThreadingUnixStreamServer):
             raise Refusal("managed_recording_unavailable")
         if operation in {"web_recording_start", "web_recording_status"}:
             generation = arguments.get("generation")
+            archive = (
+                arguments.pop("archive", "no") if operation.endswith("start") else "no"
+            )
             selected = None
             if operation == "web_recording_status" and "recording" in arguments:
                 selected = recording_argument({"recording": arguments.pop("recording")})
@@ -325,6 +329,7 @@ class Broker(socketserver.ThreadingUnixStreamServer):
             if (
                 not isinstance(generation, str)
                 or generation not in self.controller.runtimes
+                or archive not in ("yes", "no")
                 or set(arguments) != expected
             ):
                 raise Refusal("invalid_arguments")
@@ -365,10 +370,15 @@ class Broker(socketserver.ThreadingUnixStreamServer):
                     MAX_HD_SECONDS if display == hd_launch.HD else MAX_SECONDS,
                     checked_binding,
                     expected_display=display,
+                    archive_requested=archive == "yes",
                 )
         else:
             result = recorder.request(
-                identity, recording_argument(arguments), operation.rsplit("_", 1)[1]
+                identity,
+                recording_argument(arguments),
+                "archive_done"
+                if operation == "web_recording_archive_done"
+                else operation.rsplit("_", 1)[1],
             )
         return {
             "result": result,

@@ -8,7 +8,7 @@ import binascii
 import logging
 import time
 from collections.abc import AsyncIterator, Callable
-from contextlib import AsyncExitStack
+from contextlib import AsyncExitStack, suppress
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket
@@ -301,6 +301,14 @@ def managed_router(
                     )
                 except ArchiveError as failure:
                     archive.result("recordings", str(failure))
+                finally:
+                    with suppress(Refusal):
+                        await asyncio.to_thread(
+                            broker.request,
+                            "admin",
+                            "web_recording_archive_done",
+                            {"credential": credential, "recording": recording},
+                        )
         except Exception:
             logging.getLogger(__name__).warning(
                 "Web recording authority check unavailable"
@@ -368,6 +376,7 @@ def managed_router(
                     "credential": credential,
                     "preset": form.preset,
                     "incarnation": form.incarnation,
+                    **({"archive": "yes"} if archive.automatic("recordings") else {}),
                 },
             )
             result = reply["result"]
