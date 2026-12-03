@@ -171,7 +171,7 @@ records that older preview's checks and limits.
 
 ## Configure an MCP client
 
-Follow the [read-only agent setup](../README.md#connect-your-ai-agent) in Web
+Follow the [managed client setup](guide/development-only.md#optional-client-assisted-development) in Web
 **Agents & Permissions** (`/mcp-clients`). Production Inspection applies only to
 External Production Kodi and does not authorize Managed Kodi.
 For inspection-only managed access, assign the same custom `target.inspect`
@@ -180,9 +180,8 @@ once-shown credential in the client's private environment/configuration, never
 in a command argument or issue log.
 
 For OpenCode running on the same computer, use the
-[README HTTP example](../README.md#connect-your-ai-agent). It reads the token
-from the agent's environment and connects to `http://127.0.0.1:18100/mcp` without
-requiring a separately enabled LAN endpoint. Fresh localhost HTTP inspection
+[Toolkit OpenCode setup](https://github.com/kcook98765/kodi-agent-toolkit/blob/02fe628e9eda01a04892ad1f78a5efb7ec1ae334/docs/opencode-agents.md). Use the local endpoint
+`http://127.0.0.1:18100/mcp` and keep the token in protected client configuration. Fresh localhost HTTP inspection
 passed with OpenCode 1.19.3 on Ubuntu 24.04; client configuration syntax and
 protocol support vary.
 
