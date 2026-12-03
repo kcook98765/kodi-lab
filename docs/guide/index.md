@@ -10,6 +10,9 @@ with explicit permissions. You can work entirely in the browser and Kodi.
 An MCP client is optional and can operate without AI. If it uses a model, the
 client operator supplies and configures that model independently.
 
+These guides are available as documentation. The first public software Alpha
+and its downloadable packages remain unreleased.
+
 ## Choose a configuration
 
 - [**Development Only**](development-only.md) — Build and exercise add-ons and

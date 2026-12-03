@@ -10,7 +10,8 @@ packages have yet to launch.
 | --- | --- |
 | Application source used for these guides | [c528051126110ee7a426e7fe76623a3224df3747](https://github.com/kcook98765/kodi-lab/tree/c528051126110ee7a426e7fe76623a3224df3747), tree `f1e169dda6cc6d0db319842c71e24a3e7fc89edc` |
 | Archive-capable Linux amd64 bundle from that application tree | Package version `1.0.0rc2`, source `cb6c4f8eb68ccf6333fe93b2a19b0c97584323e6`, bundle SHA-256 `8bde69610d699da644aa491700ff4c5dd7f7215d3273144352bf60f496ab8ff1`. [Exact transition, archive and adoption record](https://github.com/kcook98765/kodi-lab/issues/532) |
-| Fresh exact-bundle qualification | Isolated Linux amd64 Docker engine with empty application and runtime state. Bundle verification, installation preflight, schema setup, Web administrator login and Web, broker and repository health passed. The pinned host-side source bootstrap and WSL2 paths were not repeated in this lane. |
+| Fresh exact-bundle qualification | Isolated Linux amd64 Docker engine with empty application and runtime state. Bundle verification, installation preflight, schema setup, Web administrator login and Web, broker and repository health passed. The source bootstrap was exercised separately. |
+| Fresh Ubuntu source bootstrap | Ubuntu 24.04 amd64 with a separate rootful Docker Engine. The pinned source built and verified a local bundle, then reached `ready`. Bundle manifest SHA-256 `aad82a04094d48a34de8608234500250e04888ecd192feba83cbce5c09d3e999`. Administrator login, Web, broker and repository health, and unauthenticated MCP refusal passed. WSL2 retains its documented scope. |
 | Fresh managed runtime | Omega 21.3, reviewed signed Ubuntu recipe `ubuntu-resolute-omega-21.3` revision 6, package `2:21.3+dfsg-1ubuntu1`. Acquisition, native validation, preparation, start, stop and stopped snapshot save and restore passed. |
 | Earlier clean Linux install | Ubuntu 24.04 amd64, reviewed Omega 21.3, native sample and add-on workflows. This was an earlier candidate. [Historical qualification](https://github.com/kcook98765/kodi-lab/issues/499) |
 | External stable Bridge candidate | Narrow Bridge 1.1.35, OTP protocol `otp-1`. The exact bundle's Bridge ZIP SHA-256 is `cf7bc763e8c5c15c82233d1904abd34d528ee65eee147317b288ccf3325a5a79`. Verify the exact bundle and Bridge ZIP against its bundled provenance before installing. [Bridge versions and capabilities](../BRIDGE.md#version-and-capability-matrix) |
@@ -32,9 +33,13 @@ An independent MCP client used Trusted Managed Lab on native Omega. It
 admitted the licensed Toolkit fixture, installed it through the private
 Kodi repository, launched it and observed the fresh program log entry.
 The same site verified separate managed and external authority, with
-external status still available after managed Stop. This lane did not
-repeat the operator-owned manual repository update, the stopped source
-edit and deploy example, or other Kodi generations.
+external status still available after managed Stop. Subsequent checks on
+the same managed Omega exercised the operator-controlled native repository
+install and update, and a digest-guarded MCP source edit. The running
+deployment was refused. A clean Stop allowed the deploy, and the edited
+program ran after restart. A fresh external Omega fixture installed Narrow
+Bridge 1.1.35 from the authorized private Lab repository. Other Kodi
+generations and public package delivery were outside this scope.
 
 The project owner has authorized source branding and documentation while the
 XBMC Foundation trademark question remains unresolved. Public Alpha and package

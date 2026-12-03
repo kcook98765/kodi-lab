@@ -20,7 +20,10 @@ control of add-on installation, update, restart and backup on that device.
    SHA-256 with its provenance. The [reviewed stable Bridge record](status.md)
    identifies the baseline. Use the full
    [operator procedure](../PRODUCTION-OPERATIONS.md#manual-production-bridge-installation-and-onboarding)
-   for explicit trust establishment or the exact local ZIP path.
+   for explicit trust establishment or the exact local ZIP path. For private
+   repository delivery, fetch and verify the descriptor ZIP from your site,
+   install it in Kodi, then select **Kodi Lab → Services → Kodi Lab Narrow
+   Bridge** under **Install from repository**.
 3. On the Kodi device, enable native HTTP control under **Settings → Services
    → Control** with authentication where supported. Install and enable the
    reviewed **Kodi Lab Narrow Bridge** service add-on locally, turn on
@@ -40,11 +43,13 @@ The deployed device and exact Bridge build determine available operations.
 See [Bridge compatibility](../BRIDGE.md#version-and-capability-matrix),
 [external setup](../LINUX-V1-INSTALL.md#install-and-pair-a-remote-kodi-bridge)
 and the [qualification record](status.md). The exact candidate paired with a
-controlled external Omega 21.3 installation with Bridge 1.1.35 before any
-managed runtime had been prepared or started. This exercised the reviewed
-local Bridge ZIP fixture and the Web connection and transport consent flow.
-Qualify repository delivery and any new device or platform combination on
-your intended setup.
+controlled external Omega 21.3 installation with Bridge 1.1.35 before
+managed Prepare or Start. A separate fresh Omega fixture installed the same
+Bridge through the Lab site’s private repository. The private repository
+comes from your verified local installation. Public package delivery remains
+held with the software release.
+
+![Kodi’s Services list on a controlled Omega fixture confirms installation of Kodi Lab Narrow Bridge 1.1.35.](../images/qualification/bridge-repository-omega-21.3.webp)
 
 ## Inspection and operation permissions
 
