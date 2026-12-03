@@ -26,6 +26,8 @@ you choose and configure it separately.
 The project is available as source. The public Alpha and its software packages
 have yet to launch. Use the source commit and installation receipt to identify
 your build. [Status and exact qualification evidence](docs/guide/status.md)
+The [public documentation website](https://kcook98765.github.io/kodi-lab/)
+is published separately from the software.
 
 ## Install from source
 

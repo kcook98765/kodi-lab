@@ -46,23 +46,25 @@ and keep private source inputs outside the allowlist.
 
 ## Public publication process
 
-The checked-in workflow only builds and verifies. Public Pages publication
-has a separate owner gate, alongside release and historical naming decisions.
-After explicit future authorization, stage the exact approved docs commit and
-record its application and release compatibility. Confirm owner acceptance,
-then configure **Settings → Pages → GitHub Actions** and a separately reviewed
-operator-triggered deployment workflow using the protected `github-pages`
-environment. Supply only the checked static output, with `index.html` at its
-root. The workflow needs permission for Pages deployment and a short-lived
-identity token on the deployment job. Leave checks read-only. Keep deployment
-off PRs and ordinary source pushes. Follow the
-[GitHub Pages publisher configuration](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
+[Kodi Lab documentation](https://kcook98765.github.io/kodi-lab/) is
+published independently of software releases. **Documentation build** runs
+read-only checks on proposed changes. **Publish documentation** runs only
+when an operator dispatches it on `main` with the exact approved commit SHA.
+Its deployment job uses the `github-pages` environment and short-lived
+deployment permissions. Only the validated static output is uploaded.
 
-After a future authorized launch, check the anonymous site, search, image
-paths and three journeys. Verify the exact commit against the staged build.
+Set **Settings → Pages → Source** to **GitHub Actions** for the standard
+project URL. Run **Publish documentation** from the Actions tab or use
+`gh workflow run documentation-pages.yml --ref main -f source_sha=APPROVED_SHA`.
+Confirm the expected source commit and successful deployment in Actions. Open
+the public site anonymously and check the source revision on **Source status**,
+navigation, search, images and the three configuration journeys.
+
 Retain the last approved site revision for rollback. If an incorrect or
-unapproved site is exposed, stop deployment and withdraw it, then restore
-only a separately verified approved revision.
+unapproved site is exposed, withdraw it and dispatch a verified correction on
+`main`. Keep software release, tags and launch activities under their own
+approval gates.
+[GitHub Pages publisher configuration](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
 
 ## Naming and branding inventory
 

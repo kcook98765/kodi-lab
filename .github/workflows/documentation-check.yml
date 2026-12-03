@@ -6,12 +6,14 @@ on:
       - README.md
       - docs/**
       - .github/workflows/documentation-check.yml
+      - .github/workflows/documentation-pages.yml
   push:
     branches: [main]
     paths:
       - README.md
       - docs/**
       - .github/workflows/documentation-check.yml
+      - .github/workflows/documentation-pages.yml
 
 permissions:
   contents: read
