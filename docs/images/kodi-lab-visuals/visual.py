@@ -1,3 +1,5 @@
+# ruff: noqa: E501
+# Keep authored SVG geometry and display text intact.
 """Shared SVG drawing primitives for the Kodi Lab visual assets."""
 
 from html import escape
