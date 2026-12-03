@@ -7,8 +7,10 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 
@@ -18,6 +20,7 @@ from tests.packaging.test_linux_v1_bundle import bundle as bundle_fixture
 bundle = bundle_fixture
 PROJECT = "receiptless-test"
 PREFIX = "com.docker.compose."
+pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="Ubuntu archive policy")
 
 
 @dataclass
@@ -29,8 +32,18 @@ class ComposeArchive:
 
 
 @pytest.fixture
+def local_archive() -> Iterator[Path]:
+    # The release gate can place pytest's base temp under the protected /dev tree.
+    with TemporaryDirectory(
+        prefix="kodi-lab-compose-archive.", dir="/tmp"
+    ) as directory:
+        yield Path(directory)
+
+
+@pytest.fixture
 def site(
     bundle: Path,
+    local_archive: Path,
     tmp_path_factory: pytest.TempPathFactory,
     monkeypatch: pytest.MonkeyPatch,
 ) -> ComposeArchive:
@@ -46,7 +59,7 @@ def site(
         "KODI_LAB_REPOSITORY_BASE_URL=http://10.18.53.7:18120\n"
         f"KODI_LAB_REPOSITORY_BUNDLE_SHA256={bundle_identity}\n"
     )
-    destination = tmp_path_factory.mktemp("compose-archive")
+    destination = local_archive
     docker_root = tmp_path_factory.mktemp("compose-docker")
     for path in (
         destination,
