@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from threading import BoundedSemaphore, Lock
 from typing import BinaryIO, Literal, Protocol
+from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -59,6 +60,7 @@ class StagedExport:
     archive: MediaArchive
     category: Category
     directory: int
+    pending: str
     stream: BinaryIO
     size: int
     digest: str
@@ -78,22 +80,39 @@ class StagedExport:
             raise ArchiveError("archive_integrity")
         self.stream.flush()
         os.fsync(self.stream.fileno())
+        staged = os.fstat(self.stream.fileno())
+        if staged.st_size != self.size:
+            raise ArchiveError("archive_integrity")
+        written = identity(staged)
         with self.archive.directory(self.category) as checked:
             if identity(os.fstat(self.directory)) != identity(os.fstat(checked)):
                 raise ArchiveError("archive_destination_changed")
             self.archive.admit(checked, 0)
             if not authorize():
                 raise ArchiveError("archive_authority_lost")
+            if (
+                identity(os.stat(self.pending, dir_fd=checked, follow_symlinks=False))
+                != written
+            ):
+                raise ArchiveError("archive_destination_changed")
             try:
                 os.link(
-                    f"/proc/self/fd/{self.stream.fileno()}",
+                    self.pending,
                     self.filename,
+                    src_dir_fd=checked,
                     dst_dir_fd=checked,
-                    follow_symlinks=True,
+                    follow_symlinks=False,
                 )
             except FileExistsError as error:
                 raise ArchiveError("archive_destination_exists") from error
             try:
+                if (
+                    identity(
+                        os.stat(self.filename, dir_fd=checked, follow_symlinks=False)
+                    )
+                    != written
+                ):
+                    raise ArchiveError("archive_publication_unconfirmed")
                 os.fsync(checked)
             except OSError as error:
                 raise ArchiveError("archive_publication_unconfirmed") from error
@@ -198,11 +217,7 @@ class MediaArchive:
         except OSError as error:
             raise ArchiveError("archive_unavailable") from error
         try:
-            info = os.fstat(directory)
-            if (
-                identity(info) != config.directories[category]
-                or info.st_mode & stat.S_IWOTH
-            ):
+            if identity(os.fstat(directory)) != config.directories[category]:
                 raise ArchiveError("archive_destination_changed")
             yield directory
         finally:
@@ -213,7 +228,9 @@ class MediaArchive:
         fs = os.fstatvfs(directory)
         if fs.f_frsize <= 0 or fs.f_flag & os.ST_RDONLY:
             raise ArchiveError("archive_unavailable")
-        if fs.f_favail == 0 or fs.f_bavail * fs.f_frsize < RESERVE + size:
+        if (
+            fs.f_files > 0 and fs.f_favail == 0
+        ) or fs.f_bavail * fs.f_frsize < RESERVE + size:
             raise ArchiveError("archive_disk_headroom")
 
     @contextmanager
@@ -231,18 +248,31 @@ class MediaArchive:
         try:
             with self.directory(category) as directory:
                 self.admit(directory, size)
-                fd = os.open(".", os.O_TMPFILE | os.O_RDWR, 0o640, dir_fd=directory)
-                with os.fdopen(fd, "wb") as stream:
-                    os.fchmod(fd, 0o640)
-                    yield StagedExport(
-                        self,
-                        category,
-                        directory,
-                        stream,
-                        size,
-                        digest,
-                        f"{category[:-1]}-{identifier}{SUFFIX[category]}",
-                    )
+                pending = f".kodi-lab-export-{uuid4().hex}.part"
+                flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+                fd = os.open(pending, flags, 0o666, dir_fd=directory)
+                written = identity(os.fstat(fd))
+                try:
+                    with os.fdopen(fd, "wb") as stream:
+                        yield StagedExport(
+                            self,
+                            category,
+                            directory,
+                            pending,
+                            stream,
+                            size,
+                            digest,
+                            f"{category[:-1]}-{identifier}{SUFFIX[category]}",
+                        )
+                finally:
+                    # Only this attempt's entry may be removed. Close the
+                    # stream first so NFS need not retain an unlinked open file.
+                    try:
+                        info = os.stat(pending, dir_fd=directory, follow_symlinks=False)
+                        if identity(info) == written:
+                            os.unlink(pending, dir_fd=directory)
+                    except OSError:
+                        pass
         except OSError as error:
             code = (
                 "archive_disk_headroom"

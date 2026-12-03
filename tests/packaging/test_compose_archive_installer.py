@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -61,13 +60,16 @@ def site(
     )
     destination = local_archive
     docker_root = tmp_path_factory.mktemp("compose-docker")
-    for path in (
-        destination,
-        *(destination / name for name in install.ARCHIVE_CATEGORIES),
+    for path, mode in zip(
+        (
+            destination,
+            *(destination / name for name in install.ARCHIVE_CATEGORIES),
+        ),
+        (0o755, 0o777, 0o700, 0o750),
+        strict=True,
     ):
         path.mkdir(exist_ok=True)
-        path.chmod(0o2770)
-    monkeypatch.setattr(install, "ARCHIVE_GID", os.getgid())
+        path.chmod(mode)
     monkeypatch.setattr(install, "host_kind", lambda: "ubuntu")
     monkeypatch.setattr(install, "engine", lambda *_: "engine-one")
     records = []
@@ -106,8 +108,6 @@ def site(
     def check_output(*args: object, **_kwargs: object) -> str:
         command = args[0]
         assert isinstance(command, list)
-        if command[0] == "findmnt":
-            return "ext4\n"
         assert command[:2] == ["docker", "info"]
         return str(docker_root) + "\n"
 
@@ -170,7 +170,9 @@ def test_compose_creates_only_the_archive_configuration(
         for command in site.commands
         if command[0] == "docker"
     )
-    capsys.readouterr()
+    notice = capsys.readouterr().out
+    assert "Exported media is outside Kodi Lab's access controls" in notice
+    assert "backups, retention and cleanup" in notice
     assert action(site, "archive-compose-file", monkeypatch) == 0
     assert capsys.readouterr().out.strip() == str(overlay)
 
