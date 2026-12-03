@@ -1,0 +1,31 @@
+# Source status and qualification
+
+Kodi Lab is in development. This source documentation describes reviewed
+behavior and recorded qualification. The public Alpha and its software
+packages have yet to launch.
+
+## Evidence baseline
+
+| Item | Identity and scope |
+| --- | --- |
+| Application source used for these guides | [c528051126110ee7a426e7fe76623a3224df3747](https://github.com/kcook98765/kodi-lab/tree/c528051126110ee7a426e7fe76623a3224df3747), tree `f1e169dda6cc6d0db319842c71e24a3e7fc89edc` |
+| Archive-capable Linux amd64 bundle from that application tree | Package version `1.0.0rc2`, source `cb6c4f8eb68ccf6333fe93b2a19b0c97584323e6`, bundle SHA-256 `8bde69610d699da644aa491700ff4c5dd7f7215d3273144352bf60f496ab8ff1`. [Exact transition, archive and adoption record](https://github.com/kcook98765/kodi-lab/issues/532) |
+| Earlier clean Linux install | Ubuntu 24.04 amd64, reviewed Omega 21.3, native sample and add-on workflows. This was an earlier candidate. [Historical qualification](https://github.com/kcook98765/kodi-lab/issues/499) |
+| External stable Bridge candidate | Narrow Bridge 1.1.35, OTP protocol `otp-1`. Verify the exact bundle and Bridge ZIP against its bundled provenance before installing. [Bridge versions and capabilities](../BRIDGE.md#version-and-capability-matrix) |
+
+The package version is shared by multiple development builds. Use the source
+commit, verified bundle and installation receipt to identify your installation.
+A site built from a later source commit can render these guides while running
+a different application revision.
+
+See [supported hosts and runtime limits](getting-started.md#supported-hosts-and-runtimes)
+before choosing a platform. The site preview tests cover documentation and its
+navigation. The linked implementation records describe the particular hardware,
+runtime and scenarios exercised.
+
+The project owner has authorized source branding and documentation while the
+XBMC Foundation trademark question remains unresolved. Public Alpha and package
+publication, including corresponding-source obligations for shipped system
+components, are tracked separately.
+[Program tracker](https://github.com/kcook98765/kodi-lab/issues/540) ·
+[Historical release decision](https://github.com/kcook98765/kodi-lab/issues/499#issuecomment-7340856961)
