@@ -117,6 +117,7 @@ def rewrite_links(text, source, dest, files, repository, revision):
 def stage(source, revision):
     files = source_map()
     config = yaml.safe_load((HERE / "mkdocs.yml").read_text())
+    config["extra"] = {"documentation_revision": revision}
     config_path = source / "mkdocs.yml"
     config_path.write_text(yaml.safe_dump(config, sort_keys=False))
     shutil.copytree(HERE / "overrides", source / "overrides")
