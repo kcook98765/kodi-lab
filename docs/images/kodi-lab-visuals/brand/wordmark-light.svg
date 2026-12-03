@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="202" viewBox="0 0 680 202" role="img" aria-labelledby="title desc" font-family="DejaVu Sans, Arial, sans-serif">
+<title id="title">Kodi Lab wordmark for light backgrounds</title><desc id="desc">Flask and play symbol beside the words Kodi Lab.</desc>
+<defs>
+<linearGradient id="brand-gradient" x2="100%" y2="44%">
+  <stop stop-color="#ffab16"/><stop offset=".38" stop-color="#ff711c"/>
+  <stop offset=".72" stop-color="#bd39ed"/><stop offset="1" stop-color="#651aff"/>
+</linearGradient>
+<linearGradient id="orange-ribbon" x1="6%" x2="78%" y2="78%">
+  <stop stop-color="#591b5a"/><stop offset=".39" stop-color="#d84a13"/>
+  <stop offset=".67" stop-color="#ff9d0a"/><stop offset=".85" stop-color="#ff5711"/>
+  <stop offset="1" stop-color="#641a68"/>
+</linearGradient>
+<linearGradient id="purple-ribbon" x1="15%" x2="93%" y2="80%">
+  <stop stop-color="#301447" stop-opacity=".1"/><stop offset=".39" stop-color="#531a91"/>
+  <stop offset=".67" stop-color="#a72bfa"/><stop offset="1" stop-color="#471178"/>
+</linearGradient>
+<radialGradient id="charcoal" cx="50%" cy="46%" r="79%">
+  <stop stop-color="#20182c"/><stop offset=".73" stop-color="#12101e"/><stop offset="1" stop-color="#191021"/>
+</radialGradient>
+<radialGradient id="orange-light"><stop stop-color="#ff8812" stop-opacity=".53"/><stop offset="1" stop-color="#ff8812" stop-opacity="0"/></radialGradient>
+<radialGradient id="purple-light"><stop stop-color="#a23dff" stop-opacity=".56"/><stop offset="1" stop-color="#842bec" stop-opacity="0"/></radialGradient>
+<linearGradient id="panel-orange" x2="95%" y2="100%">
+  <stop stop-color="#412317"/><stop offset=".42" stop-color="#261927"/><stop offset="1" stop-color="#1c1729"/>
+</linearGradient>
+<linearGradient id="panel-purple" x2="95%" y2="100%">
+  <stop stop-color="#392252"/><stop offset=".52" stop-color="#281d3b"/><stop offset="1" stop-color="#1c1729"/>
+</linearGradient>
+<linearGradient id="panel-neutral" x2="85%" y2="100%">
+  <stop stop-color="#302d44"/><stop offset="1" stop-color="#201b32"/>
+</linearGradient>
+<linearGradient id="screen" x2="14%" y2="100%">
+  <stop stop-color="#242b51"/><stop offset=".68" stop-color="#75367f"/><stop offset="1" stop-color="#ed925a"/>
+</linearGradient>
+<linearGradient id="desk" x1="33%" x2="75%" y2="100%">
+  <stop stop-color="#b86841"/><stop offset=".62" stop-color="#5a3449"/><stop offset="1" stop-color="#2e1e36"/>
+</linearGradient>
+<linearGradient id="twilight" x1="10%" x2="88%" y2="100%">
+  <stop stop-color="#f1a870"/><stop offset=".48" stop-color="#604874"/><stop offset="1" stop-color="#27243d"/>
+</linearGradient>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="context-stroke"/></marker>
+<linearGradient id="light-paper" x2="92%" y2="100%"><stop stop-color="#fffbf5"/><stop offset="1" stop-color="#f6eefb"/></linearGradient>
+<filter id="glow" x="-.6" y="-.6" width="2.2" height="2.2"><feGaussianBlur stdDeviation="13"/></filter>
+</defs>
+<rect x="0" y="0" width="680" height="202" rx="24" fill="#fff8ef" stroke="none" stroke-width="2" /><g transform="translate(29 36) scale(1.04)"><circle cx="57" cy="13" r="7.5" fill="#ff9c13"/><circle cx="71" cy="1" r="3.8" fill="#dc577e"/><circle cx="81" cy="12" r="3.5" fill="#a642ed"/><circle cx="71" cy="21" r="3" fill="#c24be1"/><path d="M27 101C46 81 62 111 94 96L101 112Q104 120 94 120H26Q16 120 21 112Z" fill="url(#brand-gradient)"/><path d="M42 29H78M44 29Q36 29 38 35Q39 40 45 40V57L17 105Q8 122 24 125H96Q112 122 103 105L75 57V40Q81 40 82 35Q84 29 76 29" fill="none" stroke="url(#brand-gradient)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M52 66Q50 65 50 69V91Q50 95 54 93L74 82Q78 80 74 78Z" transform="translate(0 0)" fill="#ffad36"/></g><text x="184" y="128" font-size="76" font-weight="700" letter-spacing="-2"><tspan fill="#21192f">KODI</tspan><tspan dx="14" fill="#873c00">LAB</tspan></text>
+</svg>
