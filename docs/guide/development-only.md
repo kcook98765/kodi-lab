@@ -15,8 +15,7 @@ device.
    **Prepare profile** once. Prepare binds the reviewed runtime and creates a
    stopped working profile. Choose **Start** and wait for Kodi readiness.
 2. Choose **View**. Use **Take Control** when you want to drive Kodi, and
-   **Release Control** when finished and wait for **View only**. Input access
-   is temporary. The shared
+   **Release Control** when finished and wait for **View only**. The shared
    runtime owner separately controls lifecycle and profile mutations.
 3. Use a reviewed and reachable test repository. Approve required dependency
    artifacts in advance, and obtain consent before any package can activate
@@ -24,8 +23,12 @@ device.
    select the package icon and choose **Install from repository**. Select
    the reviewed package and run it from its native add-on category. The Lab
    repository used for external Bridge onboarding is a separate delivery path.
-   Use the same controlled repository or another supported native package
-   workflow for a deliberate update. Keep source in a separate worktree.
+   If you need to install a repository descriptor ZIP, verify its bytes and
+   review Kodi’s **Unknown sources** prompt before proceeding. After
+   publishing a reviewed update to your test repository, use **Options →
+   Check for updates**, then select the intended repository and version
+   under **Versions** in the add-on information screen. Keep source in a
+   separate worktree.
 4. Use a disposable program, video plug-in or skin. The MIT-licensed
    [Toolkit sample](https://github.com/kcook98765/kodi-agent-toolkit/tree/02fe628e9eda01a04892ad1f78a5efb7ec1ae334/fixtures/valid/script.toolkit.sample)
    is a minimal Program root for a test repository managed by the operator.
@@ -120,7 +123,6 @@ Use [Production Integration](production-integration.md) for everyday Kodi.
 Check your exact runtime status, package digest and native Kodi dialog before
 retrying. Read the [common troubleshooting steps](reference.md#troubleshooting-and-reporting).
 The [qualification record](status.md) identifies the exact candidate and
-what was exercised. The optional client installed and ran the licensed
-sample through Kodi's private feed on native Omega 21.3. The operator-owned
-manual repository and the stopped source-deployment example need their own
-controlled end-to-end checks before you rely on them on a new host.
+what was exercised. Native Omega 21.3 accepted an install and a deliberate
+update from an operator-owned test repository. An independent MCP client
+qualified the private-feed install and the stopped source-edit workflow.
