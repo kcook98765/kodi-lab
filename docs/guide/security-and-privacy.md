@@ -37,8 +37,8 @@ runtime the data and network access the test needs. Native Kodi add-ons run
 as code inside Kodi. They can read their own settings and may share access
 to files, memory, media or network resources with other code in the runtime.
 An add-on can display, log or transmit information it can read. Profile and
-network separation reduce exposure. Treat the runtime as a shared trust
-boundary for its add-ons, not a sandbox for untrusted code.
+network separation reduce exposure. Add-ons share the runtime’s trust
+boundary. Install only code you trust within that boundary.
 
 **External Production Kodi** stays on its own device with its own files,
 accounts, add-ons, media and lifecycle. Enabling Kodi's HTTP interface or

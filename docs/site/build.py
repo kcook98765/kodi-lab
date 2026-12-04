@@ -41,6 +41,8 @@ DOCUMENTATION_REFERENCES = {
     Path("docs/KODI-LOGS.md"),
     Path("docs/MANAGED-PUBLIC-REPOSITORY.md"),
     Path("docs/MANAGED-RECORDING.md"),
+    Path("docs/MANAGED-V2-FRESH-INSTALL.md"),
+    Path("docs/MCP-TOOLS-AND-PERMISSIONS.md"),
     Path("docs/MEDIA-REVIEW.md"),
     Path("docs/qualification/alpha-documentation-baseline.md"),
     Path("docs/MANAGED-MCP-WALKTHROUGH.md"),
