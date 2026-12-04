@@ -1,67 +1,61 @@
 # Kodi Lab
 
-**Build. Test. Observe. Automate.**
-
-Open-source, self-hosted Kodi development and integration. Test add-ons and
-skins in managed Kodi, or connect an existing Kodi device with explicit
-permissions. Use the Web interface and Kodi directly. An independently chosen
-MCP client is optional and can work without AI. If the client uses a model,
-you choose and configure it separately.
+Kodi Lab lets you test a Kodi add-on or skin in a separate Kodi environment,
+or connect a Kodi device you already use and check its status. It's open
+source and runs on your own host. Use the Web interface and Kodi directly,
+with an optional automation client or coding agent.
 
 <a href="docs/guide/index.md"><img src="docs/images/kodi-lab-visuals/brand/v01-project-banner.webp" width="560" alt="Kodi Lab flask and play symbol on an orange and violet banner"></a>
 
+[Read the user manual](https://kcook98765.github.io/kodi-lab/) ·
+[How Kodi Lab works](docs/guide/architecture.md)
+
 ## Choose a configuration
 
-- [**Development Only**](docs/guide/development-only.md) — Run, test and review
-  add-ons or skins in Lab-managed Kodi with a retained profile.
-- [**Production Integration**](docs/guide/production-integration.md) — Connect
-  Kodi you already run. Keep its process, files and lifecycle under your control.
-- [**Combined Use**](docs/guide/combined-use.md) — Test in managed Kodi and
-  separately authorize access to your existing devices.
-
-[Illustration of the three configurations](docs/images/kodi-lab-visuals/architecture/v02a-configurations-illustrated.svg)
+| What you want to do | Guide |
+| --- | --- |
+| Install and try an add-on or skin in managed Kodi, then keep your test profile for next time | [Development Only](docs/guide/development-only.md) |
+| Connect a Kodi device you already run and start with read-only inspection | [Production Integration](docs/guide/production-integration.md) |
+| Test in managed Kodi and separately check your everyday device from the same site | [Combined Use](docs/guide/combined-use.md) |
 
 ## Release status
 
-The project is available as source. The public Alpha and its software packages
-have yet to launch. Use the source commit and installation receipt to identify
-your build. [Status and exact qualification evidence](docs/guide/status.md)
-The [public documentation website](https://kcook98765.github.io/kodi-lab/)
-is published separately from the software.
+Kodi Lab is available as source. The first public Alpha and its downloadable
+packages are still pending. See [reviewed platforms, Kodi versions and limits](docs/guide/status.md).
 
 ## Install from source
 
-Follow [shared installation and getting started](docs/guide/getting-started.md)
-for reviewed Ubuntu 24.04 amd64 and limited Windows 11/WSL2 Linux-container
-paths. Confirm the [host and runtime limits](docs/guide/getting-started.md#supported-hosts-and-runtimes)
-before installing. The documented managed starting runtime is Omega 21.3.
-Managed runtime acquisition is optional for external-only use.
+Follow [Getting Started](docs/guide/getting-started.md) for prerequisites,
+reviewed installation steps and first login. Ubuntu 24.04 amd64 is the
+reference host. Windows 11 with Ubuntu 24.04 under WSL2 has a more limited
+tested setup. Start with Omega 21.3 for managed development, or skip downloading
+a runtime if you only want to connect an existing device.
 
 ## First run
 
-Sign in to Web and follow your [configuration guide](docs/guide/index.md#choose-a-configuration).
-Managed testing uses **Prepare profile**, **Start**, **View** and **Stop**.
-External integration starts from **External Production Kodi → Connect** and
-keeps device permissions separate from managed access.
+In **Managed Kodi**, use **Prepare profile**, **Start** and **View**. To use a
+device you already have, select **External Production Kodi → Connect** and
+follow the device verification steps. The guides above take you through
+either setup.
 
 <a id="connect-your-ai-agent"></a>
 
 ## Optional coding agent setup
 
-[Connect an optional MCP client](docs/guide/development-only.md#optional-client-assisted-development)
-with a scoped credential and the appropriate target permissions.
-[Kodi Agent Toolkit](https://github.com/kcook98765/kodi-agent-toolkit) also
-works independently and provides static checks, portable skills and
-optional client and media tooling. The private development feed serves
-controlled tests. [kcook-lab-repo](https://github.com/kcook98765/kcook-lab-repo)
-is a separate public add-on distribution repository.
+[Connect an MCP client](docs/guide/development-only.md#optional-client-assisted-development)
+with a scoped credential. If the client uses AI, you choose and configure
+the model separately. [Kodi Agent Toolkit](https://github.com/kcook98765/kodi-agent-toolkit)
+provides independent source checks, skills and optional package and media
+tools. [kcook-lab-repo](https://github.com/kcook98765/kcook-lab-repo)
+distributes selected public add-ons separately from Lab's private test feed.
 
 ## Optional features and support
 
-See [technical references, privacy and troubleshooting](docs/guide/reference.md)
-for profiles and snapshots, sample media, capture and Media Review, networking
-and external target policy. Keep Web, MCP and private feeds off the public
-Internet. Use trusted add-ons and controlled media.
+See [Security and Privacy](docs/guide/security-and-privacy.md) for trusted
+network access, client permissions and private media. Keep Web, MCP and
+private feeds off the public Internet. For help with installation, profiles,
+Kodi devices or diagnostics, start with
+[Troubleshooting and Support](docs/guide/reference.md).
 
 [Community discussion](https://forum.kodi.tv/showthread.php?tid=388999) ·
 [Report an issue](https://github.com/kcook98765/kodi-lab/issues) ·

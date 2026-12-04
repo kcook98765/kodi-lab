@@ -27,9 +27,19 @@ GUIDES = (
     "development-only.md",
     "production-integration.md",
     "combined-use.md",
+    "architecture.md",
+    "security-and-privacy.md",
     "reference.md",
     "status.md",
+    "technical-resources.md",
+    "visual-identity.md",
 )
+DOCUMENTATION_REFERENCES = {
+    Path("docs/qualification/alpha-documentation-baseline.md"),
+    Path("docs/MANAGED-MCP-WALKTHROUGH.md"),
+    Path("docs/site/EDITORIAL-CHECKLIST.md"),
+    Path("CONTRIBUTING.md"),
+}
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 FORBIDDEN = re.compile(
     r"/(?:home|Users)/[\w.-]+/|github_pat_[\w_]{20,}|\b192\.168\.\d+\.\d+"
@@ -72,8 +82,6 @@ def read_page(text):
 
 def source_map():
     files = {Path("docs/guide") / name: Path(name) for name in GUIDES}
-    files[VISUALS / "architecture/README.md"] = Path("architecture.md")
-    files[VISUALS / "brand/README.md"] = Path("visual-identity.md")
     capture = Path("qualification/bridge-repository-omega-21.3.webp")
     files[Path("docs/images") / capture] = Path("assets") / capture
     for group in ("brand", "architecture"):
@@ -102,16 +110,13 @@ def rewrite_links(text, source, dest, files, repository, revision):
         if relative in files:
             mapped = posixpath.relpath(files[relative], dest.parent)
             href = urlunsplit(("", "", mapped, raw.query, raw.fragment))
-        elif relative.is_relative_to(VISUALS):
-            href = urlunsplit(
-                urlsplit(
-                    f"{repository}/blob/{revision}/{relative.as_posix()}"
-                )._replace(fragment=raw.fragment)
-            )
         else:
+            reference_revision = APP_SOURCE
+            if relative in DOCUMENTATION_REFERENCES or relative.is_relative_to(VISUALS):
+                reference_revision = revision
             href = urlunsplit(
                 urlsplit(
-                    f"{repository}/blob/{APP_SOURCE}/{relative.as_posix()}"
+                    f"{repository}/blob/{reference_revision}/{relative.as_posix()}"
                 )._replace(fragment=raw.fragment)
             )
         return f"]({href})"
@@ -137,8 +142,8 @@ def stage(source, revision):
         if FORBIDDEN.search(text):
             raise ValueError(f"{src}: private or review-only content detected")
         text = rewrite_links(text, src, dst, files, config["repo_url"], revision)
-        if dst == Path("status.md"):
-            text += f"\nDocumentation source revision for this build: `{revision}`.\n"
+        if dst == Path("technical-resources.md"):
+            text += f"\nDocumentation source revision for this build is `{revision}`.\n"
         dest.write_text(text)
     shutil.copyfile(HERE / "guide.css", content / "assets/guide.css")
     return config_path

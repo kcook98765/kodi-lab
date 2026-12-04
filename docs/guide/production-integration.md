@@ -1,95 +1,92 @@
 # Production Integration
 
-Connect Kodi that already runs on a device you own. The device keeps its
-process, filesystem, settings, library and lifecycle. Lab can verify the
-connection and exercise supported, separately authorized operations. You keep
-control of add-on installation, update, restart and backup on that device.
+Connect a Kodi device you already use, such as the Kodi box in your living
+room. Start by checking its identity and status in Lab. The device keeps its
+own Kodi process, settings, files and library. Continue to install add-ons,
+restart Kodi and make backups on the device itself.
 
-[![The production target keeps its native JSON-RPC interface and the Bridge on the Kodi device.](../images/kodi-lab-visuals/architecture/v04-production-integration.webp)](../images/kodi-lab-visuals/architecture/v04-production-integration.svg)
+[![Kodi Lab connects to the device's native Kodi interface and its on-device Narrow Bridge.](../images/kodi-lab-visuals/architecture/v04-production-integration.webp)](../images/kodi-lab-visuals/architecture/v04-production-integration.svg)
+
+## Before you start
+
+Complete [Getting Started](getting-started.md). You can skip downloading a
+managed runtime. Use a Kodi device you administer and a trusted network.
+The Lab host must reach Kodi's native HTTP JSON-RPC and Bridge ports. To
+install the Bridge from a repository, Kodi must also reach the repository
+address shown in Web. Keep remote controls suspended during setup.
+
+Kodi's built-in HTTP interface supplies native status. The **Kodi Lab Narrow
+Bridge** is a service add-on that runs on the device and enables additional
+supported operations. Check the
+[Bridge version and capabilities](../BRIDGE.md#version-and-capability-matrix)
+before choosing how to connect.
 
 ## Connect in Web without a managed runtime
 
-1. Complete [shared setup](getting-started.md) and skip runtime acquisition.
-   Keep both systems on a trusted network. The Lab host must reach Kodi's
-   native HTTP JSON-RPC and Bridge ports. For repository delivery, Kodi must
-   also reach the repository origin shown in Web. Inspect the exact intended
-   target and keep remote controls suspended during setup.
-2. In Lab Web, choose **External Production Kodi → Connect**. Open **Install
-   Kodi Lab Bridge** for the actual repository URL and instructions. Verify
-   the compatible installed bundle and compare the reviewed Bridge package
-   SHA-256 with its provenance. The [reviewed stable Bridge record](status.md)
-   identifies the baseline. Use the full
-   [operator procedure](../PRODUCTION-OPERATIONS.md#manual-production-bridge-installation-and-onboarding)
-   for explicit trust establishment or the exact local ZIP path. For private
-   repository delivery, fetch and verify the descriptor ZIP from your site,
-   install it in Kodi, then select **Kodi Lab → Services → Kodi Lab Narrow
-   Bridge** under **Install from repository**.
-3. On the Kodi device, enable native HTTP control under **Settings → Services
-   → Control** with authentication where supported. Install and enable the
-   reviewed **Kodi Lab Narrow Bridge** service add-on locally, turn on
-   **Enable bridge**, and restart Kodi locally for service startup. In its
-   **Configure** screen choose **Pair Kodi Lab** for the temporary code.
-4. In Web, choose **External Production Kodi** and submit the connection
-   details and current code. Review the observed native device identity,
-   exact HTTP risks where requested, and Bridge trust. Compare Kodi version,
-   site identity and expected device. Enter current credentials and codes
-   only in the approved interface. Use validated HTTPS where supported.
-5. Open the target detail and confirm initial read-only posture. The native
-   connection, verified Bridge and current grants are distinct. Native
-   read-only verification can work without Bridge pairing through the
-   documented advanced route. Pairing unlocks no agent permission on its own.
+1. In Web, go to **External Production Kodi → Connect** and open **Install
+   Kodi Lab Bridge** for your site's repository address and instructions.
+   Verify bundle compatibility and compare the Bridge package SHA-256 with
+   its recorded provenance. Use the
+   [on-device install and trust procedure](../PRODUCTION-OPERATIONS.md#manual-production-bridge-installation-and-onboarding)
+   for a private repository or verified local ZIP. For repository delivery,
+   verify and install the descriptor ZIP from your site, then in Kodi use
+   **Install from repository → Kodi Lab → Services → Kodi Lab Narrow Bridge**.
+2. On the device, enable native HTTP control in **Settings → Services →
+   Control** and configure authentication where supported. Turn on **Enable
+   bridge** in the reviewed Narrow Bridge add-on and restart Kodi locally. In
+   the add-on's **Configure** screen, choose **Pair Kodi Lab** for a temporary
+   pairing code.
+3. Return to **External Production Kodi** in Web. Enter the device connection
+   details and the current code. Compare the reported device and Kodi version
+   with the device intended for pairing. Check the site identity and Bridge
+   trust details, review any plain-HTTP acknowledgement, and use validated
+   HTTPS where supported. Enter credentials and codes only in the approved
+   interface.
+4. Open the device details. Check that the native identity is verified, Bridge
+   trust is established if you paired it, and access starts with read-only
+   inspection. Screenshots and remote navigation start off. Pairing alone
+   does not grant access to a client.
 
-The deployed device and exact Bridge build determine available operations.
-See [Bridge compatibility](../BRIDGE.md#version-and-capability-matrix),
-[external setup](../LINUX-V1-INSTALL.md#install-and-pair-a-remote-kodi-bridge)
-and the [qualification record](status.md). The exact candidate paired with a
-controlled external Omega 21.3 installation with Bridge 1.1.35 before
-managed Prepare or Start. A separate fresh Omega fixture installed the same
-Bridge through the Lab site’s private repository. The private repository
-comes from your verified local installation. Public package delivery remains
-held with the software release.
+![Kodi's Services list shows Kodi Lab Narrow Bridge installed and enabled.](../images/qualification/bridge-repository-omega-21.3.webp)
 
-![Kodi’s Services list on a controlled Omega fixture confirms installation of Kodi Lab Narrow Bridge 1.1.35.](../images/qualification/bridge-repository-omega-21.3.webp)
+After installation, look for **Kodi Lab Narrow Bridge** in Kodi's **Services**
+list. The version shown depends on the verified bundle you installed.
+
+## Check an everyday device
+
+After restarting your living room Kodi locally, open its device record in
+Lab and check that the reported identity and verification match what you
+expect. Keep screenshots and navigation off if you only need status. Basic
+native read-only verification can also work without Bridge pairing. See
+[the advanced connection procedure](../LINUX-V1-INSTALL.md#install-and-pair-a-remote-kodi-bridge).
 
 ## Inspection and operation permissions
 
-| Operation | Required authority or setting |
+| What you want to do | What you need |
 | --- | --- |
-| Native read-only inspection | Current verified native identity, enabled production registration and applicable inspection authority. An MCP credential needs the Production Inspection preset, exact target grant and current `inspect` scope. |
-| Bridge-backed inspection | Current pairing, verified capability and target permissions. Native fallback is available for some observations. |
-| Screenshots | Default Off. Enable **Allow screenshots** on the device record if needed. Current inspection scope, exact grant, verified Bridge support and applicable HTTP acknowledgement still apply. |
-| Remote navigation | Default Off. Enable **Allow remote navigation** for the documented seven actions (Up, Down, Left, Right, Back, Home and Info). Current inspection authority and support apply. Target suspension overrides it. |
-| Playback and volume | Separate Production Remote Kodi authority, current `request_transient_control` scope and exact one-shot Web approval, with native-control HTTP acknowledgement where required. |
+| Read native status | A verified native identity, an enabled production registration and inspection authority. An MCP client needs the **Production Inspection** preset, a grant for that specific device and the current `inspect` scope. |
+| Read Bridge-backed information | Current pairing, verified capability and target permissions. Some observations can use the native Kodi connection. |
+| Take a screenshot | Enable **Allow screenshots** on the device record when needed. Inspection scope, the specific target grant, verified Bridge support and any HTTP acknowledgement still apply. |
+| Navigate remotely | Enable **Allow remote navigation** for Up, Down, Left, Right, Back, Home and Info. Inspection authority and support still apply. Suspension overrides navigation. |
+| Control playback or volume | Separate **Production Remote Kodi** authority, the current `request_transient_control` scope and a one-shot approval in Web. A native-control HTTP acknowledgement applies where required. |
 
-To use an optional client, create a separate scoped credential and authorize
-the exact production target. Begin with read-only inspection of an explicitly
-authorized controlled device. For example, discover the permitted tools,
-verify the exact target and use `target_status` and `inspect_ui_state`
-without requesting capture or mutation. Stop if the identity no longer
-matches. Keep a development client separate from production access. A model
-is optional and connects only to the external client.
-[Authorization diagram](../images/kodi-lab-visuals/architecture/v10-authorization-and-trust.svg) ·
-[Production operation rules](../PRODUCTION-OPERATIONS.md#least-authority-onboarding-checklist)
+If you connect an optional MCP client, use its own scoped credential and grant
+access to the specific device. Start with read-only status and stop if the
+reported identity changes. Keep its credential separate from any development
+client. [Production permissions and onboarding checklist](../PRODUCTION-OPERATIONS.md#least-authority-onboarding-checklist)
 
 ## Maintain or disconnect a target
 
-Use the target's connection details to inspect its last verification and
-current trust. In **Agents**, remove the exact target grant, revoke a scope,
-or revoke the credential according to the access you intend to withdraw. Follow the [recovery and troubleshooting table](../PRODUCTION-OPERATIONS.md#recovery-and-troubleshooting)
-for changed identity, credentials or address, pairing failure, suspension
-and rollback. Review a changed device before reconnecting. Suspend controls
-before fixing uncertain state. Revoke the affected grant or token when access
-is no longer needed. Disable or retire the registration using the Web
-administrator flow after checking its identity. The Kodi device continues
-under local administration.
+- **Connection failed or identity changed.** Check native HTTP reachability,
+  the device address, credentials and expected identity. Suspend controls
+  while investigating. Recheck Bridge trust before resuming access.
+- **Pairing failed.** Check that Narrow Bridge is enabled and running, verify
+  its listener and package compatibility, then use a current pairing code.
+- **A client no longer needs access.** In **Agents**, remove its device grant,
+  revoke the relevant scope or revoke the credential. You can disable or
+  retire the device registration in Web after verifying its identity. You can
+  still use Kodi locally.
 
-**Can I restart Kodi or deploy a test package from here?** Restart and
-production software changes belong to the device operator. For add-on testing,
-use managed Kodi or a separately enrolled **External Development Kodi**.
-
-**Can traffic or screenshots leave my device?** Authorized inspection and
-capture transfer data to Lab. Bridge HTTP authentication provides message
-integrity where supported. HTTP can expose traffic in transit. Authorized
-clients can retrieve data and may pass it to a model they operate. Keep
-secrets, household media, private screenshots and pairing data out of shared
-evidence. See [privacy and reporting](reference.md#privacy-and-security).
+[Detailed recovery steps](../PRODUCTION-OPERATIONS.md#recovery-and-troubleshooting) ·
+[Security and Privacy](security-and-privacy.md) ·
+[Bridge build records](status.md#evidence-baseline)
