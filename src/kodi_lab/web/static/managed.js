@@ -337,6 +337,7 @@ async function apply(button) {
   };
   if (confirms[operation] && !window.confirm(confirms[operation])) return;
   busy = true;
+  renderExternal();
   button.disabled = true;
   if (operation === "managed_network_access") networkAccess.disabled = true;
   try {
