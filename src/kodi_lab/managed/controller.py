@@ -924,6 +924,8 @@ class Controller:
         ):
             raise Refusal("service_activation_consent_required")
         if bootstrap:
+            if self.installed(repository) is not None:
+                raise Refusal("public_repository_already_installed")
             checksum, _ = self.packages.publish(package)
         else:
             checksum = selected.checksum

@@ -205,6 +205,25 @@ def test_changed_reviewed_archive_fails_readback(tmp_path: Path) -> None:
         stored(tmp_path, digest)
 
 
+def test_bootstrap_refuses_an_installed_repository_identity(tmp_path: Path) -> None:
+    controller = Controller(tmp_path)
+    installer, addon, catalog = approved_inputs()
+    approved = check_inputs(installer, addon, catalog, ADDRESS)
+    with (
+        patch.object(controller, "active_public", return_value=approved),
+        patch.object(
+            controller, "installed", return_value={"enabled": False}
+        ) as lookup,
+        patch.object(Packages, "publish") as publish,
+        pytest.raises(Refusal, match="public_repository_already_installed"),
+    ):
+        controller.public_install(
+            FIRST, approved.repository.version, approved.repository.digest
+        )
+    lookup.assert_called_once_with(FIRST)
+    publish.assert_not_called()
+
+
 def test_external_session_limits_agent_runtime_writes(tmp_path: Path) -> None:
     controller = Controller(tmp_path)
     controller.perform("managed_acquire", {}, actor=ACTOR)

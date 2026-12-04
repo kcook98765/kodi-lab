@@ -69,7 +69,8 @@ For an agent-assisted run, discover the credential-filtered MCP tools using
    origin, enabled version and byte verification in the response.
 
 Kodi Lab uses the Versions dialog for the exact source and version. An
-ambiguous repository label or native version choice causes a refusal. Stop
+ambiguous repository label or native version choice causes a refusal. The
+bootstrap also refuses an identity already installed in Kodi. Stop
 playback before Stop. Stop removes the temporary relay and feed. If an
 operation is interrupted, use Recover and inspect the receipt. A stopped
 disposable profile is retained and requires an explicit Reset before an
