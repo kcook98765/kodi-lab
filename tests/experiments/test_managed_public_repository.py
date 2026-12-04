@@ -9,18 +9,20 @@ from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 import pytest
 
 from kodi_lab.managed.controller import Controller
-from kodi_lab.managed.packages import read_zip, sha
+from kodi_lab.managed.packages import Packages, read_zip, sha
 from kodi_lab.managed.protocol import Refusal
 from kodi_lab.managed.public_relay import approved_connect, approved_tls_hello
 from kodi_lab.managed.public_repository import (
     APPROVALS,
     check_inputs,
     passive_repository,
+    prerequisite_compatible,
     save,
     stored,
 )
@@ -203,6 +205,35 @@ def test_changed_reviewed_archive_fails_readback(tmp_path: Path) -> None:
         stored(tmp_path, digest)
 
 
+def test_external_session_limits_agent_runtime_writes(tmp_path: Path) -> None:
+    controller = Controller(tmp_path)
+    controller.perform("managed_acquire", {}, actor=ACTOR)
+    controller.omega.public.session.touch()
+    data = archive(TARGET, target("2.0.0"))
+    Packages(controller.actor_directory(ACTOR), controller.omega.feed).approve(data)
+    with (
+        patch.object(controller.omega, "rpc", return_value={"addons": []}) as rpc,
+        patch.object(controller.omega, "ready", return_value=True),
+        patch.object(controller, "install_on_estuary") as native,
+    ):
+        for action, args in (
+            ("managed_navigate", {"action": "select"}),
+            ("workspace_deploy", {"addon": TARGET}),
+        ):
+            with pytest.raises(Refusal, match="public_test_operator_action_required"):
+                controller.perform(action, args, actor=ACTOR)
+        rpc.assert_not_called()
+        with pytest.raises(
+            Refusal, match="public_private_package_not_operator_approved"
+        ):
+            controller.perform(
+                "addon_install",
+                {"addon": TARGET, "version": "2.0.0", "digest": sha(data)},
+                actor=ACTOR,
+            )
+        native.assert_not_called()
+
+
 def test_mismatched_repository_record_is_refused(tmp_path: Path) -> None:
     controller = Controller(tmp_path)
     record = approve(tmp_path)
@@ -313,6 +344,65 @@ def test_interrupted_catalog_reconciles_without_replay(tmp_path: Path) -> None:
         controller.reconcile(record)
         stop.assert_called_once_with()
         signed.assert_not_called()
+
+
+def test_installed_identity_uses_native_inventory_not_display_prefix(
+    tmp_path: Path,
+) -> None:
+    controller = Controller(tmp_path)
+    identity = "fixture.neutral"
+    data = archive(identity, target("2.0.0").replace(TARGET, identity))
+    package = read_zip(data)
+    profile = tmp_path / "native"
+    installed = profile / "addons" / identity
+    installed.mkdir(parents=True)
+    with ZipFile(BytesIO(data)) as zipped:
+        (installed / "addon.xml").write_bytes(zipped.read(f"{identity}/addon.xml"))
+    row = {"addonid": identity, "enabled": True, "version": "2.0.0", "name": "Fixture"}
+    with (
+        patch.object(controller.runtime, "rpc", return_value={"addons": [row]}),
+        patch.object(controller.runtime, "profile", return_value=profile),
+        patch.object(controller, "verify_origin") as origin,
+    ):
+        assert controller.inventory() == []
+        assert controller.verify(package, origin=FIRST, exact=True)["addon"] == identity
+        origin.assert_called_once_with(identity, expected=FIRST)
+
+
+def test_external_prerequisite_must_meet_kodi_minimum_and_abi(tmp_path: Path) -> None:
+    controller = Controller(tmp_path)
+    dependency = "script.fixture.dependency"
+    dependency_xml = (
+        target("1.5.0")
+        .replace(TARGET, dependency)
+        .replace("</addon>", '<backwards-compatibility abi="1.1.0"/></addon>')
+    )
+    installed = read_zip(archive(dependency, dependency_xml))
+    root_xml = target("2.0.0").replace(
+        "</addon>",
+        f'<requires><import addon="{dependency}" version="1.2.0" '
+        'minversion="2.0.0"/></requires></addon>',
+    )
+    package = read_zip(archive(TARGET, root_xml))
+    requirement = package.node.find("requires/import")
+    assert requirement is not None
+    assert not prerequisite_compatible(requirement, installed)
+    assert not prerequisite_compatible(
+        ET.fromstring('<import version="1.0.0"/>'), installed
+    )
+    assert prerequisite_compatible(
+        ET.fromstring('<import version="1.2.0"/>'), installed
+    )
+    controller.runtime.material.mkdir()
+    (controller.runtime.material / "manifest.xml").write_text("<addons/>")
+    with (
+        patch.object(controller, "installed", return_value={"enabled": True}),
+        patch.object(controller, "verify", return_value={"addon": dependency}),
+        pytest.raises(Refusal, match="public_prerequisite_version_unconfirmed"),
+    ):
+        controller.dependencies(
+            package, {dependency: installed}, require_compatible=True
+        )
 
 
 def test_native_catalog_binds_origin_and_requires_fresh_checksum(

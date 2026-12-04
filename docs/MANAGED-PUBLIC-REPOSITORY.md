@@ -41,7 +41,7 @@ A Web administrator or trusted MCP client can select an existing approval.
 In **Managed Kodi → Omega → Disposable external repository test**, choose and
 select an approved repository. Prepare the profile and Start Kodi. For
 non-system prerequisites, have the operator install the reviewed packages
-through the private feed before the target installation. Use **Install
+through the private feed before bootstrapping the external repository. Use **Install
 repository**, **Verify catalog**, then **Install approved add-on**. Confirm
 service activation only if authorized. Release native viewer control before
 running a reviewed install so Kodi Lab has exclusive input. Use **View** to
@@ -56,7 +56,12 @@ For an agent-assisted run, discover the credential-filtered MCP tools using
    Choose the repository explicitly and pass its ID to
    `managed_public_repository_select`, with `approval_digest` when the server
    advertises it. Discovery and selection carry no new trust.
-2. Prepare and Start Omega. Apply the same private prerequisite rules.
+2. Prepare and Start Omega. For private baselines and prerequisites, ask the
+   host operator to include the exact ZIPs in the
+   [reviewed private catalog](MANAGED-V2-FRESH-INSTALL.md#approve-dependencies-for-native-installs).
+   The agent may install only those exact private ZIPs while the test is active.
+   The same profile supports passive agent inspection. Raw Kodi navigation and
+   direct workspace deployment require the administrator during the test.
 3. Use `managed_public_install` with the reviewed repository ID, version and
    digest. Use `managed_public_catalog` to refresh and check Kodi's native
    catalog. Use `managed_public_install` with the exact add-on ID, version and

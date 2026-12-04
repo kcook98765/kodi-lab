@@ -92,9 +92,11 @@ The four `managed_public_*` tools are available to trusted managed clients.
 They use the existing managed owner and require a separate operator-approved
 disposable Linux site with an unprepared Omega profile. An agent selects an
 existing exact approval and uses native install and catalog operations. The
-host operator owns approval and revocation. Ordinary package admission
-refuses repository add-ons. See the [supported workflow and shared-hosting
-limits](MANAGED-PUBLIC-REPOSITORY.md).
+host operator owns approval and revocation. During the disposable test, agents
+can install exact ZIPs from the reviewed private catalog alongside the selected
+external approval. Administrators retain direct native input and deployment.
+Ordinary package admission refuses repository add-ons. See the
+[supported workflow and network boundary](MANAGED-PUBLIC-REPOSITORY.md).
 
 ## External Kodi
 

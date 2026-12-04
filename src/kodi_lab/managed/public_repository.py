@@ -83,6 +83,25 @@ def api_version(value: str) -> tuple[int, ...]:
     return tuple(int(part) for part in value.split("."))
 
 
+def prerequisite_compatible(requirement: ET.Element, installed: Package) -> bool:
+    """Prove the two Kodi dependency bounds for the exact installed manifest."""
+
+    def at_least(value: str, bound: str) -> bool:
+        if value == bound:
+            return True
+        return (
+            API_VERSION.fullmatch(value) is not None
+            and API_VERSION.fullmatch(bound) is not None
+            and api_version(value) >= api_version(bound)
+        )
+
+    requested = requirement.get("version") or "0.0.0"
+    minimum = requirement.get("minversion") or requested
+    compatible = installed.node.find("backwards-compatibility")
+    abi = (compatible.get("abi") if compatible is not None else None) or "0.0.0"
+    return at_least(installed.version, minimum) and at_least(requested, abi)
+
+
 def directory_hosts(directory: ET.Element) -> set[str]:
     endpoints = {child.tag: child for child in directory}
     roles = {"info", "checksum", "datadir", "hashes"}

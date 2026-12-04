@@ -51,7 +51,13 @@ from .protocol import (
     actor_key,
     validate,
 )
-from .public_repository import LEGACY, Approval, approval, approval_records
+from .public_repository import (
+    LEGACY,
+    Approval,
+    approval,
+    approval_records,
+    prerequisite_compatible,
+)
 from .runtime import ESTUARY, REPO, Runtime, atomic, sync_dir
 from .runtime_retirement import RuntimeRetirement
 from .sample_media import NATIVE_ROOT, SampleMedia, read_reference
@@ -640,6 +646,16 @@ class Controller:
         if lease_result is not None:
             return lease_result
         if self.omega.public.session.exists():
+            if (
+                self.runtime is self.omega
+                and self.actor != "admin"
+                and name
+                in {
+                    "managed_navigate",
+                    "workspace_deploy",
+                }
+            ):
+                raise Refusal("public_test_operator_action_required")
             if self.runtime is not self.omega and name in {
                 "managed_prepare",
                 "managed_start",
@@ -927,7 +943,9 @@ class Controller:
                 self.verify(selected.repository, origin=repository, exact=True)
                 # The first workflow uses prerequisites already installed from
                 # the existing private catalog.
-                self.dependencies(package, self.packages.catalog())
+                self.dependencies(
+                    package, self.packages.catalog(), require_compatible=True
+                )
                 intent["repository"] = repository
             previous_addons = self.addon_versions()
             response = self.install_on_estuary(intent)
@@ -1324,13 +1342,16 @@ class Controller:
         pkg = packages.approve(data)
         return {"digest": pkg.digest, "addon": pkg.id, "version": pkg.version}
 
-    def inventory(self) -> list[Document]:
+    def native_inventory(self) -> list[Document]:
         result: Document = self.runtime.rpc(
             "Addons.GetAddons", properties=["enabled", "version", "name"]
         )
+        return cast(list[Document], result["addons"])
+
+    def inventory(self) -> list[Document]:
         return [
             row
-            for row in result["addons"]
+            for row in self.native_inventory()
             if row["addonid"].startswith(
                 (
                     "script.",
@@ -1344,7 +1365,9 @@ class Controller:
         ]
 
     def installed(self, addon: str) -> Document | None:
-        return next((x for x in self.inventory() if x["addonid"] == addon), None)
+        return next(
+            (row for row in self.native_inventory() if row["addonid"] == addon), None
+        )
 
     def addon_versions(self) -> dict[str, str]:
         result: Document = self.runtime.rpc("Addons.GetAddons", properties=["version"])
@@ -1415,7 +1438,11 @@ class Controller:
             raise Refusal("native_origin_mismatch")
 
     def dependencies(
-        self, package: Package, catalog: dict[str, Package]
+        self,
+        package: Package,
+        catalog: dict[str, Package],
+        *,
+        require_compatible: bool = False,
     ) -> list[Document]:
         records = {}
         # Dependencies supplied by the pinned runtime's system manifest are
@@ -1427,20 +1454,25 @@ class Controller:
             .findall("addon")
             if entry.get("optional") != "true"
         }
-        seen = {package.id}
 
         def scan(parent: Package) -> None:
             for child in parent.node.findall("requires/import"):
                 name = child.attrib["addon"]
-                if name in seen or name in system:
+                if name in system or name == package.id:
                     continue
-                seen.add(name)
-                if not self.installed(name) and child.get("optional") == "true":
-                    continue
-                if name not in catalog:
-                    raise Refusal("dependency_outside_approved_catalog")
-                records[name] = self.verify(catalog[name])
-                scan(catalog[name])
+                first = name not in records
+                if first:
+                    if not self.installed(name) and child.get("optional") == "true":
+                        continue
+                    if name not in catalog:
+                        raise Refusal("dependency_outside_approved_catalog")
+                    records[name] = self.verify(catalog[name])
+                if require_compatible and not prerequisite_compatible(
+                    child, catalog[name]
+                ):
+                    raise Refusal("public_prerequisite_version_unconfirmed")
+                if first:
+                    scan(catalog[name])
 
         scan(package)
         return list(records.values())
@@ -1464,6 +1496,15 @@ class Controller:
         if allow_services not in {"true", "false"}:
             raise Refusal("invalid_service_consent")
         catalog = self.packages.catalog()
+        if self.runtime.public.session.exists():
+            approved = catalog.get(addon)
+            if self.actor != "admin" and (
+                approved is None or approved.digest != digest
+            ):
+                raise Refusal("public_private_package_not_operator_approved")
+            selection = self.runtime.public.require_unexpired()
+            if self.installed(selection.repository) is not None:
+                raise Refusal("public_private_install_after_bootstrap")
         if allow_services == "false" and any(
             item.node.find("extension[@point='xbmc.service']") is not None
             for item in [pkg, *catalog.values()]
