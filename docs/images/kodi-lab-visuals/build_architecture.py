@@ -827,7 +827,7 @@ def system():
 
 
 def toolkit():
-    height = 851
+    height = 749
     title = "Kodi Lab and Kodi Agent Toolkit"
     body = heading(
         title,
@@ -891,21 +891,10 @@ def toolkit():
         pictogram="link",
         size=19,
     )
-    body += card(
-        46,
-        750,
-        1188,
-        83,
-        "Separate public add-on distribution",
-        [
-            "kcook-lab-repo independently distributes selected add-ons. The Lab private development feed serves managed testing."
-        ],
-        size=18,
-    )
     write(
         "v07-lab-and-toolkit",
         title,
-        "Lab provides managed native execution, authorization and capture. Toolkit independently provides static checks, skills, packaging and media tooling. They can integrate through documented interfaces without requiring AI. The public distribution repository is separate from the private feed.",
+        "Lab provides managed native execution, authorization and capture. Toolkit independently provides static checks, skills, packaging and media tooling. They can integrate through documented interfaces without requiring AI.",
         height,
         body,
     )

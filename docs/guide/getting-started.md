@@ -5,8 +5,10 @@
 Install Kodi Lab on a host you control and sign in to its Web interface. The
 same installation supports [testing add-ons and skins](development-only.md),
 [connecting a Kodi device](production-integration.md), or [both](combined-use.md).
-You can complete setup manually. Your existing Kodi device can be connected
-without downloading a managed Kodi runtime.
+You can complete setup manually without an AI provider, MCP client, Toolkit
+or [Credential Vault](security-and-privacy.md#the-credential-vault-is-optional).
+You can also connect an existing Kodi device without downloading a managed
+runtime. [Using Kodi Lab Without AI](using-kodi-lab-without-ai.md)
 
 ## Supported hosts and runtimes
 

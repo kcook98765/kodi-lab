@@ -1,8 +1,9 @@
 # Media Review
 
-Ask your coding agent to include selected visual evidence in its report. In
-Kodi Lab, open **Media Review** from either home view. The agent can also give
-you a direct review link. Sign in with the Lab administrator password to open
+Open **Media Review** from either Kodi Lab home view to review selected files
+submitted by an authorized MCP client. The client can also give you a direct
+review link. Submission uses the MCP listener. The Web page handles copies
+already submitted. Sign in with the Lab administrator password to open
 it. The page shows the latest submissions first. Filter to screenshots or
 videos, open an image at full resolution, play a video, or download the exact
 submitted file. The displayed date is when the copy was submitted. Lab
@@ -11,7 +12,7 @@ establish a capture time, Kodi runtime, session or project identity.
 
 ## Hand off selected evidence
 
-An agent with a current **Trusted Managed Lab** credential can submit one
+An MCP client with a current **Trusted Managed Lab** credential can submit one
 selected local PNG screenshot or silent H.264 MP4 at a time through the
 authorized MCP listener. Use the Toolkit's
 [Media Review command](https://github.com/kcook98765/kodi-agent-toolkit/blob/main/docs/media.md#submit-selected-evidence-to-kodi-lab)

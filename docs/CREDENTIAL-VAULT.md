@@ -1,8 +1,14 @@
 # Credential Vault
 
-The Vault is optional. Ordinary development and Toolkit static checks can
-begin without adding a Vault entry. The Lab administrator stores and approves
-the alias. The agent can apply the exact granted alias through MCP.
+The Vault is entirely optional. Installation, ordinary manual use, native
+library operations, sample-library tests, add-on and skin development, and
+standalone Toolkit checks need no Vault entry or personal metadata API key.
+Use a personal service key only when the feature under test requires it. You
+can enter a key in the trusted add-on's native settings or use the Vault for
+supported managed destinations. The Vault encrypts stored entries and gives
+an exact authorized MCP credential access to apply an alias. External Kodi
+settings are managed on the device. See [Security and Privacy](guide/security-and-privacy.md#the-credential-vault-is-optional)
+for the user-facing explanation of native settings, revocation and backups.
 
 ## Source audit and design for #488
 

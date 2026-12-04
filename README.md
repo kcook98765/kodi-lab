@@ -8,7 +8,12 @@ with an optional automation client or coding agent.
 <a href="docs/guide/index.md"><img src="docs/images/kodi-lab-visuals/brand/v01-project-banner.webp" width="560" alt="Kodi Lab flask and play symbol on an orange and violet banner"></a>
 
 [Read the user manual](https://kcook98765.github.io/kodi-lab/) ·
+[Using Kodi Lab Without AI](docs/guide/using-kodi-lab-without-ai.md) ·
 [How Kodi Lab works](docs/guide/architecture.md)
+
+Manual use needs no AI account, MCP client, Toolkit installation or
+Credential Vault entry. Personal service keys are only needed for features
+that require them. [Security and Privacy](docs/guide/security-and-privacy.md#the-credential-vault-is-optional)
 
 ## Choose a configuration
 
@@ -46,8 +51,10 @@ either setup.
 with a scoped credential. If the client uses AI, you choose and configure
 the model separately. [Kodi Agent Toolkit](https://github.com/kcook98765/kodi-agent-toolkit)
 provides independent source checks, skills and optional package and media
-tools. [kcook-lab-repo](https://github.com/kcook98765/kcook-lab-repo)
-distributes selected public add-ons separately from Lab's private test feed.
+tools.
+
+The personal project `kcook-lab-repo` is separate from Kodi Lab. Installing
+and using Kodi Lab requires no personal add-on repository.
 
 ## Optional features and support
 

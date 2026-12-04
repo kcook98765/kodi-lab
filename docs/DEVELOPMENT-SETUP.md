@@ -79,8 +79,8 @@ companion files. [Managed capture for walkthroughs](MANAGED-RECORDING.md#instruc
 | Implements native capture, managed sample-library integration, and runtime credential storage and application. | Composes and reviews local media, including verified Lab exports. Generates optional publication packages and forum text. Owner-controlled YouTube authorization and upload run outside Lab. |
 
 The Lab’s private development feed handles managed package admission and
-installation. [kcook-lab-repo](https://github.com/kcook98765/kcook-lab-repo)
-independently distributes selected public Kodi add-ons.
+installation. For a manual test, you can use a reviewed Kodi add-on
+repository that your test runtime can reach.
 
 The Toolkit can reuse Lab receipts when checking exported originals. Independently
 supplied local media can use its own hashes and probed stream metadata.

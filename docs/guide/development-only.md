@@ -3,7 +3,8 @@
 Use a Lab-managed copy of Kodi to try an add-on or skin without changing the
 Kodi installation you use every day. You can write code in your usual editor,
 install a test build in Kodi, and watch or control Kodi from the browser. A
-coding agent is optional.
+coding agent is optional. See [Using Kodi Lab Without AI](using-kodi-lab-without-ai.md)
+for hands-on examples and [when a service key is needed](security-and-privacy.md#the-credential-vault-is-optional).
 
 [![The browser opens a managed Kodi test environment with its own profile and package feed. An MCP client can connect separately.](../images/kodi-lab-visuals/architecture/v03-development-only.webp)](../images/kodi-lab-visuals/architecture/v03-development-only.svg)
 
@@ -18,9 +19,9 @@ before activating service code.
 ## Work manually in Web and Kodi
 
 1. In Web, open **Kodi Runtimes**, select **Omega 21.3**, and choose **Show
-   version and next step**. Review the recipe, select **I reviewed this
-   runtime and action**, then choose **Approve this setup action**. Wait for
-   the runtime to show **Ready**.
+   version and next step**. In the Omega card choose **Install**. Review the
+   recipe, select **I reviewed this runtime and action**, then choose
+   **Approve this setup action**. Wait for the runtime to show **Ready**.
 2. In **Managed Kodi**, select Omega and choose **Prepare profile** on first
    use. This creates the folder where Kodi keeps its settings, add-ons and
    library. Choose **Start** and wait for Kodi to be ready.
@@ -50,7 +51,7 @@ before activating service code.
 The [Toolkit sample program](https://github.com/kcook98765/kodi-agent-toolkit/tree/02fe628e9eda01a04892ad1f78a5efb7ec1ae334/fixtures/valid/script.toolkit.sample)
 is a minimal add-on you can put in your own test repository. Package the entire
 add-on root with its license. Launch it in Kodi and look for
-`Toolkit sample ready` at INFO in the [Kodi log](../KODI-LOGS.md). If INFO is
+`Toolkit sample ready` at INFO in the [Kodi log](../KODI-LOGS.md#read-logs-without-an-mcp-client). If INFO is
 filtered, configure Kodi logging for the test. Change the message in your
 editor, publish a new test version and check that the new message appears
 after the update.

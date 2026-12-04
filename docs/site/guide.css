@@ -17,6 +17,7 @@
 }
 
 .md-typeset a:focus-visible,
+.md-typeset__scrollwrap:focus-visible,
 .md-header a:focus-visible,
 .md-nav a:focus-visible {
   outline: 2px solid currentColor;

@@ -83,7 +83,8 @@ Edit code in your usual tools and put a reviewed build in a test repository
 Kodi can reach. Open the Lab viewer, take control, and use Kodi's own install
 and update screens. Check what happened in Kodi and its logs. Stop the runtime
 to keep your settings and pick up where you left off.
-[Manual setup and a sample iteration](development-only.md#work-manually-in-web-and-kodi)
+[Using Kodi Lab Without AI](using-kodi-lab-without-ai.md) shows where Web,
+Kodi and local tools fit in the workflow.
 
 <a id="v09-agent-assisted-development"></a>
 
@@ -92,7 +93,7 @@ to keep your settings and pick up where you left off.
 [![An authorized client uses the managed runtime to install and test a package, stops to deploy approved edits, then restarts and verifies the result.](../images/kodi-lab-visuals/architecture/v09-agent-assisted-development.webp)](../images/kodi-lab-visuals/architecture/v09-agent-assisted-development.svg)
 
 The Model Context Protocol (MCP) lets a separate client ask Lab to use
-authorized tools. You choose the task and runtime. An administrator issues a
+authorized tools. That client can be a regular program or an AI-assisted agent. You choose the task and runtime. An administrator issues a
 scoped credential, and you approve the test package and any service
 activation. You can watch the test in Web. Direct source deployment requires
 a bound workspace and a stopped Kodi, with additional review where required.
@@ -110,8 +111,7 @@ Kodi Lab runs native tests and controls access to managed and external Kodi.
 companion project for local source validation, packaging guidance, portable
 skills and media tools. It can run independently or help transfer approved
 ZIPs and media to or from Lab. Either project can be used without AI.
-[kcook-lab-repo](https://github.com/kcook98765/kcook-lab-repo) separately
-distributes selected public Kodi add-ons.
+The private managed package feed serves approved test packages.
 
 <a id="v10-authorization-and-trust-boundaries"></a>
 
@@ -144,8 +144,9 @@ referenced sample pack. [Reviewed Kodi versions](status.md#reviewed-managed-kodi
 The site keeps profiles, snapshots, sample libraries, package approvals,
 credentials and private media under their respective access rules. Manage
 snapshots and recordings separately. The browser session or client credential
-that issued an original recording controls its retrieval. Use **Media
-Review** to share a selected copy with authorized reviewers.
+that issued an original recording controls its retrieval. An authorized
+client can submit a selected file for Web administrators to open in
+**Media Review**.
 
 An optional host archive exports files to storage you manage. Manual export,
 configured automatic categories and individually approved complete Toolkit
