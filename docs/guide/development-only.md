@@ -19,9 +19,9 @@ before activating service code.
 ## Work manually in Web and Kodi
 
 1. In Web, open **Kodi Runtimes**, select **Omega 21.3**, and choose **Show
-   version and next step**. Review the recipe, select **I reviewed this
-   runtime and action**, then choose **Approve this setup action**. Wait for
-   the runtime to show **Ready**.
+   version and next step**. In the Omega card choose **Install**. Review the
+   recipe, select **I reviewed this runtime and action**, then choose
+   **Approve this setup action**. Wait for the runtime to show **Ready**.
 2. In **Managed Kodi**, select Omega and choose **Prepare profile** on first
    use. This creates the folder where Kodi keeps its settings, add-ons and
    library. Choose **Start** and wait for Kodi to be ready.

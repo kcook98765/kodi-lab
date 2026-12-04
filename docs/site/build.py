@@ -37,7 +37,9 @@ GUIDES = (
 )
 DOCUMENTATION_REFERENCES = {
     Path("docs/CREDENTIAL-VAULT.md"),
+    Path("docs/DEVELOPMENT-SETUP.md"),
     Path("docs/KODI-LOGS.md"),
+    Path("docs/MANAGED-PUBLIC-REPOSITORY.md"),
     Path("docs/MANAGED-RECORDING.md"),
     Path("docs/MEDIA-REVIEW.md"),
     Path("docs/qualification/alpha-documentation-baseline.md"),

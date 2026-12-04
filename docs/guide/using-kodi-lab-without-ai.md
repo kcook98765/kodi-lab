@@ -88,8 +88,9 @@ pack, if used. Loading it replaces that version's current working profile.
 ## 1. Try a skin or add-on away from everyday Kodi
 
 1. Sign in to Web. In **Kodi Runtimes**, select **Omega 21.3 → Show version
-   and next step**. Review the recipe, select **I reviewed this runtime and
-   action**, choose **Approve this setup action**, and wait for **Ready**.
+   and next step**. In the Omega card choose **Install**. Review the recipe,
+   select **I reviewed this runtime and action**, choose **Approve this setup
+   action**, and wait for **Ready**.
 2. In **Managed Kodi**, select Omega, choose **Prepare profile** and **Start**,
    then **View → Take Control**. Use an add-on or skin from a reviewed,
    reachable test repository. Check version compatibility and dependencies. Include service code in the

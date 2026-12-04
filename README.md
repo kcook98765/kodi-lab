@@ -51,8 +51,10 @@ either setup.
 with a scoped credential. If the client uses AI, you choose and configure
 the model separately. [Kodi Agent Toolkit](https://github.com/kcook98765/kodi-agent-toolkit)
 provides independent source checks, skills and optional package and media
-tools. [kcook-lab-repo](https://github.com/kcook98765/kcook-lab-repo)
-distributes selected public add-ons separately from Lab's private test feed.
+tools.
+
+The personal project `kcook-lab-repo` is separate from Kodi Lab. Installing
+and using Kodi Lab requires no personal add-on repository.
 
 ## Optional features and support
 

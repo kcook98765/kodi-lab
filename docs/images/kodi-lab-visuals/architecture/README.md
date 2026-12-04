@@ -158,8 +158,7 @@ version-matched checks, portable skills, packaging/submission guidance and
 local media. A client may optionally use Toolkit's authenticated binary ZIP
 import, capture export or Media Review submission with Lab. Either project
 can be used without AI. Lab's broker-local managed feed supports private
-development. [kcook-lab-repo](https://github.com/kcook98765/kcook-lab-repo)
-separately distributes selected public add-ons.
+development.
 
 **Evidence.** [Lab responsibilities](../../../DEVELOPMENT-SETUP.md#project-responsibilities),
 [managed MCP calls and package transfer](../../../MCP-TOOLS-AND-PERMISSIONS.md),

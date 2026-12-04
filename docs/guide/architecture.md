@@ -111,8 +111,7 @@ Kodi Lab runs native tests and controls access to managed and external Kodi.
 companion project for local source validation, packaging guidance, portable
 skills and media tools. It can run independently or help transfer approved
 ZIPs and media to or from Lab. Either project can be used without AI.
-[kcook-lab-repo](https://github.com/kcook98765/kcook-lab-repo) separately
-distributes selected public Kodi add-ons.
+The private managed package feed serves approved test packages.
 
 <a id="v10-authorization-and-trust-boundaries"></a>
 

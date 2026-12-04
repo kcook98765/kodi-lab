@@ -4,8 +4,9 @@ This release-testing workflow is opt-in. Use a separate disposable Linux Lab sit
 Use a Docker Engine that supports IPv4 isolated gateway mode. The normal managed installer, dependency catalog
 and direct source workflow continue through the internal private feed.
 
-The initial boundary is the passive `repository.ai.kodi` descriptor for
-kcook-lab-repo and an operator-reviewed update published in its Omega catalog.
+This workflow has a fixed, reviewed repository and endpoint contract in the
+current application. It is for a separately approved release test on
+Omega 21.3. It does not provide a general public repository selector.
 The operator accepts that trusted public content can change after review and
 that Kodi can enable a service before installed-byte verification. Keep only
 local fixtures in the disposable profile.
@@ -17,19 +18,17 @@ the host. Verify published checksums and runner compatibility. Place the
 three files in a dedicated directory and use the site's normal Compose
 command, project and environment file.
 
-The original repository uses `catalogs/omega/addons.xml` and
-`catalogs/omega/addons.xml.sha256` under
-`https://kcook98765.github.io/kcook-lab-repo/`. Its descriptor names
-`artwork/omega/` for catalog art and `packages/` for add-on archives. The
-target archive and its `.sha256` sidecar are both under
-`packages/script.tvguide.fullscreen/`. The installer ZIP is at the site root.
+Use the reviewed descriptor, catalog and target archive from the specific
+test approval. The filenames below stand for those approved inputs.
+For ordinary manual installation, use
+[the native Kodi package workflow](guide/development-only.md#work-manually-in-web-and-kodi).
 
 ```sh
 docker compose -f compose.release.yaml --profile lab run --rm -T --no-deps --pull never \
   --user 1000:1000 --volume /path/to/reviewed:/reviewed:ro \
   --entrypoint kodi-lab-public-repository broker approve \
-  /reviewed/repository.ai.kodi-0.1.1.zip \
-  /reviewed/script.tvguide.fullscreen-0.1.2.zip /reviewed/addons.xml
+  /reviewed/approved-repository.zip /reviewed/approved-addon.zip \
+  /reviewed/approved-addons.xml
 ```
 
 The command checks passive extensions, all descriptor endpoint roles, the
@@ -43,9 +42,9 @@ site with the same reviewed inputs.
 
 Use an existing trusted managed client and the normal managed lease. This workflow supports Omega 21.3.
 
-1. Acquire ownership. Read `managed_public_repository_status` and select
-   `repository.ai.kodi` with `managed_public_repository_select`. Selection
-   refuses a pre-existing working profile.
+1. Acquire ownership. Read `managed_public_repository_status` and use
+   `managed_public_repository_select` with the exact approved repository ID.
+   Selection refuses a pre-existing working profile.
 2. Prepare and Start with the standard tools. Install the baseline and
    reviewed dependencies through the private feed. Configure fixture data.
 3. From Kodi Home or Add-on browser, call `managed_public_install` with the
@@ -68,8 +67,8 @@ Use an existing trusted managed client and the normal managed lease. This workfl
 
 The disposable runtime joins an IPv4 Docker internal bridge in isolated
 gateway mode. It has no external route or host gateway. The temporary
-helper accepts CONNECT for `kcook98765.github.io:443` and verifies the
-same clear TLS ClientHello server name. It forwards to a single [published
+helper accepts CONNECT only for the configured release-test hostname on port
+443 and verifies the same TLS server name. It forwards to a single [published
 GitHub Pages IPv4 address](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site#configuring-an-apex-domain).
 Ordinary Kodi certificate validation, original URLs and native discovery
 stay in effect. The relay accepts only the approved CONNECT and TLS names
