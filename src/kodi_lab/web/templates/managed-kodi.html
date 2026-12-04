@@ -123,6 +123,25 @@
     <p id="managed-network-help" class="secondary">Applies to all managed Kodi versions at their next Start. It allows Kodi and its add-ons to reach the local network and the internet.</p>
   </section>
 
+  {% if generation == "omega" %}
+  <details class="managed-section" id="managed-external-repositories">
+    <summary>Disposable external repository test</summary>
+    <p class="secondary">Use a fresh disposable site. A host operator must approve each repository and its exact test package before it appears here. Selection permits temporary HTTPS access to the approved host.</p>
+    <p id="managed-external-status" role="status"></p>
+    <div class="managed-field">
+      <label for="managed-external-choice">Approved repository</label>
+      <select id="managed-external-choice" disabled></select>
+      <button type="button" data-action="managed_public_repository_select" disabled>Select repository</button>
+    </div>
+    <div class="managed-field" id="managed-external-actions" hidden>
+      <button type="button" data-action="managed_public_install" data-package="repository" disabled>Install repository</button>
+      <button type="button" data-action="managed_public_catalog" disabled>Verify catalog</button>
+      <label><input type="checkbox" id="managed-external-services"> Allow services in the approved add-on to start</label>
+      <button type="button" data-action="managed_public_install" data-package="addon" disabled>Install approved add-on</button>
+    </div>
+  </details>
+  {% endif %}
+
   <section class="managed-section" aria-labelledby="managed-maintenance-heading">
     <h3 id="managed-maintenance-heading">Maintenance</h3>
     <p class="actions"><a href="/runtimes">Kodi Runtimes</a><a href="/storage-maintenance">Storage &amp; Maintenance</a><a href="/storage-maintenance#sample-media">Sample libraries</a><a href="/storage-maintenance/runtime/{{ generation }}">Review runtime retirement</a></p>

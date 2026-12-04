@@ -87,7 +87,7 @@ additional inbound ports or change management authentication, Kodi container
 privileges or profile mounts. Access still depends on the host's Docker and
 network configuration. This is ordinary unicast networking; LAN multicast
 device discovery may differ from a standalone Kodi installation. The separate
-disposable public-repository test keeps its restricted network policy.
+disposable external repository test keeps its restricted network policy.
 
 A repository published on the Docker host's LAN address can have different
 reachability from a repository on another LAN host. A request from managed
@@ -329,6 +329,6 @@ of such additions. Unexpected executables, unsafe entries, content drift
 and collisions with reviewed source paths refuse before the profile is
 changed. A later workspace or file change requires a fresh review.
 
-## Public repository release testing
+## External repository release testing
 
-For the optional disposable workflow, see [approved public repository testing](MANAGED-PUBLIC-REPOSITORY.md).
+For the optional disposable workflow, see [approved external repository testing](https://github.com/kcook98765/kodi-lab/blob/main/docs/MANAGED-PUBLIC-REPOSITORY.md).

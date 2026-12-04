@@ -1057,6 +1057,24 @@ def build_mcp_http_transport(
             lease.cancel()
 
     managed_descriptions = {
+        "managed_public_repository_status": (
+            "Discover operator-approved external repositories and the active selection "
+            "for a disposable managed Omega test. Contract version 2 lists approvals."
+        ),
+        "managed_public_repository_select": (
+            "Select an existing operator approval by repository ID and its optional "
+            "approval_digest from status. Requires the managed lease and a fresh "
+            "disposable Omega site. Selection does not grant repository trust."
+        ),
+        "managed_public_catalog": (
+            "Refresh Kodi's catalog for the selected external repository. Verify the "
+            "approved checksum and exact add-on version."
+        ),
+        "managed_public_install": (
+            "Install the selected approval's exact repository installer or add-on "
+            "using its ID, version and SHA-256 digest. Requires the managed lease "
+            "and explicit allow_services consent for service activation."
+        ),
         "managed_credential_list": (
             "List approved credential aliases and exact destinations on a managed "
             "generation. Values are unavailable. Ask the owner to approve an alias."
@@ -1091,6 +1109,7 @@ def build_mcp_http_transport(
     optional_arguments: dict[str, dict[str, object]] = {
         "baseline": {"pattern": "^[0-9a-f]{64}$"},
         "review": {"pattern": "^[0-9a-f]{64}$"},
+        "approval_digest": {"pattern": "^[0-9a-f]{64}$"},
         "expected_local_media_sha256": {"pattern": "^[0-9a-f]{64}$"},
         "display": {"enum": [STANDARD, HD]},
         "preset": {"enum": list(RECORDING_PRESETS)},

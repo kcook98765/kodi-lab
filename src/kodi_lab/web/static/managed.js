@@ -38,6 +38,63 @@ let busy = false;
 let ready = false;
 let watching = false;
 
+const externalPanel = document.querySelector("#managed-external-repositories");
+const externalChoice = document.querySelector("#managed-external-choice");
+const externalStatus = document.querySelector("#managed-external-status");
+const externalActions = document.querySelector("#managed-external-actions");
+const externalServices = document.querySelector("#managed-external-services");
+const externalSelect = externalPanel?.querySelector("[data-action=managed_public_repository_select]");
+let externalProfile;
+let externalState;
+let externalRequest = 0;
+
+function renderExternal() {
+  if (!externalPanel?.open) return;
+  const approvals = externalState?.approvals ?? [];
+  const current = externalState?.selected_repository ?? externalChoice.value;
+  const active = externalState?.active === true;
+  const selected = active ? externalState.approval : null;
+  const canAct = Boolean(externalProfile) && !externalProfile.view_control
+    && (!externalProfile.owner || externalProfile.owner === "admin")
+    && !externalProfile.recovery_required;
+  externalChoice.replaceChildren(
+    new Option("Choose an approved repository", ""),
+    ...approvals.map(item => new Option(
+      `${item.repository_name} (${item.repository})`, item.repository
+    )),
+  );
+  if (approvals.some(item => item.repository === current)) externalChoice.value = current;
+  externalChoice.disabled = active || !approvals.length;
+  externalSelect.disabled = busy || !canAct || active || !externalChoice.value
+    || externalProfile?.state !== "unprepared";
+  externalActions.hidden = !selected;
+  for (const button of externalActions.querySelectorAll("button")) {
+    button.disabled = busy || !canAct || externalProfile?.state !== "ready";
+  }
+  externalStatus.textContent = externalState?.selection_error
+    ? "Stop the disposable test before selecting a new approval."
+    : selected ? `Selected: ${selected.repository} · ${selected.addon} ${selected.version} · ${selected.origin}`
+      : externalState?.legacy_approval_requires_reapproval
+        ? "Legacy approval requires fresh approval from the host operator."
+        : !externalState ? "Repository approvals are unavailable."
+          : !approvals.length ? "No external repositories approved." : "";
+}
+
+async function refreshExternal() {
+  if (!externalPanel?.open) return;
+  const request = ++externalRequest;
+  try {
+    const response = await fetch(base + "/external-repositories", {cache: "no-store"});
+    const state = response.ok ? await response.json() : null;
+    if (request === externalRequest) externalState = state;
+  } catch {
+    if (request === externalRequest) externalState = null;
+  }
+  renderExternal();
+}
+externalPanel?.addEventListener("toggle", refreshExternal);
+externalChoice?.addEventListener("change", renderExternal);
+
 function disconnect() {
   sequence++;
   if (client !== null) {
@@ -113,6 +170,9 @@ async function refresh() {
     if (request < refreshRendered) return;
     refreshRendered = request;
     sampleCanSetup = false;
+    externalProfile = null;
+    externalState = null;
+    renderExternal();
     updateSampleSetup();
     ready = false;
     if (watching) stopWatching();
@@ -138,6 +198,8 @@ async function refresh() {
   }
   const {state, owner, operation, profile_version, public_repository_test, retired} = data.profile;
   renderNetwork(data.profile);
+  externalProfile = data.profile;
+  void refreshExternal();
   const sample = data.profile.sample_library;
   const profile = data.profile.sample_setup_profile;
   const identity = `${state}:${sample?.pack ?? ""}:${sample?.state ?? ""}:${profile ?? ""}:${operation?.id ?? ""}`;
@@ -235,12 +297,33 @@ async function refresh() {
 }
 
 async function apply(button) {
+  if (busy) return;
   const operation = button.dataset.action;
   const args = {};
   const display = document.querySelector("#managed-start-display");
   if (operation === "managed_start" && display) args.display = display.value;
   if (operation === "managed_network_access") args.enabled = String(networkAccess.checked);
   if (operation === "managed_navigate") args.action = button.dataset.key;
+  if (operation === "managed_public_repository_select") {
+    const approval = externalState?.approvals?.find(item => item.repository === externalChoice.value);
+    if (!approval) return;
+    args.repository = approval.repository;
+    args.approval_digest = approval.approval_digest;
+  }
+  if (operation === "managed_public_install") {
+    const approval = externalState?.approval;
+    if (!approval || !externalState.active) return;
+    if (button.dataset.package === "repository") {
+      args.addon = approval.repository;
+      args.version = approval.repository_version;
+      args.digest = approval.repository_digest;
+    } else {
+      args.addon = approval.addon;
+      args.version = approval.version;
+      args.digest = approval.digest;
+      args.allow_services = String(externalServices.checked);
+    }
+  }
   if (operation === "snapshot_save") args.name = document.querySelector("#managed-snapshot-name").value.trim();
   if (operation === "snapshot_load" || operation === "snapshot_delete") args.name = saved.value;
   if ("name" in args && !args.name) {
@@ -254,6 +337,7 @@ async function apply(button) {
   };
   if (confirms[operation] && !window.confirm(confirms[operation])) return;
   busy = true;
+  renderExternal();
   button.disabled = true;
   if (operation === "managed_network_access") networkAccess.disabled = true;
   try {
@@ -277,9 +361,13 @@ async function apply(button) {
     };
     const errorText = body.message ?? errors[body.code] ?? (body.code || "Kodi action failed.").replaceAll("_", " ");
     if (response.ok && operation === "managed_network_access") networkSettingEdited = false;
+    if (response.ok && operation === "managed_public_install") externalServices.checked = false;
     const result = body.result;
     let success = "Done.";
     if (operation === "managed_network_access") success = "Network setting saved for the next Start.";
+    if (operation === "managed_public_repository_select") success = "Repository selected. Prepare the disposable profile, then start Kodi.";
+    if (operation === "managed_public_catalog") success = "Kodi verified the approved catalog.";
+    if (operation === "managed_public_install") success = "Kodi installed and verified the approved package.";
     if (operation === "managed_release") success = "Managed ownership released.";
     if (result?.state === "profile_preserved") {
       success = `Working profile preserved. Kodi exit code ${result.native_exit_code}. Receipt ${result.recovery_receipt}. Select Start to resume.`;
@@ -293,6 +381,7 @@ async function apply(button) {
     busy = false;
     button.disabled = (operation === "snapshot_load" || operation === "snapshot_delete") && saved.disabled;
     if (operation === "managed_network_access") networkAccess.disabled = false;
+    renderExternal();
   }
 }
 

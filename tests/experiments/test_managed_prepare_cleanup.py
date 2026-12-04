@@ -964,7 +964,15 @@ def test_interrupted_public_prepare_revokes_session(
     site: Site, recover_on_startup: bool
 ) -> None:
     native = site.controller.runtime
-    native.public.session.write_text(str(time.time() + 900))
+    native.public.session.write_text(
+        json.dumps(
+            {
+                "repository": "repository.fixture.interruption",
+                "digest": "a" * 64,
+                "deadline": time.time() + 900,
+            }
+        )
+    )
     site.interrupt("profile_committed")
     assert native.public.session.is_file()
     if recover_on_startup:
@@ -1161,7 +1169,15 @@ def test_recovery_does_not_accept_replaced_committed_slot(
             args = {"name": "Safe"}
             site.perform("snapshot_save", **args)
     else:
-        native.public.session.write_text(str(time.time() + 900))
+        native.public.session.write_text(
+            json.dumps(
+                {
+                    "repository": "repository.fixture.interruption",
+                    "digest": "a" * 64,
+                    "deadline": time.time() + 900,
+                }
+            )
+        )
     before = native.profile() if native.pointer.exists() else None
 
     def interrupt(checkpoint: str) -> None:

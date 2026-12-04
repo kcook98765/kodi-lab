@@ -33,6 +33,9 @@ WEB_OPERATIONS = frozenset(
         "managed_prepare",
         "managed_start",
         "managed_network_access",
+        "managed_public_repository_select",
+        "managed_public_catalog",
+        "managed_public_install",
         "managed_stop",
         "managed_reset",
         "managed_take_control",
@@ -49,7 +52,7 @@ WEB_OPERATIONS = frozenset(
 class ManagedAction(BaseModel):
     model_config = ConfigDict(extra="forbid")
     operation: str = Field(max_length=32)
-    arguments: dict[str, str] = Field(default_factory=dict, max_length=2)
+    arguments: dict[str, str] = Field(default_factory=dict, max_length=4)
 
 
 class SampleLibrarySetup(BaseModel):
@@ -160,6 +163,19 @@ def managed_router(
                 if action.operation in VERSION_SCOPED
                 else action.arguments,
             )
+        except Refusal as exc:
+            return refused(exc)
+        return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+    @router.get("/api/managed-kodi/{version}/external-repositories")
+    def external_repositories(
+        version: str, _admin: AuthenticatedWebSession = session
+    ) -> Response:
+        require_version(version)
+        try:
+            result = broker.request(
+                "admin", "managed_public_repository_status", scope(version)
+            )["result"]
         except Refusal as exc:
             return refused(exc)
         return JSONResponse(result, headers={"Cache-Control": "no-store"})

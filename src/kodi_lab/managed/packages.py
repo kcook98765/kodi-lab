@@ -83,13 +83,14 @@ def safe_name(name: str) -> PurePosixPath:
 def manifest(data: bytes, *, repository: bool = False) -> tuple[ET.Element, str]:
     if (
         len(data) > 128 * 1024
+        or (repository and b"\0" in data)
         or b"<!DOCTYPE" in data.upper()
         or b"<!ENTITY" in data.upper()
     ):
         raise Refusal("unsafe_manifest")
     try:
-        m = ET.fromstring(data)
-    except ET.ParseError as error:
+        m = ET.fromstring(data.decode("utf-8-sig") if repository else data)
+    except (ET.ParseError, UnicodeError) as error:
         raise Refusal("invalid_manifest") from error
     if repository:
         identity = m.get("id", "")
