@@ -401,8 +401,26 @@ def test_external_prerequisite_must_meet_kodi_minimum_and_abi(tmp_path: Path) ->
         pytest.raises(Refusal, match="public_prerequisite_version_unconfirmed"),
     ):
         controller.dependencies(
-            package, {dependency: installed}, require_compatible=True
+            package, {dependency: installed}, external_catalog=frozenset({TARGET})
         )
+
+
+def test_external_catalog_cannot_supply_an_update_to_a_system_prerequisite(
+    tmp_path: Path,
+) -> None:
+    controller = Controller(tmp_path)
+    dependency = "script.module.fixture"
+    xml = target("2.0.0").replace(
+        "</addon>",
+        f'<requires><import addon="{dependency}" version="2.0.0"/></requires></addon>',
+    )
+    package = read_zip(archive(TARGET, xml))
+    controller.runtime.material.mkdir()
+    (controller.runtime.material / "manifest.xml").write_text(
+        f"<addons><addon>{dependency}</addon></addons>"
+    )
+    with pytest.raises(Refusal, match="public_system_prerequisite_overlap"):
+        controller.dependencies(package, {}, external_catalog=frozenset({dependency}))
 
 
 def test_native_catalog_binds_origin_and_requires_fresh_checksum(

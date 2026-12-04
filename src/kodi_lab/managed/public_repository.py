@@ -175,6 +175,7 @@ class Approval:
     checksum: str
     host: str
     address: str
+    catalog_ids: frozenset[str]
 
     def info(self) -> dict[str, str]:
         return {
@@ -226,7 +227,14 @@ def check_inputs(
         not in {"xbmc.python.script", "xbmc.python.pluginsource", "xbmc.gui.skin"}
     ):
         raise Refusal("public_catalog_package_mismatch")
-    return Approval(repo, target, sha(index), host, route_address(address))
+    return Approval(
+        repo,
+        target,
+        sha(index),
+        host,
+        route_address(address),
+        frozenset(child.get("id", "") for child in catalog),
+    )
 
 
 def approval_records(root: Path) -> list[dict[str, str]]:

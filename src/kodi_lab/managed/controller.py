@@ -58,7 +58,7 @@ from .public_repository import (
     approval_records,
     prerequisite_compatible,
 )
-from .runtime import ESTUARY, REPO, Runtime, atomic, sync_dir
+from .runtime import BRIDGE, ESTUARY, REPO, Runtime, atomic, sync_dir
 from .runtime_retirement import RuntimeRetirement
 from .sample_media import NATIVE_ROOT, SampleMedia, read_reference
 from .snapshots import SnapshotQuotas, Snapshots
@@ -944,7 +944,9 @@ class Controller:
                 # The first workflow uses prerequisites already installed from
                 # the existing private catalog.
                 self.dependencies(
-                    package, self.packages.catalog(), require_compatible=True
+                    package,
+                    self.packages.catalog(),
+                    external_catalog=selected.catalog_ids,
                 )
                 intent["repository"] = repository
             previous_addons = self.addon_versions()
@@ -1442,7 +1444,7 @@ class Controller:
         package: Package,
         catalog: dict[str, Package],
         *,
-        require_compatible: bool = False,
+        external_catalog: frozenset[str] | None = None,
     ) -> list[Document]:
         records = {}
         # Dependencies supplied by the pinned runtime's system manifest are
@@ -1458,6 +1460,11 @@ class Controller:
         def scan(parent: Package) -> None:
             for child in parent.node.findall("requires/import"):
                 name = child.attrib["addon"]
+                if external_catalog is not None:
+                    if name in {BRIDGE, REPO}:
+                        raise Refusal("public_protected_prerequisite")
+                    if name in system and (name in external_catalog or name in catalog):
+                        raise Refusal("public_system_prerequisite_overlap")
                 if name in system or name == package.id:
                     continue
                 first = name not in records
@@ -1467,7 +1474,7 @@ class Controller:
                     if name not in catalog:
                         raise Refusal("dependency_outside_approved_catalog")
                     records[name] = self.verify(catalog[name])
-                if require_compatible and not prerequisite_compatible(
+                if external_catalog is not None and not prerequisite_compatible(
                     child, catalog[name]
                 ):
                     raise Refusal("public_prerequisite_version_unconfirmed")
