@@ -3,11 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    html { color-scheme: light dark; }
+    body { background: Canvas; color: CanvasText; font: 1rem/1.6 system-ui, sans-serif; margin: 2rem; }
+    main { max-width: 42rem; margin-inline: auto; }
+    a { color: #60228e; }
+    @media (prefers-color-scheme: dark) { a { color: #d5a2ff; } }
+  </style>
   <title>Page unavailable · {{ config.site_name }}</title>
 </head>
 <body>
   <main>
     <h1>Page unavailable</h1>
+    <p><a href="index.html">Return to the manual</a> or open the
+      <a href="https://kcook98765.github.io/kodi-lab/">published manual home</a>.</p>
     <p><a href="{{ config.repo_url }}/tree/{{ config.extra.documentation_revision }}/docs/guide">Open the repository guides</a>.</p>
   </main>
 </body>

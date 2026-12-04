@@ -1,128 +1,122 @@
 # Development Only
 
-Use this configuration to build and test add-ons or skins in a separate
-Lab-managed Kodi environment. Start with [shared installation](getting-started.md).
-You can do the manual workflow without an agent, a model or an existing Kodi
-device.
+Use a Lab-managed copy of Kodi to try an add-on or skin without changing the
+Kodi installation you use every day. You can write code in your usual editor,
+install a test build in Kodi, and watch or control Kodi from the browser. A
+coding agent is optional.
 
-[![Development Only shows Web access, managed Kodi, the private package feed and optional MCP.](../images/kodi-lab-visuals/architecture/v03-development-only.webp)](../images/kodi-lab-visuals/architecture/v03-development-only.svg)
+[![The browser opens a managed Kodi test environment with its own profile and package feed. An MCP client can connect separately.](../images/kodi-lab-visuals/architecture/v03-development-only.webp)](../images/kodi-lab-visuals/architecture/v03-development-only.svg)
+
+## Before you start
+
+Complete [Getting Started](getting-started.md) and sign in as administrator.
+Have a test add-on or skin and a reviewed repository that the managed Kodi
+runtime can reach. Use a separate Git worktree for source and review the
+package and its dependencies before installing. Obtain explicit consent
+before activating service code.
 
 ## Work manually in Web and Kodi
 
-1. Follow [first login and next task](getting-started.md#first-login-and-next-task)
-   to approve the reviewed Omega 21.3 runtime in **Kodi Runtimes**. After
-   **Ready**, open **Managed Kodi**, select Omega and choose
-   **Prepare profile** once. Prepare binds the reviewed runtime and creates a
-   stopped working profile. Choose **Start** and wait for Kodi readiness.
-2. Choose **View**. Use **Take Control** when you want to drive Kodi, and
-   **Release Control** when finished and wait for **View only**. The shared
-   runtime owner separately controls lifecycle and profile mutations.
-3. Use a reviewed and reachable test repository. Approve required dependency
-   artifacts in advance, and obtain consent before any package can activate
-   service code. In Kodi, open **Add-ons**,
-   select the package icon and choose **Install from repository**. Select
-   the reviewed package and run it from its native add-on category. The Lab
-   repository used for external Bridge onboarding is a separate delivery path.
-   If you need to install a repository descriptor ZIP, verify its bytes and
-   review Kodi’s **Unknown sources** prompt before proceeding. After
-   publishing a reviewed update to your test repository, use **Options →
-   Check for updates**, then select the intended repository and version
-   under **Versions** in the add-on information screen. Keep source in a
-   separate worktree.
-4. Use a disposable program, video plug-in or skin. The MIT-licensed
-   [Toolkit sample](https://github.com/kcook98765/kodi-agent-toolkit/tree/02fe628e9eda01a04892ad1f78a5efb7ec1ae334/fixtures/valid/script.toolkit.sample)
-   is a minimal Program root for a test repository managed by the operator.
-   Its run writes `Toolkit sample ready` to the Kodi log at INFO. Package
-   the complete add-on root with its license and use the approved package
-   path. For an iteration, change only the message, package a reviewed
-   revision, update in Kodi and look for the new message. Configure
-   appropriate Kodi logging if INFO is filtered.
-5. Choose **Stop** in Web to retain the profile. Use **Release managed
-   ownership** if you hold the owner and intend to hand it to someone else.
-   Keep a named snapshot if you need a stopped checkpoint.
+1. In Web, open **Kodi Runtimes**, select **Omega 21.3**, and choose **Show
+   version and next step**. Review the recipe, select **I reviewed this
+   runtime and action**, then choose **Approve this setup action**. Wait for
+   the runtime to show **Ready**.
+2. In **Managed Kodi**, select Omega and choose **Prepare profile** on first
+   use. This creates the folder where Kodi keeps its settings, add-ons and
+   library. Choose **Start** and wait for Kodi to be ready.
+3. Open **View**. Start in **View only** while you check that Kodi is on screen.
+   Choose **Take Control** to use Kodi in the browser. When done, choose
+   **Release Control** and wait for **View only**. The right to send keyboard
+   and pointer input is separate from ownership of Start, Stop and profile
+   changes.
+4. In Kodi, open **Add-ons**, select the package icon, then choose **Install
+   from repository**. Select your reviewed test repository and package.
+   Open a program or video add-on from its Kodi category, or select your
+   installed skin in Kodi's interface settings. If you need to install a
+   repository descriptor ZIP first, verify the ZIP and review Kodi's
+   **Unknown sources** prompt. Check the
+   [native install requirements](../MANAGED-V2-FRESH-INSTALL.md#approve-dependencies-for-native-installs)
+   for dependency approval and the supported package types.
+5. To test an update, edit the source locally and put the reviewed new package in
+   your test repository. Use **Options → Check for updates**, then select the
+   intended repository and version under **Versions** on the add-on information
+   screen. Verify the change in Kodi.
+6. Choose **Stop** in Web when finished. The profile is retained. Use
+   **Release managed ownership** if you're handing it to someone else. Save
+   a snapshot while stopped if you want a checkpoint.
 
-A manually managed repository must be reachable from the selected managed
-network. Default managed egress is off. Enable outbound access only when
-needed for reviewed content, then Stop and Start to apply it. The special
-[public repository qualification lane](../MANAGED-PUBLIC-REPOSITORY.md) uses
-a separately approved disposable site. The ordinary broker-local package feed
-and catalog are the controlled managed agent path. Web **View** exposes native
-Kodi input. Direct edit and deploy from a private MCP workspace is a separate
-workflow.
+## Try a small change
 
-[Manual development poster](../images/kodi-lab-visuals/architecture/v08-manual-development.svg) ·
-[Managed install contracts](../MANAGED-V2-FRESH-INSTALL.md#approve-dependencies-for-native-installs)
+The [Toolkit sample program](https://github.com/kcook98765/kodi-agent-toolkit/tree/02fe628e9eda01a04892ad1f78a5efb7ec1ae334/fixtures/valid/script.toolkit.sample)
+is a minimal add-on you can put in your own test repository. Package the entire
+add-on root with its license. Launch it in Kodi and look for
+`Toolkit sample ready` at INFO in the [Kodi log](../KODI-LOGS.md). If INFO is
+filtered, configure Kodi logging for the test. Change the message in your
+editor, publish a new test version and check that the new message appears
+after the update.
 
 ## Optional client-assisted development
 
-The administrator creates a client in **Agents**, grants **Trusted Managed
-Lab** for this managed environment, and issues a private bearer token. Configure
-your MCP client against the configured listener. The default local endpoint
-is `http://127.0.0.1:18100/mcp`. Discover tools with that credential. Use the
-[client setup and role reference](../DEVELOPMENT-SETUP.md#when-someone-needs-to-act).
-The independent
-[Kodi Agent Toolkit](https://github.com/kcook98765/kodi-agent-toolkit/tree/02fe628e9eda01a04892ad1f78a5efb7ec1ae334)
-offers optional validation, ZIP transfer, recording export and OpenCode presets.
-An MCP client can operate without AI. A model, if used, serves the client.
+An MCP client is a separate app that can ask Lab to use permitted tools over
+the Model Context Protocol. Choose the client and, if it uses AI, configure
+its model independently. Decide which test package and runtime the client
+can use and what you want it to verify.
 
-1. Identify the intended managed generation and release conflicting Web
-   ownership. Authorize the task around the exact sample, runtime and intended
-   changes. The agent calls `managed_acquire`, checks `managed_status`,
-   prepares on first use with `managed_prepare`, then calls `managed_start`.
-2. Admit the exact ZIP with its digest before requesting a native
-   `managed_addon_install`. Kodi installs through the private feed. A host
-   operator reviews and approves any missing dependency ZIPs. Obtain explicit
-   task consent before activating service code. Standalone service roots are
-   outside the managed native root install contract.
-3. Run the sample and observe a fresh native log entry. For a source-only
-   iteration, open a bound private workspace, edit the message, Stop Kodi
-   and use `managed_workspace_deploy` against the verified installed
-   baseline. Resolve any exact-file review request before deployment.
-4. Restart, run and verify the new message. Use passive Web **View** for
-   observation. **Take Control** temporarily reserves native input. Choose
-   **Release Control** to hand it back. Ask the agent for selected private
-   evidence and a short readback of install and execution.
-5. Have the agent Stop and release managed ownership. Recover an unconfirmed
-   exit with the administrator workflow before another mutation.
+1. In **Agents**, create a client, give it **Trusted Managed Lab** for the
+   intended test environment and issue a private bearer token. Configure the
+   token in the client using the configured MCP listener. The default local
+   URL is `http://127.0.0.1:18100/mcp`.
+2. Release a conflicting managed owner before the client takes ownership.
+   Approve the exact ZIP and its digest for installation through the private
+   managed feed, review missing dependency ZIPs, and give explicit consent
+   for any service activation.
+3. Give the client a task such as installing the sample and checking for its
+   log message. You can watch with **View** and briefly **Take Control** if
+   needed. If you authorize a direct source edit and deployment, the client
+   needs a private workspace bound to the installed add-on. Kodi must be
+   stopped for deployment. Review any additional file approval before
+   restarting to verify the change.
+4. Ask the client to **Stop** Kodi and release ownership when the task is
+   complete. Use the recovery procedure below if the exit is unconfirmed.
 
-[Agent-assisted poster](../images/kodi-lab-visuals/architecture/v09-agent-assisted-development.svg) ·
-[Exact tool contracts](../MCP-TOOLS-AND-PERMISSIONS.md#managed-kodi) ·
-[Toolkit and Lab responsibilities](../DEVELOPMENT-SETUP.md#project-responsibilities)
+[Client setup and roles](../DEVELOPMENT-SETUP.md#when-someone-needs-to-act) ·
+[Advanced MCP walkthrough](../MANAGED-MCP-WALKTHROUGH.md) ·
+[Tool and permission reference](../MCP-TOOLS-AND-PERMISSIONS.md#managed-kodi)
 
 ## Profiles, sample media and review
 
-Each runtime version has one retained working profile. Stop the active runtime
-before starting another. Save or load snapshots while stopped. Load replaces
-the working profile and requires the original compatible runtime and referenced
-sample pack. Runtime containers can be replaced within that reviewed contract.
-See [managed state and recovery](../MANAGED-V2-FRESH-INSTALL.md#state-and-recovery)
-and [runtime and storage planning](getting-started.md#prepare-the-host).
+Each Kodi version keeps one working profile. Stop the active runtime before
+switching versions. Save or load snapshots while stopped. Loading one replaces
+the working profile and requires the compatible runtime and any sample pack
+it references. [Profile storage and recovery](../MANAGED-V2-FRESH-INSTALL.md#state-and-recovery)
 
-Select an [optional sample library](../MANAGED-SAMPLE-LIBRARIES.md) for the
-stopped profile, then scan it natively after Start. Use the offline fictional
-pack to keep test media controlled. Use appropriate
-[Kodi logs](../KODI-LOGS.md), supported screenshots and
-[recording](../MANAGED-RECORDING.md) to verify actual behavior. Recordings stay
-with their issuing session or credential. [Media Review](../MEDIA-REVIEW.md)
-holds selected copies for authorized Web review. If the operator configured a
-[host archive](../HOST-INSTALLER.md#optional-media-archive-on-ubuntu), authorized
-exports sit outside Lab access controls. They remain under the operator's
-storage and retention policy.
-
-## Can I use a Kodi I already have for tests?
-
-Yes, as a separate **External Development Kodi** target. Use its own verified
-Bridge capabilities, exact target and source grants, workspace binding and
-provenance checks. The device retains its own lifecycle. See
-[external development](../EXTERNAL-DEVELOPMENT-UI.md) and the
-[paired workflow](../LINUX-V1-INSTALL.md#paired-development-target-and-narrow-mcp-administration).
-Use [Production Integration](production-integration.md) for everyday Kodi.
+To test library views, select an [optional sample library](../MANAGED-SAMPLE-LIBRARIES.md)
+on a stopped profile and scan it after Start. The fictional offline library is
+useful when you want test results you can share without household media. See
+[how captures, recordings and review copies are handled](security-and-privacy.md#recordings-and-exports).
 
 ## What if an install, test or snapshot fails?
 
-Check your exact runtime status, package digest and native Kodi dialog before
-retrying. Read the [common troubleshooting steps](reference.md#troubleshooting-and-reporting).
-The [qualification record](status.md) identifies the exact candidate and
-what was exercised. Native Omega 21.3 accepted an install and a deliberate
-update from an operator-owned test repository. An independent MCP client
-qualified the private-feed install and the stopped source-edit workflow.
+- If a repository is unreachable, check the address from the managed network.
+  Outbound access is off by default. Enable it only for reviewed content as
+  needed, then Stop and Start to apply it. See
+  [managed repository network rules](../MANAGED-PUBLIC-REPOSITORY.md) for the
+  separate disposable-site procedure for public repositories.
+- If Kodi refuses an install, read the Kodi dialog and check the intended
+  version, ZIP digest, repository and approved dependencies before retrying.
+- If Start is refused, verify the runtime is **Ready**, check free space and
+  check who owns the runtime. If Kodi exits unexpectedly, keep the diagnostic
+  details and [recover the working profile](../MANAGED-V2-FRESH-INSTALL.md#recover-a-working-profile-after-an-abnormal-exit)
+  before changing it again.
+- If a snapshot cannot load, verify the original runtime and any sample pack
+  before replacing a working profile.
+
+## Can I use a Kodi I already have for tests?
+
+You can enroll a separate test device as **External Development Kodi**.
+It keeps its own lifecycle. Verify Bridge capability, target and source
+grants, workspace binding and package provenance before deploying to it.
+[External development setup](../EXTERNAL-DEVELOPMENT-UI.md) ·
+[Paired development and MCP administration](../LINUX-V1-INSTALL.md#paired-development-target-and-narrow-mcp-administration)
+
+Use [Production Integration](production-integration.md) for everyday Kodi.

@@ -37,6 +37,9 @@ For managed Kodi recipe or Narrow Bridge upgrades, use the
 [runtime update procedure](docs/MANAGED-RUNTIME-UPDATES.md) for provenance,
 compatibility, focused testing, native qualification and production boundaries.
 
+For public guide or README changes, use the
+[documentation editorial checklist](docs/site/EDITORIAL-CHECKLIST.md).
+
 ## Testing changes
 
 Install the locked development environment:

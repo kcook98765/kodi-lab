@@ -3,6 +3,8 @@ site_description: Open-source, self-hosted Kodi development and integration
 repo_url: https://github.com/kcook98765/kodi-lab
 docs_dir: content
 use_directory_urls: false
+not_in_nav: |
+  /visual-identity.md
 strict: true
 
 theme:
@@ -46,12 +48,13 @@ extra_css:
 
 nav:
   - Home: index.md
-  - Shared installation: getting-started.md
-  - Configurations:
+  - Getting Started: getting-started.md
+  - Configuration Guides:
       - Development Only: development-only.md
       - Production Integration: production-integration.md
       - Combined Use: combined-use.md
-  - Reference and support: reference.md
-  - Architecture graphics: architecture.md
-  - Visual identity: visual-identity.md
-  - Source status: status.md
+  - How Kodi Lab Works: architecture.md
+  - Security and Privacy: security-and-privacy.md
+  - Troubleshooting and Support: reference.md
+  - Release Status and Compatibility: status.md
+  - Technical and Contributor Resources: technical-resources.md

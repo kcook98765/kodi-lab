@@ -2,32 +2,23 @@
 
 ![Kodi Lab flask and wordmark](../images/kodi-lab-visuals/brand/v01-project-banner.webp)
 
-**Build. Test. Observe. Automate.**
+Test a Kodi add-on or skin in a separate Kodi environment, or check the status
+of a Kodi device you already use. Kodi Lab is open source and runs on your own
+host. Use its Web interface and Kodi directly. You can also connect an optional
+automation client or coding agent.
 
-Open-source, self-hosted Kodi development and integration. Use the Web interface
-to manage a native Kodi test runtime or connect an existing Kodi installation
-with explicit permissions. You can work entirely in the browser and Kodi.
-An MCP client is optional and can operate without AI. If it uses a model, the
-client operator supplies and configures that model independently.
-
-These guides are available as documentation. The first public software Alpha
-and its downloadable packages remain unreleased.
+Kodi Lab is available as source. The first public software Alpha is still
+pending. Check [host and Kodi compatibility](status.md) before installing.
 
 ## Choose a configuration
 
-- [**Development Only**](development-only.md) — Build and exercise add-ons and
-  skins in managed Kodi, with retained working profiles and optional private capture.
-- [**Production Integration**](production-integration.md) — Connect Kodi that
-  already runs on your own device. Start with verified read-only inspection.
-- [**Combined Use**](combined-use.md) — Keep a managed test environment and
-  independently authorized connections to the Kodi devices you use every day.
+| What you want to do | Guide |
+| --- | --- |
+| Install a test build, try it in Kodi and keep your test settings for next time | [Development Only](development-only.md) |
+| Connect an existing Kodi device and start with read-only inspection | [Production Integration](production-integration.md) |
+| Test in a separate Kodi environment and view the status of your everyday device from the same Lab site | [Combined Use](combined-use.md) |
 
-[Three configurations, illustrated](../images/kodi-lab-visuals/architecture/v02a-configurations-illustrated.svg)
-shows the three arrangements. The device drawings are illustrations.
-
-Begin with [shared installation and first login](getting-started.md). See
-[technical references and troubleshooting](reference.md) for permissions,
-supported operations, privacy and recovery. Check the
-[source status and qualification record](status.md) before installing.
+Start with [installing from source and signing in](getting-started.md), or see
+[how Kodi Lab works](architecture.md) to compare the two kinds of connection.
 
 Kodi Lab is an independent project. Kodi is a trademark of the XBMC Foundation.
