@@ -51,7 +51,7 @@ from .protocol import (
     actor_key,
     validate,
 )
-from .public_repository import REPOSITORY, Approval, approval
+from .public_repository import LEGACY, Approval, approval, approval_records
 from .runtime import ESTUARY, REPO, Runtime, atomic, sync_dir
 from .runtime_retirement import RuntimeRetirement
 from .sample_media import NATIVE_ROOT, SampleMedia, read_reference
@@ -745,36 +745,74 @@ class Controller:
             self.lifecycle_status = None
             self.current = None
 
-    def public_approval(self) -> Approval:
+    def public_approval(self, repository: str) -> Approval:
         if self.runtime.generation != "omega":
             raise Refusal("public_test_requires_omega")
-        selected = approval(self.runtime.root)
+        selected = approval(self.runtime.root, repository)
         if selected is None:
             raise Refusal("public_repository_not_approved")
         return selected
 
     def public_status(self) -> Document:
-        selected = (
-            approval(self.runtime.root) if self.runtime.generation == "omega" else None
+        if self.runtime.generation != "omega":
+            return {
+                "contract_version": 2,
+                "approval": None,
+                "approvals": [],
+                "active": False,
+            }
+        records = approval_records(self.runtime.root)
+        active = self.runtime.public.session.exists()
+        selection = None
+        selection_error = None
+        if active:
+            try:
+                selection = self.runtime.public.require_unexpired()
+            except Refusal as error:
+                selection_error = str(error)
+        approvals = [
+            {
+                **record,
+                "approval_digest": sha(json.dumps(record, sort_keys=True).encode()),
+            }
+            for record in records
+        ]
+        selected = next(
+            (
+                record
+                for record in approvals
+                if selection and record["approval_digest"] == selection.digest
+            ),
+            None,
         )
         return {
-            "approval": selected.info() if selected else None,
-            "active": self.runtime.public.session.exists(),
+            "contract_version": 2,
+            "approval": selected
+            or (approvals[0] if not active and len(approvals) == 1 else None),
+            "approvals": approvals,
+            "active": active,
+            "selected_repository": selection.repository if selection else None,
+            "selection_error": selection_error
+            or ("public_approval_mismatch" if selection and selected is None else None),
+            "legacy_approval_requires_reapproval": (
+                self.runtime.root / LEGACY
+            ).exists(),
         }
 
-    def select_public(self, repository: str) -> Document:
-        selected = self.public_approval()
-        if repository != selected.repository.id:
-            raise Refusal("public_repository_not_approved")
+    def select_public(
+        self, repository: str, approval_digest: str | None = None
+    ) -> Document:
+        selected = self.public_approval(repository)
+        if approval_digest is not None and approval_digest != selected.identity():
+            raise Refusal("public_approval_mismatch")
         self.runtime.require_stopped()
         # A repository test is opt-in on an unprepared, disposable profile.
-        # Never replace or attach public egress to a retained working slot.
         if self.runtime.pointer.exists() or self.runtime.public.session.exists():
             raise Refusal("public_test_requires_unprepared_profile")
         if any(item.pointer.exists() for item in self.runtimes.values()):
             raise Refusal("public_test_requires_disposable_site")
         self.checkpoint("public_selection_pending")
-        atomic(self.runtime.public.session, str(time.time() + 900).encode())
+        self.runtime.public.select(selected)
         return self.public_status()
 
     def prepare_runtime(self) -> Document:
@@ -792,7 +830,9 @@ class Controller:
     def start_runtime(self, display: str | None = None) -> Document:
         try:
             if self.runtime.public.session.exists():
-                self.public_approval()
+                self.runtime.public.require_approval(
+                    self.runtime.public.require_unexpired()
+                )
             return (
                 self.runtime.start(display)
                 if display is not None
@@ -820,21 +860,30 @@ class Controller:
                 self.runtime.public.remove()
 
     def active_public(self) -> Approval:
-        selected = self.public_approval()
-        if not self.runtime.public.session.exists():
+        if self.runtime.generation != "omega":
+            raise Refusal("public_test_requires_omega")
+        public = self.runtime.public
+        if not public.session.exists():
             raise Refusal("public_test_not_selected")
-        self.runtime.public.require_unexpired()
+        selected = public.require_approval(public.require_unexpired())
         if not self.runtime.ready():
             raise Refusal("bridge_not_ready")
         return selected
 
     def public_catalog(self) -> Document:
         selected = self.active_public()
+        repository = selected.repository.id
         try:
-            self.verify(selected.repository, origin=REPOSITORY, exact=True)
+            self.verify(selected.repository, origin=repository, exact=True)
             self.checkpoint("public_catalog_dispatch", native_pending=True)
             result = self.runtime.signed(
-                "managed_v2_public_catalog", {"checksum": selected.checksum}
+                "managed_v2_public_catalog",
+                {
+                    "repository": repository,
+                    "checksum": selected.checksum,
+                    "addon": selected.target.id,
+                    "version": selected.target.version,
+                },
             )
             if result.get("state") != "verified":
                 raise Refusal(str(result.get("error", "public_catalog_not_confirmed")))
@@ -848,7 +897,8 @@ class Controller:
         self, addon: str, version: str, digest: str, allow_services: str = "false"
     ) -> Document:
         selected = self.active_public()
-        bootstrap = addon == REPOSITORY
+        repository = selected.repository.id
+        bootstrap = addon == repository
         package = selected.repository if bootstrap else selected.target
         if (addon, version, digest) != (package.id, package.version, package.digest):
             raise Refusal("public_package_not_approved")
@@ -860,8 +910,6 @@ class Controller:
         if bootstrap:
             checksum, _ = self.packages.publish(package)
         else:
-            if self.installed(addon) is None:
-                raise Refusal("public_test_requires_installed_base")
             checksum = selected.checksum
         intent: dict[str, object] = {
             "addon": package.id,
@@ -872,21 +920,22 @@ class Controller:
             "files": package.members,
             "catalog": checksum,
             "dependencies": [],
+            "external_bootstrap": bootstrap,
         }
         try:
             if not bootstrap:
-                self.verify(selected.repository, origin=REPOSITORY, exact=True)
+                self.verify(selected.repository, origin=repository, exact=True)
                 # The first workflow uses prerequisites already installed from
                 # the existing private catalog.
                 self.dependencies(package, self.packages.catalog())
-                intent["repository"] = REPOSITORY
+                intent["repository"] = repository
             previous_addons = self.addon_versions()
             response = self.install_on_estuary(intent)
             if response.get("error") or response.get("restore_error"):
                 raise Refusal(str(response.get("error") or response["restore_error"]))
             # Kodi records a repository add-on as its own origin even when
             # the ZIP was installed from another native repository.
-            verified = self.verify(package, origin=REPOSITORY, exact=True)
+            verified = self.verify(package, origin=repository, exact=True)
             self.verify_public_archive(package)
             previous_addons[package.id] = package.version
             if self.addon_versions() != previous_addons:
@@ -1289,8 +1338,7 @@ class Controller:
                     "resource.",
                     "skin.",
                     "service.",
-                    REPO,
-                    REPOSITORY,
+                    "repository.",
                 )
             )
         ]

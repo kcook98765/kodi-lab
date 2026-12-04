@@ -17,8 +17,8 @@ import xbmcaddon
 
 REPO = "repository.kodi-lab-v2"
 REPO_LABEL = "Kodi Lab Managed Feed"
-PUBLIC_REPO = "repository.ai.kodi"
-PUBLIC_LABEL = "kcook-lab-repo"
+ADDON_ID = re.compile(r"[a-z][a-z0-9_.-]{1,95}")
+VERSION = re.compile(r"[0-9][a-zA-Z0-9.+~-]{0,39}")
 ESTUARY = "skin.estuary"
 MAX_DEPENDENCY_ITEMS = 96
 MAX_DEPENDENCY_LABELS = 128
@@ -179,20 +179,77 @@ class Native:
         except (OSError, Refusal):
             return False
 
-    def catalog_ready(self, checksum: str, repository: str = REPO) -> bool:
+    def catalog_rows(self, query: str, *parameters: str) -> list[tuple]:
         dbs = list((PROFILE / "userdata/Database").glob("Addons*.db"))
         if len(dbs) != 1:
-            return False
+            return []
         try:
             with sqlite3.connect(
                 dbs[0].as_uri() + "?mode=ro&timeout=0.1", uri=True, timeout=0.1
             ) as db:
-                result = db.execute(
-                    "SELECT checksum FROM repo WHERE addonID=?", (repository,)
-                ).fetchone()
-                return result is not None and result[0] == checksum
+                return db.execute(query, parameters).fetchall()
         except sqlite3.OperationalError:
-            return False
+            return []
+
+    def catalog_ready(self, checksum: str, repository: str = REPO) -> bool:
+        return self.catalog_rows(
+            "SELECT checksum FROM repo WHERE addonID=?", repository
+        ) == [(checksum,)]
+
+    def catalog_entry(
+        self, repository: str, checksum: str, addon: str, version: str
+    ) -> bool:
+        return self.catalog_rows(
+            "SELECT a.version FROM repo r JOIN addonlinkrepo l ON r.id=l.idRepo "
+            "JOIN addons a ON l.idAddon=a.id "
+            "WHERE r.addonID=? AND r.checksum=? AND a.addonID=? AND a.version=?",
+            repository,
+            checksum,
+            addon,
+            version,
+        ) == [(version,)]
+
+    def external_catalog(
+        self, repository: str, checksum: str, addon: str, version: str
+    ) -> None:
+        # Kodi keeps old rows when a refresh fails. Accept an unchanged catalog
+        # only after Kodi logs that this repository's remote checksum matched.
+        log = PROFILE / "temp/kodi.log"
+        cached = self.catalog_ready(checksum, repository)
+        with log.open("rb") as source:
+            source.seek(0, os.SEEK_END)
+            offset = source.tell()
+            self.act("refresh", "UpdateAddonRepos")
+
+            def refreshed() -> bool:
+                source.seek(offset)
+                tail = source.read(256 * 1024)
+                job = f"CRepositoryUpdateJob[{repository}] ".encode()
+                return self.catalog_ready(checksum, repository) and (
+                    not cached or job + b"checksum not changed." in tail
+                )
+
+            self.wait(refreshed, "public_catalog_not_confirmed", 16)
+        need(
+            self.catalog_entry(repository, checksum, addon, version),
+            "public_catalog_version_not_confirmed",
+        )
+
+    def repository_label(self, repository: str) -> str:
+        repositories = self.rpc(
+            "Addons.GetAddons",
+            type="xbmc.addon.repository",
+            enabled=True,
+            properties=["name"],
+        ).get("addons", [])
+        names = [item["name"] for item in repositories if item["addonid"] == repository]
+        need(
+            len(names) == 1
+            and names[0] != xbmc.getLocalizedString(24095)
+            and sum(item["name"] == names[0] for item in repositories) == 1,
+            "native_repository_label_not_unique",
+        )
+        return names[0]
 
     def install(self, intent):
         self.validate(intent)
@@ -215,13 +272,23 @@ class Native:
         return {"actions": self.actions, "error": error}
 
     def repository_install(self, intent):
-        public = intent.get("repository") == PUBLIC_REPO
-        repository = PUBLIC_REPO if public else REPO
-        self.act("refresh", "UpdateAddonRepos")
-        self.wait(
-            lambda: self.catalog_ready(intent["catalog"], repository),
-            "catalog_not_confirmed",
-            12,
+        external = "repository" in intent
+        bootstrap = intent.get("external_bootstrap", False)
+        repository = intent.get("repository", REPO)
+        if external:
+            self.external_catalog(
+                repository, intent["catalog"], intent["addon"], intent["version"]
+            )
+        else:
+            self.act("refresh", "UpdateAddonRepos")
+            self.wait(
+                lambda: self.catalog_ready(intent["catalog"], repository),
+                "catalog_not_confirmed",
+                12,
+            )
+        exact_source = external or bootstrap
+        repository_label = (
+            self.repository_label(repository) if exact_source else REPO_LABEL
         )
         folder = "addons://" + repository + "/" + intent["category"]
         self.act("repository", f"ActivateWindow(10040,{folder},return)")
@@ -256,7 +323,7 @@ class Native:
         self.wait(lambda: self.window() == 10146, "addon_info_unconfirmed")
         log = PROFILE / "temp/kodi.log"
         offset = log.stat().st_size if log.exists() else 0
-        if intent["replace"] or public:
+        if intent["replace"] or exact_source:
             fields = self.labels("ListItem.Property(Addon.ID)", "Control.GetLabel(14)")
             need(
                 fields["ListItem.Property(Addon.ID)"] == intent["addon"]
@@ -270,15 +337,30 @@ class Native:
                 == "Select version",
                 "unexpected_versions_dialog",
             )
-            self.focused(
-                (6,),
-                "Version " + intent["version"],
-                PUBLIC_LABEL if public else REPO_LABEL,
-            )
+            if exact_source:
+                total = self.labels("Container(6).NumItems")["Container(6).NumItems"]
+                need(
+                    re.fullmatch(r"[1-9]|1[0-9]|20", total),
+                    "native_version_list_bounds",
+                )
+                need(
+                    self.catalog_entry(
+                        repository,
+                        intent["catalog"],
+                        intent["addon"],
+                        intent["version"],
+                    ),
+                    "public_catalog_version_not_confirmed",
+                )
+            self.focused((6,), "Version " + intent["version"], repository_label)
             need(
                 self.window() == 12000
                 and self.labels("Control.GetLabel(1)")["Control.GetLabel(1)"]
-                == "Select version",
+                == "Select version"
+                and (
+                    not exact_source
+                    or self.repository_label(repository) == repository_label
+                ),
                 "versions_context_changed",
             )
             self.input("Select")
@@ -350,9 +432,25 @@ class Native:
         self.wait(finished, "installed_bytes_unconfirmed", 16)
 
     @staticmethod
+    def external_repository_id(value: object) -> bool:
+        return (
+            isinstance(value, str)
+            and bool(ADDON_ID.fullmatch(value))
+            and value.startswith("repository.")
+            and value
+            not in {
+                "repository.",
+                REPO,
+                "repository.xbmc.org",
+                "repository.kodi-lab",
+                "repository.kodi-lab-dev",
+            }
+        )
+
+    @staticmethod
     def validate(intent):
         need(
-            set(intent) - {"repository"}
+            set(intent) - {"repository", "external_bootstrap"}
             == {
                 "addon",
                 "version",
@@ -366,16 +464,28 @@ class Native:
             "invalid_install_intent",
         )
         need(
-            bool(re.fullmatch(r"[a-z][a-z0-9_.-]{1,95}", intent["addon"]))
-            and bool(re.fullmatch(r"[0-9][a-zA-Z0-9.+~-]{0,39}", intent["version"]))
-            and intent.get("repository") in (None, PUBLIC_REPO)
+            ADDON_ID.fullmatch(intent["addon"])
+            and VERSION.fullmatch(intent["version"])
+            and type(intent.get("external_bootstrap", False)) is bool
             and (
-                intent["category"]
-                in ("xbmc.python.script", "xbmc.python.pluginsource", "xbmc.gui.skin")
-                or (
-                    intent["category"] == "xbmc.addon.repository"
-                    and intent["addon"] == PUBLIC_REPO
+                "repository" not in intent
+                or Native.external_repository_id(intent["repository"])
+            )
+            and (
+                (
+                    intent.get("external_bootstrap") is True
+                    and intent["category"] == "xbmc.addon.repository"
+                    and Native.external_repository_id(intent["addon"])
                     and "repository" not in intent
+                )
+                or (
+                    not intent.get("external_bootstrap")
+                    and intent["category"]
+                    in (
+                        "xbmc.python.script",
+                        "xbmc.python.pluginsource",
+                        "xbmc.gui.skin",
+                    )
                 )
             ),
             "invalid_install_candidate",
@@ -423,20 +533,23 @@ class ManagedHandler(bridge.Handler):
                 elif request["operation"] == "managed_v2_public_catalog":
                     value = request["payload"]
                     need(
-                        set(value) == {"checksum"}
-                        and isinstance(value["checksum"], str)
-                        and bool(re.fullmatch("[0-9a-f]{64}", value["checksum"]))
+                        set(value) == {"repository", "checksum", "addon", "version"}
+                        and all(isinstance(item, str) for item in value.values())
+                        and native.external_repository_id(value["repository"])
+                        and ADDON_ID.fullmatch(value["addon"])
+                        and VERSION.fullmatch(value["version"])
+                        and re.fullmatch("[0-9a-f]{64}", value["checksum"])
                         and native.rpc(
                             "Settings.GetSettingValue", setting="general.addonupdates"
                         )["value"]
                         == 2,
                         "invalid_public_catalog_request",
                     )
-                    native.act("refresh", "UpdateAddonRepos")
-                    native.wait(
-                        lambda: native.catalog_ready(value["checksum"], PUBLIC_REPO),
-                        "public_catalog_not_confirmed",
-                        16,
+                    native.external_catalog(
+                        value["repository"],
+                        value["checksum"],
+                        value["addon"],
+                        value["version"],
                     )
                     result = {"state": "verified"}
                 elif request["operation"] == "managed_v2_setting":

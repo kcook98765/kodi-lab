@@ -5,15 +5,24 @@ from __future__ import annotations
 import json
 import math
 import time
+from dataclasses import dataclass
 from importlib.resources import files
 from typing import TYPE_CHECKING
 
 from .protocol import Document, Refusal
 
 if TYPE_CHECKING:
+    from .public_repository import Approval
     from .runtime import Runtime
 
 ISOLATED = "com.docker.network.bridge.gateway_mode_ipv4"
+
+
+@dataclass(frozen=True)
+class Selection:
+    repository: str
+    digest: str
+    deadline: float
 
 
 class PublicNetwork:
@@ -29,11 +38,56 @@ class PublicNetwork:
     def resource(self) -> Document | None:
         return self.runtime.inspect(self.relay)
 
-    def require_unexpired(self) -> float:
-        deadline = float(self.session.read_text())
-        if not math.isfinite(deadline) or deadline <= time.time():
+    def selection(self) -> Selection:
+        from .packages import HEX
+        from .public_repository import repository_id
+
+        try:
+            record = json.loads(self.session.read_bytes())
+        except (ValueError, RecursionError) as error:
+            raise Refusal("public_selection_invalid") from error
+        if not isinstance(record, dict):
+            raise Refusal("legacy_public_selection_stop_required")
+        if (
+            set(record) != {"repository", "digest", "deadline"}
+            or not isinstance(record["repository"], str)
+            or not isinstance(record["digest"], str)
+            or not HEX.fullmatch(record["digest"])
+            or type(record["deadline"]) not in {int, float}
+            or not math.isfinite(record["deadline"])
+        ):
+            raise Refusal("public_selection_invalid")
+        return Selection(
+            repository_id(record["repository"]), record["digest"], record["deadline"]
+        )
+
+    def select(self, approved: Approval) -> None:
+        from .runtime import atomic
+
+        atomic(
+            self.session,
+            json.dumps(
+                {
+                    "repository": approved.repository.id,
+                    "digest": approved.identity(),
+                    "deadline": time.time() + 900,
+                }
+            ).encode(),
+        )
+
+    def require_unexpired(self) -> Selection:
+        selected = self.selection()
+        if selected.deadline <= time.time():
             raise Refusal("public_test_expired")
-        return deadline
+        return selected
+
+    def require_approval(self, selection: Selection) -> Approval:
+        from .public_repository import approval
+
+        approved = approval(self.runtime.root, selection.repository)
+        if approved is None or approved.identity() != selection.digest:
+            raise Refusal("public_approval_mismatch")
+        return approved
 
     def network(self) -> Document | None:
         from .runtime import LABEL, docker
@@ -60,7 +114,8 @@ class PublicNetwork:
     def prepare(self) -> tuple[str, str]:
         from .runtime import LABEL, atomic, docker
 
-        expiration = self.require_unexpired()
+        selection = self.require_unexpired()
+        approved = self.require_approval(selection)
         runtime = self.runtime
         network = self.network()
         if network is None:
@@ -134,7 +189,9 @@ class PublicNetwork:
                 "gateway": addresses["bridge"]["Gateway"],
                 "internal": addresses[self.name]["IPAddress"],
                 "subnet": network["IPAM"]["Config"][0]["Subnet"],
-                "deadline": expiration,
+                "deadline": selection.deadline,
+                "host": approved.host,
+                "address": approved.address,
             }
             atomic(self.policy / "relay.json", json.dumps(data).encode())
         if (

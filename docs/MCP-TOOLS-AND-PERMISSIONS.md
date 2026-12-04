@@ -86,7 +86,7 @@ Use the [managed recording workflow](MANAGED-RECORDING.md) for bounded silent
 Kodi display capture. The issuing Trusted Managed Lab credential controls
 and retrieves its own artifacts through the authenticated MCP endpoint.
 
-### Approved disposable public repository testing
+### Approved disposable external repository testing
 
 The four `managed_public_*` tools are available to trusted managed clients.
 They use the existing managed owner and require a separate operator-approved

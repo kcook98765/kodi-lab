@@ -9,21 +9,19 @@ import time
 from functools import partial
 from pathlib import Path
 
-HOST = "kcook98765.github.io"
 PORT = 3128
-PAGES_ADDRESS = "185.199.108.153"
 CONTROL_PORTS = (8080, 8765)
 POLICY = Path("/policy")
 
 
-def approved_connect(headers: bytes) -> bool:
+def approved_connect(headers: bytes, host: str) -> bool:
     return headers.split(b"\r\n", 1)[0] in {
-        f"CONNECT {HOST}:443 HTTP/1.0".encode(),
-        f"CONNECT {HOST}:443 HTTP/1.1".encode(),
+        f"CONNECT {host}:443 HTTP/1.0".encode(),
+        f"CONNECT {host}:443 HTTP/1.1".encode(),
     }
 
 
-def approved_tls_hello(record: bytes) -> bool:
+def approved_tls_hello(record: bytes, host: str) -> bool:
     """Accept one bounded TLS ClientHello with the exact approved server name."""
     data = memoryview(record)
     offset = 0
@@ -54,7 +52,7 @@ def approved_tls_hello(record: bytes) -> bool:
             size = number(2)
             value = take(size)
             if kind == 0:
-                name = HOST.encode()
+                name = host.encode()
                 expected = (
                     (len(name) + 3).to_bytes(2) + b"\0" + len(name).to_bytes(2) + name
                 )
@@ -112,15 +110,18 @@ async def run() -> None:
     record = json.loads(config.read_text())
     deadline: float = record["deadline"]
     slots = asyncio.Semaphore(12)
-    # Pin one documented GitHub Pages IPv4 address. The runtime and this
-    # relay have no external DNS requirement. Kodi validates the original TLS.
-    print(f"public repository relay ready for {HOST} via {PAGES_ADDRESS}", flush=True)
+    host: str = record["host"]
+    address = ipaddress.IPv4Address(record["address"])
+    if not address.is_global or address.is_multicast or address.is_reserved:
+        raise ValueError("Repository relay requires a public IPv4 address")
+    # The relay connects to the operator's pinned address without DNS.
+    print(f"repository relay ready for {host} via {address}", flush=True)
 
     async def proxy(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
             async with asyncio.timeout(5):
                 headers = await reader.readuntil(b"\r\n\r\n")
-            if not approved_connect(headers):
+            if not approved_connect(headers, host):
                 writer.write(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n")
                 await writer.drain()
                 return
@@ -140,9 +141,9 @@ async def run() -> None:
                     if prefix[0] != 22 or not 40 <= size <= 12288:
                         return
                     hello = await reader.readexactly(size)
-                if approved_tls_hello(hello):
+                if approved_tls_hello(hello, host):
                     await transfer(
-                        reader, writer, PAGES_ADDRESS, 443, 120, initial=prefix + hello
+                        reader, writer, str(address), 443, 120, initial=prefix + hello
                     )
         except (
             OSError,

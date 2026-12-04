@@ -1,95 +1,100 @@
-# Test the published repository on disposable managed Omega
+# Test an external repository on disposable managed Omega
 
-This release-testing workflow is opt-in. Use a separate disposable Linux Lab site with no prepared managed profiles.
-Use a Docker Engine that supports IPv4 isolated gateway mode. The normal managed installer, dependency catalog
-and direct source workflow continue through the internal private feed.
+Kodi Lab works without an external repository. Its internal managed feed
+installs reviewed development packages and dependencies. Kodi's official
+repository remains part of Kodi.
 
-This workflow has a fixed, reviewed repository and endpoint contract in the
-current application. It is for a separately approved release test on
-Omega 21.3. Selection is limited to the reviewed release-test configuration.
-The operator accepts that trusted public content can change after review and
-that Kodi can enable a service before installed-byte verification. Keep only
-local fixtures in the disposable profile.
+The optional reviewed external test uses a separate disposable Linux Lab site
+with no working profiles, Omega 21.3, and Docker IPv4 isolated gateway mode.
+For ordinary manual work in Kodi, use the
+[native package workflow](guide/development-only.md#work-manually-in-web-and-kodi).
 
-## Operator approval
+## Approve the test on the host
 
-Fetch and review the installer ZIP, target ZIP and exact Omega addons.xml on
-the host. Verify published checksums and runner compatibility. Place the
-three files in a dedicated directory and use the site's normal Compose
-command, project and environment file.
-
-Use the reviewed descriptor, catalog and target archive from the specific
-test approval. The filenames below stand for those approved inputs.
-For ordinary manual installation, use
-[the native Kodi package workflow](guide/development-only.md#work-manually-in-web-and-kodi).
+Review a passive repository installer ZIP, the exact target ZIP and the original
+uncompressed Omega catalog. The repository must declare one applicable Omega
+directory, SHA-256 verification for the catalog and ZIPs, and one HTTPS hostname
+for its catalog, checksum, package and artwork URLs. The installer may contain
+repository metadata and passive artwork or documentation. A functional service
+or another executable extension cannot be part of the installer. Review the
+host's routable IPv4 address separately. These examples use placeholders for
+operator-reviewed inputs.
 
 ```sh
 docker compose -f compose.release.yaml --profile lab run --rm -T --no-deps --pull never \
   --user 1000:1000 --volume /path/to/reviewed:/reviewed:ro \
   --entrypoint kodi-lab-public-repository broker approve \
-  /reviewed/approved-repository.zip /reviewed/approved-addon.zip \
-  /reviewed/approved-addons.xml
+  /reviewed/repository.zip /reviewed/target-addon.zip /reviewed/addons.xml \
+  --address "$REVIEWED_IPV4"
 ```
 
-The command checks passive extensions, all descriptor endpoint roles, the
-target manifest in the catalog and the three byte identities. Use the same
-command without the mount and with `inspect` or `revoke` instead of `approve`.
-Stop an active test through Web Managed Kodi before changing or revoking its
-approval. Selection requires no existing working profile in any managed generation. The retained approval is reusable for another clean disposable
-site with the same reviewed inputs.
+Use the site's Compose project and environment file. Repeat approval for each
+repository you want to offer in the selector. Each ID has one reviewed test
+package at a time, and one approval can be active in the disposable site.
+Use `inspect` to list approvals, `inspect REPOSITORY_ID` to verify the exact
+stored bytes, and `revoke REPOSITORY_ID` to withdraw approval. Stop the test
+before changing or revoking approval. The CLI is a host-operator capability.
+A Web administrator or trusted MCP client can select an existing approval.
 
-## Agent workflow
+## Run the test in Web or through MCP
 
-Use an existing trusted managed client and the normal managed lease. This workflow supports Omega 21.3.
+In **Managed Kodi → Omega → Disposable external repository test**, choose and
+select an approved repository. Prepare the profile and Start Kodi. For
+non-system prerequisites, have the operator install the reviewed packages
+through the private feed before the target installation. Use **Install
+repository**, **Verify catalog**, then **Install approved add-on**. Confirm
+service activation only if authorized. Release native viewer control before
+running a reviewed install so Kodi Lab has exclusive input. Use **View** to
+inspect the native result.
 
-1. Acquire ownership. Read `managed_public_repository_status` and use
-   `managed_public_repository_select` with the exact approved repository ID.
-   Selection refuses a pre-existing working profile.
-2. Prepare and Start with the standard tools. Install the baseline and
-   reviewed dependencies through the private feed. Configure fixture data.
-3. From Kodi Home or Add-on browser, call `managed_public_install` with the
-   approved repository add-on ID, version and digest. The exact passive ZIP
-   is staged only in the disposable private feed and installed by Kodi.
-4. Call `managed_public_catalog` to refresh Kodi and observe the approved
-   public catalog checksum. Call `managed_public_install` again with the
-   approved target ID, version and digest, plus explicit service consent
-   when required. The update selects the version in the original public
-   repository. Read back enabled state, version, origin and installed bytes.
-   Required non-system dependencies must already be installed and verified
-   against the operator-approved private catalog in this first workflow.
-5. Inspect the result and run the local fixtures. Stop playback before asking
-   Kodi to quit. Stop and release. Stop removes public egress and the disposable
-   feed container even when native quit is unconfirmed. The public
-   profile is retained for inspection and requires explicit Reset before
-   ordinary Start. Named snapshots are protected from public test save/load.
+For an agent-assisted run, discover the credential-filtered MCP tools using
+`tools/list`. Acquire the managed lease before using the repository tools.
 
-## Network and trust boundary
+1. Read `managed_public_repository_status`. Contract version 2 returns
+   `approvals`, `selected_repository`, and `active`. The compatibility
+   `approval` field is the active approval or the sole eligible idle approval.
+   Choose the repository explicitly and pass its ID to
+   `managed_public_repository_select`, with `approval_digest` when the server
+   advertises it. Discovery and selection carry no new trust.
+2. Prepare and Start Omega. Apply the same private prerequisite rules.
+3. Use `managed_public_install` with the reviewed repository ID, version and
+   digest. Use `managed_public_catalog` to refresh and check Kodi's native
+   catalog. Use `managed_public_install` with the exact add-on ID, version and
+   digest, supplying `allow_services="true"` only with consent. Check native
+   origin, enabled version and byte verification in the response.
 
-The disposable runtime joins an IPv4 Docker internal bridge in isolated
-gateway mode. It has no external route or host gateway. The temporary
-helper accepts CONNECT only for the configured release-test hostname on port
-443 and verifies the same TLS server name. It forwards to a single [published
-GitHub Pages IPv4 address](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site#configuring-an-apex-domain).
-Ordinary Kodi certificate validation, original URLs and native discovery
-stay in effect. The relay accepts only the approved CONNECT and TLS names
-and opens connections to the pinned IPv4 address on port 443. The runtime
-has no external DNS route. The helper's incoming Kodi control
-ports accept only the Docker host gateway on its control interface. The
-native runtime remains protected by the existing RPC and signed Bridge
-auth. Egress has a 15-minute upper bound and no restart policy.
+Kodi Lab uses the Versions dialog for the exact source and version. An
+ambiguous repository label or native version choice causes a refusal. Stop
+playback before Stop. Stop removes the temporary relay and feed. If an
+operation is interrupted, use Recover and inspect the receipt. A stopped
+disposable profile is retained and requires an explicit Reset before an
+ordinary Start. Named snapshots are protected from disposable test save/load.
 
-The approved hostname and pinned IPv4 route are the transport boundary.
-Other project paths under the same Pages hostname are reachable during the
-disposable session. The relay cannot enforce individual encrypted HTTP paths
-or authority headers. Other authority routing depends on the shared Pages
-front end. Operator approval covers the reviewed repository and artifacts.
-Kodi can process changed public content and start an installed service before
-the post-install identity check. Use the private feed when exact archive bytes
-must be controlled before installation.
+## Network boundary
 
-The temporary helper has no restart policy. Normal Stop or operator recovery
-tears down the helper. If Kodi disappears or approval time expires, the helper
-closes access itself. A failed native quit remains visible. Use operator
-Recover for a pending receipt, preserve the stopped disposable profile for
-inspection if needed, then reset or retire the disposable site. Retained
-production working profiles use the ordinary private-network workflow.
+The relay allows CONNECT to the selected hostname on port 443, checks the same
+TLS server name and uses the approved IPv4 address without runtime DNS. Kodi
+still verifies the original HTTPS certificate. The isolated Kodi network has
+no direct route to the host, LAN or internet. The private managed feed remains
+local to the test. The relay has a 15-minute limit, also expires after Kodi
+disappears, and has no restart policy.
+
+Selection authorizes a narrow HTTPS path for the disposable test. The separate
+general network setting for ordinary managed Kodi profiles keeps its existing
+value. HTTPS paths and encrypted authority headers on the approved host are
+outside the relay's visibility. The host operator must trust that endpoint for
+the test window. Kodi verifies the catalog and package against the repository's
+hashes. Kodi Lab checks the reviewed catalog, exact version, original repository
+and installed bytes. The host may change content after review, and Kodi can
+start a service before post-install readback. Use the private feed when
+installation must be sourced from an exact locally reviewed archive.
+
+## Upgrade and legacy approvals
+
+Stop any active external test before upgrading the site. Previously installed
+repositories and add-ons stay in their profiles. Legacy approvals have no
+explicitly bound route and are shown as requiring fresh host approval. Their
+records and artifacts are retained. A legacy selection cannot start a new
+relay. If a legacy test still shows as active, use Stop or Recover. The existing
+disposable-profile Reset rule applies after Stop. Reapprove reviewed inputs
+using the current CLI on a fresh disposable site.

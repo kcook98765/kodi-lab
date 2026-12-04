@@ -132,6 +132,7 @@ OPTIONAL = {
     "managed_recording_status": ("recording",),
     "addon_install": ("allow_services",),
     "managed_public_install": ("allow_services",),
+    "managed_public_repository_select": ("approval_digest",),
     "workspace_open": ("replace",),
     "workspace_deploy": ("baseline", "review"),
 }
