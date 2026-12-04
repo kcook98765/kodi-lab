@@ -6,7 +6,7 @@ and direct source workflow continue through the internal private feed.
 
 This workflow has a fixed, reviewed repository and endpoint contract in the
 current application. It is for a separately approved release test on
-Omega 21.3. It does not provide a general public repository selector.
+Omega 21.3. Selection is limited to the reviewed release-test configuration.
 The operator accepts that trusted public content can change after review and
 that Kodi can enable a service before installed-byte verification. Keep only
 local fixtures in the disposable profile.

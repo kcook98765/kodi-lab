@@ -180,11 +180,15 @@ Keep household sources out of the test profile unless the test requires them.
    authentication. Keep **target_inspect** selected and leave additional
    capabilities off. Choose **Create disabled, unverified production target**.
 3. On that record choose **Check Kodi connection** while disabled. Compare
-   the observed identity to your device, then use **Confirm native identity**,
-   **Confirm production designation** and **Enable read-only** when offered.
-   Open **Connection details** to see the recorded native status and Kodi
-   version. Refreshing the page shows saved checks. The check button probes
-   the disabled registration explicitly.
+   the observed identity to your device. Under **Advanced options**, use
+   **Confirm native identity**, **Confirm production designation** and
+   **Enable read-only** when offered. Reopen **Advanced options** if it
+   closes after a step. Open **Connection details** for the recorded Kodi
+   version and verification time. In its **Advanced options**, check that
+   **Administration** is enabled and **Native verification** is verified.
+   Without a paired Bridge, the overview may still show **Needs attention**
+   or **Inspection access required**. Refreshing shows saved checks.
+   **Check Kodi connection** probes the disabled registration explicitly.
 4. For additional supported observations, follow
    [Production Integration](production-integration.md#connect-in-web-without-a-managed-runtime)
    to install and pair the reviewed Narrow Bridge. Keep remote controls
