@@ -4,6 +4,7 @@ import json
 import runpy
 import sqlite3
 import sys
+from collections.abc import Callable
 from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
@@ -354,7 +355,7 @@ def test_native_catalog_binds_origin_and_requires_fresh_checksum(
         assert not native.catalog_entry(FIRST, digest, TARGET, "2.0.0")
         refused = cls.catalog_rows.__globals__["Refusal"]
 
-        def wait_once(check, error, _seconds):
+        def wait_once(check: Callable[[], bool], error: str, _seconds: int) -> None:
             if not check():
                 raise refused(error)
 

@@ -331,4 +331,4 @@ changed. A later workspace or file change requires a fresh review.
 
 ## External repository release testing
 
-For the optional disposable workflow, see [approved external repository testing](MANAGED-PUBLIC-REPOSITORY.md).
+For the optional disposable workflow, see [approved external repository testing](https://github.com/kcook98765/kodi-lab/blob/main/docs/MANAGED-PUBLIC-REPOSITORY.md).

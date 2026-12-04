@@ -43,6 +43,8 @@ def test_wheel_contains_current_web_migrations_and_cli(built_wheel: Path) -> Non
         names = set(archive.namelist())
         metadata = archive.read("kodi_lab-1.0.0rc2.dist-info/METADATA")
         assert b"Version: 1.0.0rc2" in metadata
+        assert b"-".join((b"kcook", b"lab", b"repo")) not in metadata
+        assert b".".join((b"repository", b"ai", b"kodi")) not in metadata
         assert b"License-Expression: MIT" in metadata
         assert b"License-File: LICENSE" in metadata
         assert (
