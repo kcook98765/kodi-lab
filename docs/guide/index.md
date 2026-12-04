@@ -4,8 +4,14 @@
 
 Test a Kodi add-on or skin in a separate Kodi environment, or check the status
 of a Kodi device you already use. Kodi Lab is open source and runs on your own
-host. Use its Web interface and Kodi directly. You can also connect an optional
-automation client or coding agent.
+host. Use it to evaluate an add-on, reproduce a problem or keep a test
+profile independently of your everyday device.
+
+[Using Kodi Lab Without AI](using-kodi-lab-without-ai.md) covers manual use,
+including five walkthroughs and which tools you need for each task. You can
+also connect an optional automation client or coding agent. The
+[Credential Vault](security-and-privacy.md#the-credential-vault-is-optional)
+is optional in either case.
 
 Kodi Lab is available as source. The first public software Alpha is still
 pending. Check [host and Kodi compatibility](status.md) before installing.

@@ -8,7 +8,12 @@ with an optional automation client or coding agent.
 <a href="docs/guide/index.md"><img src="docs/images/kodi-lab-visuals/brand/v01-project-banner.webp" width="560" alt="Kodi Lab flask and play symbol on an orange and violet banner"></a>
 
 [Read the user manual](https://kcook98765.github.io/kodi-lab/) ·
+[Using Kodi Lab Without AI](docs/guide/using-kodi-lab-without-ai.md) ·
 [How Kodi Lab works](docs/guide/architecture.md)
+
+Manual use needs no AI account, MCP client, Toolkit installation or
+Credential Vault entry. Personal service keys are only needed for features
+that require them. [Security and Privacy](docs/guide/security-and-privacy.md#the-credential-vault-is-optional)
 
 ## Choose a configuration
 

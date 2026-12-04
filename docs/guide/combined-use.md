@@ -1,7 +1,8 @@
 # Combined Use
 
 Use one Kodi Lab site to test an add-on or skin in managed Kodi and check the
-Kodi devices you already use. For example, try a new skin build in managed
+Kodi devices you already use. You can manage both paths manually without an AI
+client or Vault entry. [Manual capabilities and walkthroughs](using-kodi-lab-without-ai.md) For example, try a new skin build in managed
 Kodi while keeping the living room device available for normal viewing.
 
 [![One Lab site connects to a managed test runtime and separately to a Kodi device you already run.](../images/kodi-lab-visuals/architecture/v05-combined-use.webp)](../images/kodi-lab-visuals/architecture/v05-combined-use.svg)
@@ -48,9 +49,10 @@ leaves your living room Kodi running.
 
 Use the test repository to iterate on packages. When you're ready to update
 your everyday device, use that device's own Kodi install and update process.
-If you want Lab to deploy to another test device, enroll it separately as
-[External Development Kodi](../EXTERNAL-DEVELOPMENT-UI.md) and verify its
-capabilities, source and target grants, workspace binding and provenance.
+For another test device, register and verify it separately in Web as
+[External Development Kodi](../EXTERNAL-DEVELOPMENT-UI.md). Lab-mediated
+deployment requires an authorized MCP client, reviewed Bridge capabilities,
+source and target grants, workspace binding and package provenance.
 
 ## Recover without disrupting the other path
 

@@ -24,6 +24,7 @@ APP_SOURCE = "c528051126110ee7a426e7fe76623a3224df3747"
 GUIDES = (
     "index.md",
     "getting-started.md",
+    "using-kodi-lab-without-ai.md",
     "development-only.md",
     "production-integration.md",
     "combined-use.md",
@@ -35,6 +36,10 @@ GUIDES = (
     "visual-identity.md",
 )
 DOCUMENTATION_REFERENCES = {
+    Path("docs/CREDENTIAL-VAULT.md"),
+    Path("docs/KODI-LOGS.md"),
+    Path("docs/MANAGED-RECORDING.md"),
+    Path("docs/MEDIA-REVIEW.md"),
     Path("docs/qualification/alpha-documentation-baseline.md"),
     Path("docs/MANAGED-MCP-WALKTHROUGH.md"),
     Path("docs/site/EDITORIAL-CHECKLIST.md"),
@@ -145,7 +150,8 @@ def stage(source, revision):
         if dst == Path("technical-resources.md"):
             text += f"\nDocumentation source revision for this build is `{revision}`.\n"
         dest.write_text(text)
-    shutil.copyfile(HERE / "guide.css", content / "assets/guide.css")
+    for name in ("guide.css", "guide.js"):
+        shutil.copyfile(HERE / name, content / "assets" / name)
     return config_path
 
 

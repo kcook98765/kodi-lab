@@ -1,4 +1,29 @@
-# Kodi logs over MCP
+# Kodi logs over MCP and on the host
+
+## Read logs without an MCP client
+
+Enable **Settings → System → Logging → Enable debug logging** in native Kodi
+if more detail is needed. Reproduce the problem and note the local time.
+Turn debug logging off again when you finish. On a device you administer,
+find `kodi.log` and `kodi.old.log` using
+[Kodi's platform-specific log locations](https://kodi.wiki/view/Log_file#Location).
+
+On a managed Linux site, use host administrator access to read the intended
+working profile before restarting or restoring it. Identify the actual
+`managed_state` volume for your installed site's Docker Engine and Compose
+project. Within that volume, the Omega runtime root is the volume root.
+Other generations have their own subdirectories (`matrix`, `nexus` and
+`piers`). The runtime's `profile` file identifies the active slot.
+Read `volumes/<slot>/temp/kodi.log` under that runtime root. The previous
+log is `kodi.old.log` in the same directory when present. Treat the profile
+as private and leave broker-owned files as they are.
+
+For Web, broker and repository service logs, use the installation helper's
+[logs command](HOST-INSTALLER.md#start-stop-and-diagnose). Those service logs
+and the native Kodi logs have different contents. Keep logs private and
+review any excerpts before sharing. See
+[Using Kodi Lab Without AI](guide/using-kodi-lab-without-ai.md#2-reproduce-a-problem-and-restore-a-checkpoint).
+
 
 ## Search and count with `log_scan`
 

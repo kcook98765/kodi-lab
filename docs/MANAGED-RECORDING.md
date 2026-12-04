@@ -9,6 +9,9 @@ Toolkit can compose compatible local media independently and can preserve
 receipt provenance for verified Lab exports. See the
 [Toolkit recording guide](https://github.com/kcook98765/kodi-agent-toolkit/blob/main/docs/recording.md).
 
+See [Using Kodi Lab Without AI](guide/using-kodi-lab-without-ai.md#4-test-a-populated-library-and-record-a-demonstration)
+for a demonstration recorded directly in Web.
+
 ## Record and retrieve
 
 Discover the tools with the authorized MCP credential. Prepare and start the intended managed generation before recording. The recording API uses the same managed profile read authority as `managed_gui`.

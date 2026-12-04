@@ -46,9 +46,13 @@ markdown_extensions:
 extra_css:
   - assets/guide.css
 
+extra_javascript:
+  - assets/guide.js
+
 nav:
   - Home: index.md
   - Getting Started: getting-started.md
+  - Using Kodi Lab Without AI: using-kodi-lab-without-ai.md
   - Configuration Guides:
       - Development Only: development-only.md
       - Production Integration: production-integration.md

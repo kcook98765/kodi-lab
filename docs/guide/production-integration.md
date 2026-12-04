@@ -3,7 +3,9 @@
 Connect a Kodi device you already use, such as the Kodi box in your living
 room. Start by checking its identity and status in Lab. The device keeps its
 own Kodi process, settings, files and library. Continue to install add-ons,
-restart Kodi and make backups on the device itself.
+restart Kodi and make backups on the device itself. Basic Web verification
+needs no AI, MCP client or Vault entry. For the native-only path, see
+[Using Kodi Lab Without AI](using-kodi-lab-without-ai.md#5-check-an-everyday-kodi-device-without-installing-a-managed-runtime).
 
 [![Kodi Lab connects to the device's native Kodi interface and its on-device Narrow Bridge.](../images/kodi-lab-visuals/architecture/v04-production-integration.webp)](../images/kodi-lab-visuals/architecture/v04-production-integration.svg)
 
@@ -11,8 +13,8 @@ restart Kodi and make backups on the device itself.
 
 Complete [Getting Started](getting-started.md). You can skip downloading a
 managed runtime. Use a Kodi device you administer and a trusted network.
-The Lab host must reach Kodi's native HTTP JSON-RPC and Bridge ports. To
-install the Bridge from a repository, Kodi must also reach the repository
+The Lab host must reach Kodi's native HTTP JSON-RPC port and, if used, the
+Bridge port. For repository installation, Kodi must also reach the repository
 address shown in Web. Keep remote controls suspended during setup.
 
 Kodi's built-in HTTP interface supplies native status. The **Kodi Lab Narrow
@@ -62,13 +64,13 @@ native read-only verification can also work without Bridge pairing. See
 
 ## Inspection and operation permissions
 
-| What you want to do | What you need |
-| --- | --- |
-| Read native status | A verified native identity, an enabled production registration and inspection authority. An MCP client needs the **Production Inspection** preset, a grant for that specific device and the current `inspect` scope. |
-| Read Bridge-backed information | Current pairing, verified capability and target permissions. Some observations can use the native Kodi connection. |
-| Take a screenshot | Enable **Allow screenshots** on the device record when needed. Inspection scope, the specific target grant, verified Bridge support and any HTTP acknowledgement still apply. |
-| Navigate remotely | Enable **Allow remote navigation** for Up, Down, Left, Right, Back, Home and Info. Inspection authority and support still apply. Suspension overrides navigation. |
-| Control playback or volume | Separate **Production Remote Kodi** authority, the current `request_transient_control` scope and a one-shot approval in Web. A native-control HTTP acknowledgement applies where required. |
+| Task | What you can do in Web | What an authorized client can do |
+| --- | --- | --- |
+| Read native status | Run **Check Kodi connection** on a disabled registration to record native identity. View saved verification and status. | With an enabled, verified target, use **Production Inspection**, an exact target grant and the current `inspect` scope for supported live observations. |
+| Read Bridge-backed information | Pair or reverify the reviewed Bridge and view its recorded trust and status. | Run supported read-only tools with verified capability and target authority. Some observations use native Kodi directly. |
+| Take a screenshot | Set **Allow screenshots** on the device record. | Capture with current inspection authority, the exact target grant, a trusted Bridge, approved and verified screenshot support, and any required HTTP acknowledgement. |
+| Navigate remotely | Set **Allow remote navigation** and manage suspension. | Send Up, Down, Left, Right, Back, Home or Info with current inspection authority and verified support. Suspension overrides navigation. |
+| Control playback or volume | Approve or deny the client’s exact one-shot request. Acknowledge native-control HTTP risk where required. | With **Production Remote Kodi** authority and the current `request_transient_control` scope, request approval and then execute the approved action. |
 
 If you connect an optional MCP client, use its own scoped credential and grant
 access to the specific device. Start with read-only status and stop if the
