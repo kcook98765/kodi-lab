@@ -79,9 +79,10 @@ Source checkouts are retained for diagnosis; failures do not delete state or
 silently reuse an existing installation directory.
 
 Choose a private-LAN IPv4 address on this server, preferably reserved in DHCP.
-Ensure `18100` and `18120` are unused and `10.250.0.0/24` does not overlap your
-LAN, VPN or Docker networks. The installer checks visible Linux routes and
-Docker networks. Windows users must check Windows routes too.
+Ensure the selected Web and repository bindings are unused. The default ports
+are `18100` for Web and `18120` for the repository. For managed runtime use,
+check [Docker bridge capacity](LINUX-V1-INSTALL.md#temporary-runtime-network-capacity).
+Check Windows routes as well when configuring an optional subnet under WSL2.
 
 ```sh
 python3 install.py bootstrap --directory "$HOME/kodi-lab-install"
@@ -106,16 +107,14 @@ Prefer a stable LAN DNS name or DHCP reservation before generating packages.
 See [repository address recovery](REPOSITORY-ADDRESS-RECOVERY.md) before changing
 an existing origin; regenerating with a new address is not a migration.
 
-Use a new destination outside the checkout, with an existing parent. Checkout
-and destination must be on the Linux filesystem, not under `/mnt`. The installer
-refuses an existing managed network rather than attaching a fresh database to
-another lab's runtimes. Do not delete a network to bypass this refusal; inspect
-its ownership and choose an independent installation environment.
+Use a new destination outside the checkout, with an existing parent. Choose
+paths on the Linux filesystem outside `/mnt`. Bootstrap initializes fresh
+site volumes. Keep another site's volumes and networks with its own project.
 
 The installer builds and verifies the binary-free bundle, loads its exact
 application images, configures them by image ID, initializes/verifies the
-repository, initializes the database, prompts for your password, ensures the
-managed network and starts Web, broker and repository with health checks. It
+repository, initializes the database, prompts for your password and starts
+Web, broker and repository with health checks. It
 also verifies that the login page responds and anonymous MCP access returns
 `401 Bearer` on the retained loopback MCP endpoint in every mode. LAN HTTP
 also checks its browser-only listener rejects MCP. Authorized inspection is a

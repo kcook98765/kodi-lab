@@ -67,8 +67,8 @@ downloads, staged images, backups and media. The installer checks for at least
 8 GiB free at the destination. **Prepare profile** and **Start** require
 8.125 GiB available on the managed-state filesystem. There is no established
 minimum RAM figure for all workloads. Check that the Web and repository
-ports are free and that the managed network does not overlap your existing
-routes. [Installer network defaults](../HOST-INSTALLER.md#fresh-ubuntu-installation) ·
+ports are free. If you plan to install managed Kodi, check that Docker has
+free bridge subnets. [Installer network defaults](../HOST-INSTALLER.md#fresh-ubuntu-installation) ·
 [Storage planning](../LINUX-SOURCE-INSTALL.md#prerequisites-and-capacity)
 
 ## Install from a reviewed source revision
