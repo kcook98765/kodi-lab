@@ -437,7 +437,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     install_command = commands.add_parser(
         "install", help="acquire, assemble, validate, and register one generation"
     )
-    from kodi_lab.runtime.recipes import installation_generations
+    from kodi_lab.runtime.recipes import installation_generations, supported_generations
+
+    recovery = commands.add_parser(
+        "restore-selector",
+        help="restore a missing selector from an exact READY installation",
+    )
+    recovery.add_argument("generation", choices=supported_generations())
+    recovery.add_argument("--operation-id", type=UUID, required=True)
+    recovery.add_argument("--image-id", required=True)
 
     install_command.add_argument("generation", choices=installation_generations())
     install_command.add_argument("--operation-id", type=UUID, default=None)
@@ -482,6 +490,23 @@ def main(argv: Sequence[str] | None = None) -> int:
                     recipe.platform,
                     f"recipe={recipe.recipe_id}/r{recipe.recipe_revision}",
                 )
+            return 0
+        if arguments.command == "restore-selector":
+            from kodi_lab.runtime.install import (
+                RecipeInstallationError,
+                restore_reviewed_runtime_selector,
+            )
+
+            try:
+                restore_reviewed_runtime_selector(
+                    arguments.generation,
+                    settings=Settings(_env_file=None),  # type: ignore[call-arg]
+                    operation_id=arguments.operation_id,
+                    image_id=arguments.image_id,
+                )
+            except RecipeInstallationError as error:
+                parser.error(str(error))
+            print(f"{arguments.generation}: verified selector for {arguments.image_id}")
             return 0
         if arguments.command == "install":
             if arguments.experimental_novnc and arguments.display_candidate:

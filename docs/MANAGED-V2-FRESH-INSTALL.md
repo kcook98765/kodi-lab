@@ -255,14 +255,42 @@ selector export. Keep these artifacts and their credentials
 private. See the [Credential Vault and recovery guide](CREDENTIAL-VAULT.md)
 for separate vault backup and credential-bearing profile handling.
 
-If a recovered installation reports **Runtime files missing** even though
-Docker can inspect the pinned runtime image, check the recorded recipe, image
-identity and matching static selector. Preserve the original material for
-diagnosis. Use a separate Engine to rehearse a full recovery of the original
-managed target IDs and profile volume bindings. A compatible snapshot can
-restore a working profile to a distinct target. With Kodi stopped, load the
-verified snapshot and check its profile contents and native startup using the
-original runtime image. Keep the source recovery set until verification passes.
+### Restore a missing runtime selector
+
+After clean application recovery, **Runtime selector missing** means Docker can
+inspect the recorded reviewed image and the site needs its static selector.
+**Runtime image missing** means the exact image is absent from this Docker
+Engine. If the selector or image identity does not match, preserve the state
+and investigate the reported mismatch.
+
+For a standard reviewed Matrix, Nexus or Omega runtime, open **Kodi Runtimes**
+and record the operation ID from **Saved setup and recovery** and the image ID
+from **Technical details**. Keep managed Kodi stopped. On the host, verify the
+target installation and its broker container against the installer receipt.
+Run the following in that installation's running broker, substituting the
+container ID, generation, recorded operation ID and full image ID.
+
+```sh
+docker exec BROKER_CONTAINER_ID kodi-lab-runtime restore-selector omega \
+  --operation-id OPERATION_ID --image-id IMAGE_ID
+```
+
+The command checks the restored installation's eligible READY record and
+validation attestation against the current reviewed recipe. It verifies the
+immutable image on the attached Docker Engine and writes only the absent
+selector. A repeated invocation with the same valid selector succeeds. An
+existing mismatched selector is left in place. Reload **Kodi Runtimes** to
+confirm it shows **Ready**.
+
+For another Engine or host, first restore the verified private application
+backup and matching repository state, including the original attestation
+verification material, and import the original verified runtime image archive.
+Verify the full image ID on the destination Engine. Keep managed volumes and
+compatible profile snapshots as separate recovery inputs. With Kodi stopped,
+load the verified snapshot, check its contents, start Kodi on its original
+runtime image and confirm a graceful Stop. A full recovery of the original
+managed target IDs and profile volume bindings requires a separate rehearsal.
+Keep the source recovery set until verification passes.
 
 An unclean exit remains visible as `exited_unconfirmed`. Use
 [Recover working profile](#recover-a-working-profile-after-an-abnormal-exit)

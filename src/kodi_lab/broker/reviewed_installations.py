@@ -54,6 +54,7 @@ from kodi_lab.runtime.recipes import (
     load_recorded_reviewed_recipe,
 )
 from kodi_lab.storage.engine import create_database_engine, create_session_factory
+from kodi_lab.storage.inventory_snapshot import read_file
 from kodi_lab.storage.models import (
     RuntimeRecipeInstallationRow,
     RuntimeWorkerTerminalOperationRow,
@@ -76,6 +77,15 @@ TERMINAL = {RuntimeRecipeInstallationState.READY, RuntimeRecipeInstallationState
 _LOGGER = logging.getLogger(__name__)
 _RETIREMENT_INTERVAL = 2
 _RETIREMENT_BATCH = 1
+
+
+ImageStatus = Literal[
+    "present",
+    "image_missing",
+    "image_mismatch",
+    "selector_missing",
+    "selector_mismatch",
+]
 
 
 class ReviewedWorkerError(RuntimeError):
@@ -1140,7 +1150,7 @@ class DockerReviewedInstallationWorker:
             return "exited"
         return "mismatch"
 
-    def image_present(self, operation_id: UUID) -> bool:
+    def image_status(self, operation_id: UUID) -> ImageStatus:
         factory = self._session_factory
         if factory is None:
             engine = create_database_engine(Settings().database_url)
@@ -1167,24 +1177,18 @@ class DockerReviewedInstallationWorker:
                         digest,
                     )
                 except ValueError:
-                    return False
-                if digest == load_installation_recipe(row.generation).digest:
-                    try:
-                        selected = (
-                            self._runtime_root / reviewed_image_file(row.generation)
-                        ).read_text()
-                    except FileNotFoundError:
-                        return False
-                    if selected != image_id:
-                        return False
+                    return "image_mismatch"
+                requires_selector = (
+                    digest == load_installation_recipe(row.generation).digest
+                )
             client = self._client()
             try:
                 try:
                     image = client.api.inspect_image(image_id)
                 except NotFound:
-                    return False
+                    return "image_missing"
                 labels = image.get("Config", {}).get("Labels", {})
-                return bool(
+                if not (
                     image.get("Id") == image_id
                     and image.get("Os") == "linux"
                     and image.get("Architecture") == "amd64"
@@ -1194,7 +1198,19 @@ class DockerReviewedInstallationWorker:
                         if row.generation == "piers"
                         else digest
                     )
-                )
+                ):
+                    return "image_mismatch"
+                if requires_selector:
+                    path = self._runtime_root / reviewed_image_file(row.generation)
+                    try:
+                        selected = read_file(path, len(image_id))
+                    except FileNotFoundError:
+                        return "selector_missing"
+                    except (OSError, ValueError):
+                        return "selector_mismatch"
+                    if selected != image_id.encode():
+                        return "selector_mismatch"
+                return "present"
             finally:
                 client.close()
         except DockerException as error:

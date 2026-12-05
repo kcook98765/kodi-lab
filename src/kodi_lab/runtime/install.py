@@ -67,6 +67,7 @@ from kodi_lab.runtime.temporary_networks import (
 )
 from kodi_lab.runtime.validation import ValidationResult, validate_reviewed_image
 from kodi_lab.storage.engine import create_database_engine, create_session_factory
+from kodi_lab.storage.inventory_snapshot import read_file
 from kodi_lab.storage.models import RuntimeRecipeInstallationRow
 from kodi_lab.storage.repositories import (
     RuntimeContainerArtifactRepository,
@@ -308,7 +309,10 @@ def _record_worker_start_failure(
 
 
 def _ready_installation(
-    factory: sessionmaker[Session], reviewed: ReviewedRecipe
+    factory: sessionmaker[Session],
+    reviewed: ReviewedRecipe,
+    *,
+    data_root: Path | None = None,
 ) -> dict[str, str]:
     with factory() as session:
         row = RuntimeRecipeInstallationRepository(session).latest_ready(
@@ -330,7 +334,7 @@ def _ready_installation(
         if (
             revision is None
             or definition is None
-            or not RuntimeRevisionEligibilityPolicy()
+            or not RuntimeRevisionEligibilityPolicy(data_root=data_root)
             .evaluate_for_release(
                 session,
                 required_release=definition.kodi_release,
@@ -648,6 +652,54 @@ def _publish_managed_image(
     )
 
 
+def restore_reviewed_runtime_selector(
+    generation: str, *, settings: Settings, operation_id: UUID, image_id: str
+) -> None:
+    """Restore one missing static selector from verified installed state."""
+    reviewed = load_installation_recipe(generation)
+    if not isinstance(reviewed.recipe.provider, SignedDistroAptProvider):
+        raise RecipeInstallationError("selector recovery requires a standard runtime")
+    if re.fullmatch(r"sha256:[0-9a-f]{64}", image_id) is None:
+        raise RecipeInstallationError("selector recovery requires an exact image ID")
+    with (
+        _maintenance_gate(settings.runtime_root, maintenance=False),
+        _installation_lock(settings.runtime_root),
+    ):
+        prior = _database_call(
+            settings,
+            lambda factory: _ready_installation(
+                factory, reviewed, data_root=settings.data_root
+            ),
+        )
+        if (
+            prior.get("operation_id") != str(operation_id)
+            or prior.get("image_id") != image_id
+        ):
+            raise RecipeInstallationError(
+                "the current eligible installation does not match "
+                "the supplied operation and image"
+            )
+        if not _exact_existing_image(reviewed, image_id):
+            raise RecipeInstallationError(
+                "the exact reviewed image is missing, mismatched or "
+                "unavailable on this Engine"
+            )
+        path = settings.runtime_root / reviewed_image_file(generation)
+        try:
+            current = read_file(path, len(image_id))
+        except FileNotFoundError:
+            _publish_managed_image(settings.runtime_root, reviewed, image_id)
+            return
+        except (OSError, ValueError) as error:
+            raise RecipeInstallationError(
+                "existing runtime selector is unsafe"
+            ) from error
+        if current != image_id.encode():
+            raise RecipeInstallationError(
+                "existing runtime selector names a different image"
+            )
+
+
 def install_reviewed_runtime(
     generation: str,
     *,
@@ -704,7 +756,10 @@ def install_reviewed_runtime(
         import docker
 
         prior = _database_call(
-            settings, lambda factory: _ready_installation(factory, reviewed)
+            settings,
+            lambda factory: _ready_installation(
+                factory, reviewed, data_root=settings.data_root
+            ),
         )
         if (
             prior

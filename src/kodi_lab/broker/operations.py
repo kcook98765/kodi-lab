@@ -29,6 +29,7 @@ from kodi_lab.broker.protocol import (
 )
 from kodi_lab.broker.reviewed_installations import (
     DockerReviewedInstallationWorker,
+    ImageStatus,
     ReviewedWorkerBusy,
     ReviewedWorkerError,
 )
@@ -90,6 +91,7 @@ class ReviewedInstallationWorkerResult(StrictModel):
 class ReviewedInstallationImageResult(StrictModel):
     operation_id: str
     present: bool
+    image_status: ImageStatus | None = None
 
 
 class PingResult(StrictModel):
@@ -342,14 +344,16 @@ def register_reviewed_runtime_operations(
         params: ReviewedInstallationIdParams,
     ) -> ReviewedInstallationImageResult:
         try:
-            present = reviewed_worker.image_present(UUID(params.operation_id))
+            status = reviewed_worker.image_status(UUID(params.operation_id))
         except ReviewedWorkerError as error:
             raise OperationError(
                 "runtime_installation_unavailable",
                 "Reviewed runtime installation is unavailable.",
             ) from error
         return ReviewedInstallationImageResult(
-            operation_id=params.operation_id, present=present
+            operation_id=params.operation_id,
+            present=status == "present",
+            image_status=status,
         )
 
     registry.register(

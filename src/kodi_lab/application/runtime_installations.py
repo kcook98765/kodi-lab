@@ -631,14 +631,52 @@ class RuntimeInstallationService:
                 eligibility_reason=None if reason is None else str(reason),
             )
         try:
-            present = self._broker.reviewed_runtime_image_present(operation_id).present
+            image = self._broker.reviewed_runtime_image_present(operation_id)
         except Exception:
             return self._unavailable(current, "image_check_unavailable")
-        if not present:
+        if not image.present:
+            image_status = getattr(image, "image_status", None)
+            if image_status in {
+                "selector_missing",
+                "selector_mismatch",
+                "image_mismatch",
+            }:
+                phase, message = {
+                    "selector_missing": (
+                        "Runtime selector missing",
+                        "The reviewed image is available. Ask the host administrator "
+                        "to restore its selector using the recorded operation and "
+                        "image ID."
+                        if generation != "piers"
+                        else "The reviewed Preview image is available. Ask the host "
+                        "administrator to review the saved setup before reacquiring.",
+                    ),
+                    "selector_mismatch": (
+                        "Runtime selector does not match",
+                        "Ask the host administrator to review the "
+                        "installation's saved selector.",
+                    ),
+                    "image_mismatch": (
+                        "Runtime image identity does not match",
+                        "Ask the host administrator to verify the reviewed image "
+                        "and recorded setup.",
+                    ),
+                }[image_status]
+                return replace(
+                    current,
+                    status="unavailable",
+                    phase=phase,
+                    action="reacquire"
+                    if generation == "piers" and not development_variant
+                    else "none",
+                    failure_message=message,
+                )
             return replace(
                 current,
                 status="missing",
-                phase="Runtime files missing",
+                phase="Runtime image missing"
+                if image_status == "image_missing"
+                else "Runtime files missing",
                 action="none" if development_variant else "reacquire",
             )
         if not development_variant:

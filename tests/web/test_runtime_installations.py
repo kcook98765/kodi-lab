@@ -28,6 +28,7 @@ class Flow:
         self.operation_id: str | None = None
         self.generation: str | None = None
         self.present = True
+        self.image_status: str | None = None
         self.launches: list[tuple[str, str]] = []
 
     def attach(self, broker: FakeBroker) -> None:
@@ -42,7 +43,7 @@ class Flow:
             state="running", lock_held=False
         )
         dynamic.reviewed_runtime_image_present = lambda _id: SimpleNamespace(
-            present=self.present
+            present=self.present, image_status=self.image_status
         )
 
         def launch(*, generation: str, operation_id: str) -> SimpleNamespace:
@@ -214,8 +215,25 @@ def test_failed_retry_missing_reacquire_and_managed_link(
     assert linked["managed_instance_url"] == "/managed-kodi"
     assert "Open Managed Kodi" in client.get("/runtimes").text
     flow.present = False
+    flow.image_status = "selector_missing"
+    selector = client.get(f"/api/runtime-installations/{ready_id}").json()
+    assert selector["action"] == "none"
+    assert selector["phase"] == "Runtime selector missing"
+    assert "restore its selector" in selector["failure_message"]
+    assert (
+        client.post(
+            "/api/runtime-installations/omega?action=reacquire", headers=headers
+        ).status_code
+        == 409
+    )
+    flow.image_status = "selector_mismatch"
+    mismatch = client.get(f"/api/runtime-installations/{ready_id}").json()
+    assert mismatch["action"] == "none"
+    assert mismatch["phase"] == "Runtime selector does not match"
+    flow.image_status = "image_missing"
     missing = client.get(f"/api/runtime-installations/{ready_id}").json()
     assert missing["status"] == "missing" and missing["action"] == "reacquire"
+    assert missing["phase"] == "Runtime image missing"
     reacquired = client.post(
         "/api/runtime-installations/omega?action=reacquire", headers=headers
     )

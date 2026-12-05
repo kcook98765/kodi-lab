@@ -22,12 +22,14 @@ from kodi_lab.application.runtime_eligibility import (
 )
 from kodi_lab.config import Settings
 from kodi_lab.host_bootstrap import generate_master_key
+from kodi_lab.managed import reviewed_image_file
 from kodi_lab.runtime.assembly import AssemblyResult
 from kodi_lab.runtime.attestation_integrity import (
     AttestationIntegrityError,
     canonical_json,
     installed_package_digest,
 )
+from kodi_lab.runtime.distribution import main as runtime_main
 from kodi_lab.runtime.install import (
     RecipeInstallationError,
     _advance,
@@ -37,6 +39,7 @@ from kodi_lab.runtime.install import (
     _ready_installation,
     install_reviewed_runtime,
     recipe_target_id,
+    restore_reviewed_runtime_selector,
 )
 from kodi_lab.runtime.matrix_candidate import Closure
 from kodi_lab.runtime.recipes import (
@@ -224,6 +227,89 @@ def _ready(
     )
     assert _ready_installation(factory, reviewed)["operation_id"] == str(operation_id)
     return operation_id
+
+
+def test_restore_selector_accepts_only_the_exact_ready_runtime(
+    factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    operation_id = _ready(factory, generation="omega")
+    runtime_root = tmp_path / "run"
+    runtime_root.mkdir(mode=0o700)
+    monkeypatch.setenv("KODI_LAB_RUNTIME_ROOT", str(runtime_root))
+    settings = Settings()
+    selector = runtime_root / reviewed_image_file("omega")
+
+    monkeypatch.setattr(
+        "kodi_lab.runtime.install._database_call",
+        lambda _settings, action: action(factory),
+    )
+    monkeypatch.setattr(
+        "kodi_lab.runtime.install._exact_existing_image", lambda *_: False
+    )
+    with pytest.raises(
+        RecipeInstallationError, match="missing, mismatched or unavailable"
+    ):
+        restore_reviewed_runtime_selector(
+            "omega", settings=settings, operation_id=operation_id, image_id=IMAGE
+        )
+
+    def exact_image(reviewed: object, image_id: str) -> bool:
+        assert reviewed == load_reviewed_recipe("omega")
+        assert image_id == IMAGE
+        return True
+
+    monkeypatch.setattr("kodi_lab.runtime.install._exact_existing_image", exact_image)
+    for operation, image_id in ((uuid4(), IMAGE), (operation_id, "sha256:" + "b" * 64)):
+        with pytest.raises(RecipeInstallationError, match="does not match"):
+            restore_reviewed_runtime_selector(
+                "omega", settings=settings, operation_id=operation, image_id=image_id
+            )
+    assert not selector.exists()
+
+    arguments = [
+        "restore-selector",
+        "omega",
+        "--operation-id",
+        str(operation_id),
+        "--image-id",
+        IMAGE,
+    ]
+    assert runtime_main(arguments) == 0
+    assert selector.read_text() == IMAGE
+    inode = selector.stat().st_ino
+    assert runtime_main(arguments) == 0
+    assert selector.stat().st_ino == inode
+    assert {path.name for path in runtime_root.iterdir()} == {
+        selector.name,
+        "recipe-install.lock",
+        "recipe-install-maintenance.lock",
+    }
+
+    selector.write_text("sha256:" + "b" * 64)
+    with pytest.raises(RecipeInstallationError, match="different image"):
+        restore_reviewed_runtime_selector(
+            "omega", settings=settings, operation_id=operation_id, image_id=IMAGE
+        )
+    assert selector.read_text() == "sha256:" + "b" * 64
+    selector.unlink()
+    selector.symlink_to(tmp_path / "nonexistent")
+    with pytest.raises(RecipeInstallationError, match="unsafe"):
+        restore_reviewed_runtime_selector(
+            "omega", settings=settings, operation_id=operation_id, image_id=IMAGE
+        )
+    assert selector.is_symlink()
+    selector.unlink()
+    with factory.begin() as session:
+        row = RuntimeRecipeInstallationRepository(session).get(operation_id)
+        assert row is not None
+        row.attestation_json = "{}"
+    with pytest.raises(RecipeInstallationError, match="current eligible installation"):
+        restore_reviewed_runtime_selector(
+            "omega", settings=settings, operation_id=operation_id, image_id=IMAGE
+        )
+    assert not selector.exists()
 
 
 def test_valid_matrix_attestation_requires_explicit_legacy_policy(
