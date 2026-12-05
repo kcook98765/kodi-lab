@@ -17,11 +17,12 @@ Migration from the retired pre-alpha architecture is unsupported.
 
 ## Prerequisites
 
-On Ubuntu 24.04 x86_64, install Git, Python 3.12, Bash, `iproute2`, `sha256sum`,
+On Ubuntu 24.04 x86_64, install Git, Python 3.12 with venv support, Bash,
+`iproute2`, coreutils, curl, trusted CA certificates,
 [uv](https://docs.astral.sh/uv/getting-started/installation/) and rootful
 [Docker Engine with Compose](https://docs.docker.com/engine/install/ubuntu/).
 Compose must be **2.24.4 or newer**. Configure Docker access for your ordinary
-user and reopen the terminal if group membership changed. Do not run the
+user and sign out and in again if group membership changed. Do not run the
 installer with `sudo`. Windows users install Docker Desktop with WSL integration
 instead of a second Docker daemon in Ubuntu.
 
@@ -49,6 +50,12 @@ Internet access is required for locked Python dependencies, container images
 and later reviewed Kodi acquisition. Node is needed for development tests, not
 for installation.
 
+## Reviewed source install
+
+For the reproducible Ubuntu route, follow the [fresh-host preparation](guide/getting-started.md#prepare-the-host)
+and [reviewed source install](guide/getting-started.md#install-from-a-reviewed-source-revision).
+Use the same full commit to check out and bootstrap from the reviewed source.
+
 ## Fresh Ubuntu installation
 
 Download [the Python installer](https://raw.githubusercontent.com/kcook98765/kodi-lab/main/scripts/install.py),
@@ -62,17 +69,20 @@ No source checkout or path arguments are required. `bootstrap` defaults to
 `~/kodi-lab-install`, obtains a fresh detached checkout under
 `${XDG_DATA_HOME:-~/.local/share}/kodi-lab/sources`, and runs the existing installer
 from it. By default it resolves `main` once and records the exact source commit.
-For reproducible selection, pass `--revision` with a full lowercase 40-character
-commit ID. Windows' downloaded PowerShell launcher resolves that commit before
+Use this path to evaluate current development. To select a commit explicitly,
+pass `--revision` with a full lowercase 40-character commit ID. To review the
+launcher itself at the same commit, use the checkout route above. Windows'
+downloaded PowerShell launcher resolves that commit before
 retrieving the Python script, so both downloads use the same revision.
 Downloaded scripts require the same host prerequisites as checkout installation.
 Source checkouts are retained for diagnosis; failures do not delete state or
 silently reuse an existing installation directory.
 
 Choose a private-LAN IPv4 address on this server, preferably reserved in DHCP.
-Ensure `18100` and `18120` are unused and `10.250.0.0/24` does not overlap your
-LAN, VPN or Docker networks. The installer checks visible Linux routes and
-Docker networks. Windows users must check Windows routes too.
+Ensure the selected Web and repository bindings are unused. The default ports
+are `18100` for Web and `18120` for the repository. For managed runtime use,
+check [Docker bridge capacity](LINUX-V1-INSTALL.md#temporary-runtime-network-capacity).
+Check Windows routes as well when configuring an optional subnet under WSL2.
 
 ```sh
 python3 install.py bootstrap --directory "$HOME/kodi-lab-install"
@@ -97,16 +107,14 @@ Prefer a stable LAN DNS name or DHCP reservation before generating packages.
 See [repository address recovery](REPOSITORY-ADDRESS-RECOVERY.md) before changing
 an existing origin; regenerating with a new address is not a migration.
 
-Use a new destination outside the checkout, with an existing parent. Checkout
-and destination must be on the Linux filesystem, not under `/mnt`. The installer
-refuses an existing managed network rather than attaching a fresh database to
-another lab's runtimes. Do not delete a network to bypass this refusal; inspect
-its ownership and choose an independent installation environment.
+Use a new destination outside the checkout, with an existing parent. Choose
+paths on the Linux filesystem outside `/mnt`. Bootstrap initializes fresh
+site volumes. Keep another site's volumes and networks with its own project.
 
 The installer builds and verifies the binary-free bundle, loads its exact
 application images, configures them by image ID, initializes/verifies the
-repository, initializes the database, prompts for your password, ensures the
-managed network and starts Web, broker and repository with health checks. It
+repository, initializes the database, prompts for your password and starts
+Web, broker and repository with health checks. It
 also verifies that the login page responds and anonymous MCP access returns
 `401 Bearer` on the retained loopback MCP endpoint in every mode. LAN HTTP
 also checks its browser-only listener rejects MCP. Authorized inspection is a
@@ -176,21 +184,34 @@ The receipt pins the Compose project, Docker engine and bundle identity. Named
 Docker volumes hold durable application/repository state; deleting the checkout
 does not constitute a backup. Keep the receipt and destination together.
 
+Stop managed Kodi in Web and wait for **Stopped** before stopping the site.
+To restart the site, run Stop, Start and Status in order. After a host reboot,
+wait for Docker and the configured repository address, then run Start and
+Status. Verify healthy Web, broker and repository before starting Kodi in Web.
+
 ```sh
-python3 "$HOME/kodi-lab-install/kodi-lab.py" status --directory "$HOME/kodi-lab-install"
-python3 "$HOME/kodi-lab-install/kodi-lab.py" stop --directory "$HOME/kodi-lab-install"
-python3 "$HOME/kodi-lab-install/kodi-lab.py" start --directory "$HOME/kodi-lab-install"
-python3 "$HOME/kodi-lab-install/kodi-lab.py" compose --directory "$HOME/kodi-lab-install" \
+site="$HOME/kodi-lab-install"
+python3 "$site/kodi-lab.py" stop --directory "$site"
+python3 "$site/kodi-lab.py" start --directory "$site"
+python3 "$site/kodi-lab.py" status --directory "$site"
+python3 "$site/kodi-lab.py" compose --directory "$site" \
   -- logs --tail 100 web broker repository
 ```
 
-**Stop** stops application services; stop managed Kodi instances in Web first
-if you need the whole lab quiescent. It does not delete containers, volumes or
+**Stop** stops application services and retains containers, volumes and
 networks. **Start** reuses existing state without initialization, password reset,
 image builds or updates. Ambient `COMPOSE_*` and `KODI_LAB_*` variables cannot
 override the helper's explicit project/configuration. The helper permits the
 service commands `config`, `exec`, `logs`, `ps`, `run`, `stop` and `up`; global
 project/file/profile overrides are refused.
+
+The stock services use Docker restart policy `no` and the installer ships
+no boot service. For unattended operation, qualify a separate host service
+manager configuration around the receipt-bound helper. Test cold boot,
+shutdown and unavailable dependencies before relying on it. If testing
+multiple revisions on one Engine, see [exact image retention](LINUX-V1-UPGRADE-ROLLBACK.md#keep-exact-application-images-before-successor-staging).
+Older installed helpers may lack `retain-images`. Use the reviewed source
+launcher that provides the action.
 
 Use **Managed Kodi**, **External Production Kodi** or **External Development Kodi**
 for the relevant environment, and the existing

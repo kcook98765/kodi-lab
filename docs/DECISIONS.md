@@ -4701,7 +4701,7 @@ approvals atomically with the governing revision transition.
 - Phase 1 markerless state remains adoptable by explicit backed-up upgrade;
   Phase 2/3 single-volume state needs no volume migration. Remote-only state
   remains operable without a broker or snapshots. The full map and recovery
-  procedure are in `MANAGED-STATE-RECOVERY.md`. Public export, retention,
+  procedure are in [managed state recovery](MANAGED-V2-FRESH-INSTALL.md#state-and-recovery). Public export, retention,
   cross-artifact authenticity/atomicity, future Docker runtime reconstruction,
   and Docker Desktop remain deferred.
 

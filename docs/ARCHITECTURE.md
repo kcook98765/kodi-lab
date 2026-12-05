@@ -169,7 +169,7 @@ The broker shares the private state volume to resolve trusted SQLite state and
 write fixed artifacts. Phase 3.5 assigns application rollback to the exact
 Web-owned state set and treats root-owned managed snapshots as separate
 installation-recovery artifacts. Rollback preserves snapshot ownership and a
-clean-volume recovery requires both sets. See `MANAGED-STATE-RECOVERY.md`.
+clean-volume recovery requires both sets. See [managed state recovery](MANAGED-V2-FRESH-INSTALL.md#state-and-recovery).
 
 Phase 2 introduces `kodi_lab.broker` as a separate privileged-infrastructure
 boundary. Unprivileged application code uses a typed client over

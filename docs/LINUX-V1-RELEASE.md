@@ -61,9 +61,10 @@ A changed successor-upgrade path needs its own Windows verification (#365).
 macOS and ARM64 hosts are not qualified. Historical private archive bootstrap
 resources are not release prerequisites.
 
-Fresh managed-v2 sites initialize at `0002_worker_replay`. Compatible older
-managed-v2 sites use the explicit administrator upgrade flow from
-`0001_foundation`. Ordinary Web startup requires the packaged head. The
+Fresh managed-v2 sites initialize at the packaged migration head recorded in
+`BUNDLE.json`. On this revision the head is `0003_target_control`. Compatible
+older managed-v2 sites use the explicit administrator upgrade flow. Ordinary
+Web startup requires the packaged head. The
 pre-alpha migration graph is historical and its databases have no supported
 conversion to the new foundation.
 [Migration policy](https://github.com/kcook98765/kodi-lab/blob/main/migrations/README.md)
@@ -132,11 +133,14 @@ qualify arbitrary Windows directory sharing. Host SELinux/AppArmor labels are
 not changed automatically.
 
 Application backup contains SQLite, keys, recipe installation records,
-revisions, and HMAC evidence. Docker image bytes and broker snapshot artifacts
-are separate. A missing image after restore is unavailable for provisioning.
+revisions, and HMAC evidence. Preserve Docker image bytes, static reviewed
+runtime selectors and managed snapshot artifacts separately. For current
+reviewed recipes, a missing selector or exact image makes the recorded runtime
+unavailable for provisioning after a clean application restore.
 Explicit reacquisition creates a new exact revision; an existing instance is
 reassigned only through the stopped-Web `kodi-lab-lab repin` administrator
-command. Read `MANAGED-STATE-RECOVERY.md` for the snapshot dependency contract.
+command. Read the [managed state recovery guide](MANAGED-V2-FRESH-INSTALL.md#state-and-recovery)
+in the checkout or `MANAGED-STATE-RECOVERY.md` in the unpacked bundle.
 
 Public distribution requires separate owner approval,
 an authenticated channel for the accepted manifest digest, and verification of

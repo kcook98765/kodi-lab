@@ -87,31 +87,42 @@ pack, if used. Loading it replaces that version's current working profile.
 
 ## 1. Try a skin or add-on away from everyday Kodi
 
-1. Sign in to Web. In **Kodi Runtimes**, select **Omega 21.3 → Show version
+1. Sign in to Web. In **Advanced → Kodi Runtimes**, select **Omega 21.3 → Show version
    and next step**. In the Omega card choose **Install**. Review the recipe,
    select **I reviewed this runtime and action**, choose **Approve this setup
    action**, and wait for **Ready**.
-2. In **Managed Kodi**, select Omega, choose **Prepare profile** and **Start**,
-   then **View → Take Control**. Use an add-on or skin from a reviewed,
-   reachable test repository. Check version compatibility and dependencies. Include service code in the
-   review before installing an add-on that starts a service automatically.
-3. In Kodi, choose **Add-ons → package icon → Install from repository**.
+2. In **Managed Kodi**, select Omega and choose **Prepare profile**. If you
+   need to add a repository, save a clean checkpoint while stopped and
+   [configure network access if needed](development-only.md#work-manually-in-web-and-kodi).
+   Choose **Start**, wait for Kodi to be ready, open **View** and choose
+   **Take Control**. Use an add-on or skin from a reviewed, reachable test
+   repository. Review version compatibility, dependencies and any service
+   code that starts automatically.
+3. For a descriptor selected from an HTTP or HTTPS file source, verify
+   [ranged GET and the ZIP checksums](development-only.md#check-a-remote-repository-zip)
+   before choosing **Install from zip file**. Follow the
+   [manual repository steps](development-only.md#work-manually-in-web-and-kodi)
+   for network access and returning the profile to isolation.
+4. In Kodi, choose **Add-ons → package icon → Install from repository**.
    Choose the repository and package. For a skin, use **Settings → Interface →
    Skin** to select it if Kodi has not offered to switch. For an add-on, open
    it from its Kodi category and try a test action.
-4. Choose **Release Control**, then **Stop** in Web. Your test settings stay
-   with that working profile for the next Start. If a separate everyday
-   device is connected, it continues to run independently.
+5. To test an update, choose **Options → Check for updates** and select the
+   intended repository and version under **Versions**.
+6. Choose **Release Control**, close **View**, then choose **Stop** in Web.
+   Your test settings stay with that working profile for the next Start.
+   If you enabled outbound access, follow the
+   [manual cleanup steps](development-only.md#work-manually-in-web-and-kodi).
+   If a separate everyday device is connected, it continues to run independently.
 
-If you need to add a test repository first, use the verified descriptor ZIP
-and follow the [native installation prerequisites](development-only.md#work-manually-in-web-and-kodi).
 Keep household sources out of the test profile unless the test requires them.
 
 ## 2. Reproduce a problem and restore a checkpoint
 
 1. With the intended working profile stopped, open **Managed Kodi →
    Snapshots**, enter a **New snapshot name** such as `before-repro` and
-   choose **Save snapshot**. Start the same runtime.
+   choose **Save snapshot** before installing a repository add-on. Start the
+   same runtime.
 2. Use **View → Take Control** to reproduce the problem. If more logging is
    needed, enable it in native Kodi under **Settings → System → Logging → Enable
    debug logging** and reproduce again. Note the Kodi version, steps and

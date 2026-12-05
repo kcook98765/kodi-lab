@@ -162,7 +162,7 @@ Phase 3.5 keeps snapshot publication at `0:10001`, `0750`/`0440`. The
 application rollback set contains Web-owned durable state and leaves snapshots
 untouched; clean-volume recovery pairs an off-volume application backup with
 the separately copied and checked published snapshot tree. See
-`MANAGED-STATE-RECOVERY.md`. The application backup binds published snapshot
+[managed state recovery](MANAGED-V2-FRESH-INSTALL.md#state-and-recovery). The application backup binds published snapshot
 hashes as external dependencies. Release-grade export, retention, atomic
 cross-artifact capture, and full managed-runtime reconstruction remain release
 work.

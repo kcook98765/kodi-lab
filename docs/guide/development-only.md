@@ -18,33 +18,61 @@ before activating service code.
 
 ## Work manually in Web and Kodi
 
-1. In Web, open **Kodi Runtimes**, select **Omega 21.3**, and choose **Show
+1. In Web, open **Advanced → Kodi Runtimes**, select **Omega 21.3**, and choose **Show
    version and next step**. In the Omega card choose **Install**. Review the
    recipe, select **I reviewed this runtime and action**, then choose
    **Approve this setup action**. Wait for the runtime to show **Ready**.
 2. In **Managed Kodi**, select Omega and choose **Prepare profile** on first
    use. This creates the folder where Kodi keeps its settings, add-ons and
-   library. Choose **Start** and wait for Kodi to be ready.
+   library. For an independent test repository, save a clean snapshot while
+   stopped before installing its descriptor. If the reviewed origin requires
+   outbound access, enable and save **Allow network access** while stopped.
+   This setting applies to the whole Lab site. Choose **Start** and wait for
+   Kodi to be ready.
 3. Open **View**. Start in **View only** while you check that Kodi is on screen.
    Choose **Take Control** to use Kodi in the browser. When done, choose
    **Release Control** and wait for **View only**. The right to send keyboard
    and pointer input is separate from ownership of Start, Stop and profile
    changes.
-4. In Kodi, open **Add-ons**, select the package icon, then choose **Install
+4. If you need to add the repository, [verify the descriptor ZIP](#check-a-remote-repository-zip)
+   and its package hashes. In Kodi, use **System → File manager → Add source**
+   to add the reviewed origin. Under **System → Add-ons**, review the
+   **Unknown sources** prompt and choose **Install from zip file**.
+5. In Kodi, open **Add-ons**, select the package icon, then choose **Install
    from repository**. Select your reviewed test repository and package.
    Open a program or video add-on from its Kodi category, or select your
-   installed skin in Kodi's interface settings. If you need to install a
-   repository descriptor ZIP first, verify the ZIP and review Kodi's
-   **Unknown sources** prompt. Check the
+   installed skin in Kodi's interface settings. Check the
    [native install requirements](../MANAGED-V2-FRESH-INSTALL.md#approve-dependencies-for-native-installs)
    for dependency approval and the supported package types.
-5. To test an update, edit the source locally and put the reviewed new package in
+6. To test an update, edit the source locally and put the reviewed new package in
    your test repository. Use **Options → Check for updates**, then select the
    intended repository and version under **Versions** on the add-on information
    screen. Verify the change in Kodi.
-6. Choose **Stop** in Web when finished. The profile is retained. Use
-   **Release managed ownership** if you're handing it to someone else. Save
-   a snapshot while stopped if you want a checkpoint.
+7. Release control, close **View** and choose **Stop** in Web. To restore a
+   clean test profile, load the earlier snapshot while stopped. If you enabled
+   outbound access for the test, clear it, then Start to apply isolation and
+   Stop when finished. Use **Release managed ownership** if handing the profile
+   to someone else.
+
+### Check a remote repository ZIP
+
+For a descriptor opened from an HTTP or HTTPS file source, Kodi can seek
+within the ZIP. Check a real ranged GET against the exact URL. For a ZIP
+with at least ten bytes, expect HTTP 206, `Content-Range: bytes 0-9/TOTAL`
+and ten response bytes.
+
+```sh
+curl -fsS -D - -o /dev/null --range 0-9 -w '\nDownloaded bytes: %{size_download}\n' \
+  https://repository.example/fixtures/repository.example-1.0.0.zip
+```
+
+Verify the full descriptor and package SHA-256 separately. If the origin
+returns HTTP 200 to this request, correct the server before opening the
+remote ZIP in Kodi. If Kodi has already exited, use
+[Recover working profile](../MANAGED-V2-FRESH-INSTALL.md#recover-a-working-profile-after-an-abnormal-exit).
+This is native Kodi installation from your reviewed source. Lab also offers
+a [broker-owned private feed](../MANAGED-V2-FRESH-INSTALL.md#approve-dependencies-for-native-installs)
+and a separate [disposable public repository test](../MANAGED-PUBLIC-REPOSITORY.md).
 
 ## Try a small change
 
@@ -87,7 +115,9 @@ can use and what you want it to verify.
 ## Profiles, sample media and review
 
 Each Kodi version keeps one working profile. Stop the active runtime before
-switching versions. Save or load snapshots while stopped. Loading one replaces
+switching versions. Save or load snapshots while stopped. Save the checkpoint
+before installing a repository add-on, which the snapshot policy excludes.
+Loading one replaces
 the working profile and requires the compatible runtime and any sample pack
 it references. [Profile storage and recovery](../MANAGED-V2-FRESH-INSTALL.md#state-and-recovery)
 

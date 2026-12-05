@@ -20,26 +20,63 @@ before choosing a test runtime. Start with Omega 21.3 for managed development.
 
 ## Prepare the host
 
-On Ubuntu, install Git, Python 3.12 with venv support, Bash, coreutils,
-`iproute2`, `uv`, rootful Docker Engine and Compose 2.24.4 or newer. Use an
-ordinary account with access to the intended Docker engine. You need Internet
-access for initial dependencies and for downloading a managed runtime. On WSL2,
-keep the checkout and managed state on the Linux filesystem and use the Docker
-Desktop engine. [Installer prerequisites](../HOST-INSTALLER.md#prerequisites) ·
-[Windows setup](../WINDOWS-WSL2-INSTALL.md#install)
+On fresh Ubuntu 24.04 amd64, install the host tools from Ubuntu's package
+repository. Internet access and working certificate validation are required
+for the initial downloads and any later runtime acquisition.
+
+```sh
+sudo apt update
+sudo apt install git python3 python3.12-venv bash coreutils iproute2 curl ca-certificates
+```
+
+Install [Astral uv](https://docs.astral.sh/uv/getting-started/installation/) for
+your regular user. Reopen the shell if needed so `uv` is on your `PATH`.
+Set up [Docker's Ubuntu apt repository](https://docs.docker.com/engine/install/ubuntu/#install-using-the-apt-repository)
+and install rootful Docker Engine and the Compose plugin.
+
+```sh
+sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
+
+Follow [Docker's Linux post-installation steps](https://docs.docker.com/engine/install/linux-postinstall/#manage-docker-as-a-non-root-user)
+for ordinary-user access to the local daemon. Membership in the `docker` group
+grants root-equivalent control of the daemon. If membership changed, sign out
+and back in. Run these checks as the user who will run the installer.
+
+```sh
+git --version
+python3 --version
+venv_check=$(mktemp -d)
+python3 -m venv "$venv_check/venv" && rm -r -- "$venv_check"
+uv --version
+docker context inspect --format '{{.Endpoints.docker.Host}}'
+docker info --format '{{.OSType}}/{{.Architecture}}'
+docker compose version --short
+```
+
+Expect Python 3.12, a successful venv check, `unix:///var/run/docker.sock`,
+a Linux amd64 or x86_64 engine and Compose 2.24.4 or newer. Docker Engine
+29.10.1 and Compose 5.8.1 were used in the reviewed Ubuntu installation.
+Use the [Windows setup](../WINDOWS-WSL2-INSTALL.md#install) for WSL2. It
+uses Docker Desktop and keeps the checkout and managed state on the Linux
+filesystem.
 
 Budget about 20 GiB for an initial runtime, 32 GiB for regular use of one
 runtime, or 48 GiB for four retained runtime images. Set aside extra space for
 downloads, staged images, backups and media. The installer checks for at least
 8 GiB free at the destination. **Prepare profile** and **Start** require
 8.125 GiB available on the managed-state filesystem. There is no established
-minimum RAM figure for all workloads.
+minimum RAM figure for all workloads. Check that the Web and repository
+ports are free. If you plan to install managed Kodi, check that Docker has
+free bridge subnets. [Installer network defaults](../HOST-INSTALLER.md#fresh-ubuntu-installation) ·
 [Storage planning](../LINUX-SOURCE-INSTALL.md#prerequisites-and-capacity)
 
 ## Install from a reviewed source revision
 
-Use a fresh destination with empty application and managed volumes. Inspect
-the checkout and installer before running it.
+Start in an empty parent directory on a Linux filesystem. Choose a fresh,
+writable installation destination outside the checkout with empty application,
+repository and managed state. Inspect the detached checkout and installer
+before running bootstrap. Use the same full commit for checkout and bootstrap.
 
 ```sh
 git clone https://github.com/kcook98765/kodi-lab.git
@@ -50,10 +87,15 @@ python3 scripts/install.py bootstrap --revision c528051126110ee7a426e7fe76623a32
 ```
 
 Check that `git rev-parse HEAD` prints the full commit above. When prompted,
-choose the intended private repository address and enter an administrator
-password. The installer builds and verifies a local bundle and checks the Web,
-broker and repository services. Keep the bundle and the private
-`INSTALLATION.json` receipt so you can identify and recover the installation.
+choose a stable private IPv4 address assigned to the installation host and set
+an administrator password at the hidden prompt. Leave the Web listener on its
+default loopback address. The installer builds and verifies a local bundle and
+checks Web, broker and repository health. Keep the verified bundle, its
+application image archive and the private `INSTALLATION.json` receipt.
+
+The downloaded installer without a revision selects current main. Main can
+produce different bundles even when their package version is the same. Use
+the full commit above to repeat the reviewed install.
 
 - [Ubuntu installer options](../HOST-INSTALLER.md#fresh-ubuntu-installation)
 - [Windows/WSL2 steps and PowerShell commands](../WINDOWS-WSL2-INSTALL.md#install)
@@ -69,26 +111,54 @@ and Bridge add-on. [Build and verification records](status.md#evidence-baseline)
    sign in with the password entered during setup.
 2. Use the installation helper's [status command](../HOST-INSTALLER.md#start-stop-and-diagnose)
    to confirm that **Web**, **broker** and **repository** are healthy.
-3. To run Kodi for add-on or skin testing, follow [Development Only](development-only.md).
+3. To run Kodi for add-on or skin testing, start under **Advanced → Kodi Runtimes**
+   with Omega 21.3 and follow [Development Only](development-only.md).
    To connect a Kodi device you already use, follow [Production Integration](production-integration.md).
    You can do both from one site with [Combined Use](combined-use.md).
 
-Web and MCP listen locally by default. For access from another device, use the
-[trusted LAN or HTTPS setup](../WEB-NETWORKING.md).
+The loopback address points to the computer running the browser. If the
+installation host is headless and you already administer it over SSH, run
+this on your client. Substitute your SSH account and host, keep the SSH
+session open, then open `http://127.0.0.1:18100/login` in the client browser.
+
+```sh
+ssh -o ExitOnForwardFailure=yes -N -L 127.0.0.1:18100:127.0.0.1:18100 operator@lab-host.example
+```
+
+If client port 18100 is busy, change the first port in the forwarding
+argument and the port in the client browser URL. Use the configured Web
+port on the target side if you chose a different installer port. Web and
+MCP listen locally by default. See [optional LAN and HTTPS access](../WEB-NETWORKING.md)
+if you need a different access mode.
 [Security and Privacy](security-and-privacy.md) explains how to protect Web,
 optional client access and the private package feeds.
 
 ## Maintenance and recovery
 
-Use the installation helper to start, stop and diagnose the saved Docker
-engine and Compose project. Stopping the site retains its state. If setup
-fails, keep the destination and the last completed receipt stage, then use
+Stop managed Kodi in Web and wait for **Stopped** before stopping the site.
+The receipt-bound helper stops the saved Compose project and retains its
+containers and volumes. To restart the site, run Stop then Start. After a
+host reboot, wait for Docker and the configured repository address to be
+ready, then run Start and Status. The stock installer has no boot service.
+
+```sh
+site="$HOME/kodi-lab-install"
+python3 "$site/kodi-lab.py" stop --directory "$site"
+python3 "$site/kodi-lab.py" start --directory "$site"
+python3 "$site/kodi-lab.py" status --directory "$site"
+```
+
+Confirm all three services are healthy. Start managed Kodi separately in
+Web when you need it. If setup fails, keep the destination and the last
+completed receipt stage, then use
 [installation troubleshooting](reference.md#troubleshooting-and-reporting).
 
 Before a compatible [site update](../MANAGED-V2-FRESH-INSTALL.md#update-a-managed-v2-site),
 stop workloads and preserve the verified bundle, receipt, application backup,
-runtime images, snapshots and related media. Match the source, bundle and
-state when restoring. Follow the [upgrade and rollback procedure](../LINUX-V1-UPGRADE-ROLLBACK.md).
+runtime images and reviewed selectors, managed state, snapshots and related
+media. Keep private copies outside the source volumes and verify an isolated
+restore. Use the [recovery inventory](../MANAGED-V2-FRESH-INSTALL.md#state-and-recovery)
+and the [upgrade and rollback procedure](../LINUX-V1-UPGRADE-ROLLBACK.md).
 Check the applicable [Windows limits](status.md#tested-hosts) before updating
 a WSL2 site.
 

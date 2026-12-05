@@ -51,10 +51,10 @@ a different beta, release candidate or final. No host Flatpak setup or Kodi
 compilation is needed.
 
 Web defaults to **127.0.0.1:18100**. Choose an unused private-LAN bind, port and
-durable URL for the add-on repository. Check these ports and the managed subnet
-`10.250.0.0/24` against existing services, LAN/VPN routes and Docker networks.
-See the bundle guide's temporary-network-capacity section if an explicitly
-reserved installation subnet pool is needed. Managed Kodi's HTTP port 8080 is
+durable URL for the add-on repository. Check these bindings against existing
+services. Managed targets and reviewed acquisition need free Docker bridge
+subnets. See the [bundle guide](LINUX-V1-INSTALL.md#temporary-runtime-network-capacity)
+to check capacity or reserve an optional nonoverlapping pool. Managed Kodi's HTTP port 8080 is
 internal; it is not published on the host.
 
 ## Clone and stage the application
