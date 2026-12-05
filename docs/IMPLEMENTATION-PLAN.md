@@ -1809,7 +1809,7 @@ single-volume state, and requires both processes stopped for lifecycle work.
 The isolated clean-volume ownership proof precedes curated-image and first
 managed-Kodi work. Release-grade export/retention, full runtime
 reconstruction, and Docker Desktop remain separate gates; see
-`MANAGED-STATE-RECOVERY.md`.
+[managed state recovery](MANAGED-V2-FRESH-INSTALL.md#state-and-recovery).
 
 ## Curated image distribution and catalog bootstrap foundation (historical private path)
 

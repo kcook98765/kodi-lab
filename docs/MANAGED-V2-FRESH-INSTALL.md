@@ -104,6 +104,9 @@ To qualify a repository meant for physical devices, use a separately
 authorized LAN Kodi client or a repository origin on a host already
 reachable from the disposable managed profile. Keep the managed runtime on
 its assigned bridge and use the existing repository publication policy.
+When opening a descriptor through a native HTTP or HTTPS file source,
+[verify byte-range GET on the exact ZIP URL](guide/development-only.md#check-a-remote-repository-zip)
+before opening it in Kodi.
 
 To restore isolation, clear the setting, save, then Stop and Start any
 affected runtime. Each managed bridge is reconciled at the next Start for
@@ -197,12 +200,16 @@ versions' recovery assets privately. Start only the restored active slot.
 
 ## State and recovery
 
-Stop Web and quiesce repository writes before running the packaged
+Stop managed Kodi and wait for **Stopped**, then stop Web and broker and
+quiesce repository writes before running the matching packaged
 `kodi-lab-admin backup` command. The application backup contains SQLite, the
 application key and private external records and workspaces. With the repository
 configured, the backup also contains the matching external development
-publication data. Keep the backup private. To recover, stage that verified
-backup in `backups/ID` on the empty application volume and run
+publication data. Export the completed backup to private storage outside
+the source volume. Preserve numeric ownership and modes, record a checksum
+and keep the verified bundle, application image archive, private receipt
+and matching stable repository configuration. To recover, stage that verified
+backup in `backups/ID` on a separate empty application volume and run
 `kodi-lab-admin recover-clean ID --confirm ID` with the matching repository
 configuration. Use a compatible application version and the backup's
 application key. If the chosen backup contains
@@ -212,7 +219,9 @@ Repeat for each predecessor that contains a transition receipt. Clean recovery
 verifies the chain before restoring state so the selected bundle and a later
 supported rollback can both start. Keep those dependencies with each recovery
 set that references them. Verify the recovered site on the
-separate empty volume before retiring any original volume. SQLite includes terminal installer UUIDs recorded
+separate empty volume before retiring any original volume. Start the recovered
+site and verify service health, administrator login, installed schema and
+the stable repository binding. SQLite includes terminal installer UUIDs recorded
 by the time of backup, so they remain protected from replay on a fresh broker
 socket volume.
 
@@ -236,12 +245,24 @@ guest, whose available space can differ from the Windows host's.
 
 The broker-owned managed volume holds Kodi's working profile, private snapshots,
 workspaces, package approvals and the latest operation. A managed snapshot
-captures the stopped Kodi profile. Save named snapshots for everyday environment
-switching or restoration. To preserve the whole managed lab, stop Kodi and
-quiesce the broker before copying its separate volume. Preserve the matching
-reviewed runtime image separately. Keep these artifacts and their credentials
+captures the stopped Kodi profile. Save a clean snapshot before installing
+a repository add-on. Snapshot policy excludes installed repository add-ons.
+To preserve the managed lab, stop Kodi and quiesce the broker before copying
+its separate managed volumes. Preserve the exact reviewed runtime images and
+the corresponding per-site static `reviewed-<generation>-image` files
+separately. Exclude live sockets, leases and transient worker state from the
+selector export. Keep these artifacts and their credentials
 private. See the [Credential Vault and recovery guide](CREDENTIAL-VAULT.md)
 for separate vault backup and credential-bearing profile handling.
+
+If a recovered installation reports **Runtime files missing** even though
+Docker can inspect the pinned runtime image, check the recorded recipe, image
+identity and matching static selector. Preserve the original material for
+diagnosis. Use a separate Engine to rehearse a full recovery of the original
+managed target IDs and profile volume bindings. A compatible snapshot can
+restore a working profile to a distinct target. With Kodi stopped, load the
+verified snapshot and check its profile contents and native startup using the
+original runtime image. Keep the source recovery set until verification passes.
 
 An unclean exit remains visible as `exited_unconfirmed`. Use
 [Recover working profile](#recover-a-working-profile-after-an-abnormal-exit)

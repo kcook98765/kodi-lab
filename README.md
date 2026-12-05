@@ -30,18 +30,19 @@ packages are still pending. See [reviewed platforms, Kodi versions and limits](d
 
 ## Install from source
 
-Follow [Getting Started](docs/guide/getting-started.md) for prerequisites,
-reviewed installation steps and first login. Ubuntu 24.04 amd64 is the
-reference host. Windows 11 with Ubuntu 24.04 under WSL2 has a more limited
-tested setup. Start with Omega 21.3 for managed development, or skip downloading
-a runtime if you only want to connect an existing device.
+Follow [Getting Started](docs/guide/getting-started.md) for the Ubuntu
+prerequisites, the full Git commit for the reviewed install and first login.
+Use that commit to repeat the reference installation on Ubuntu 24.04 amd64.
+The [downloaded Ubuntu installer](docs/HOST-INSTALLER.md#fresh-ubuntu-installation)
+can also evaluate current development from main. Windows 11 with Ubuntu 24.04
+under WSL2 has a more limited tested setup.
 
 ## First run
 
-In **Managed Kodi**, use **Prepare profile**, **Start** and **View**. To use a
-device you already have, select **External Production Kodi → Connect** and
-follow the device verification steps. The guides above take you through
-either setup.
+For managed development, install Omega 21.3 under **Advanced → Kodi Runtimes**.
+Then open **Managed Kodi** and use **Prepare profile**, **Start** and **View**.
+To use a device you already have, select **External Production Kodi → Connect**
+and follow the device verification steps. This path needs no managed runtime.
 
 <a id="connect-your-ai-agent"></a>
 

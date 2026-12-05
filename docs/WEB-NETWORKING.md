@@ -17,6 +17,11 @@ human control. Kodi acquisition and Bridge pairing remain separate operations.
 it does not point at the Kodi Lab server. The add-on repository's separately
 selected LAN address/port is not the Web login address.
 
+For a headless host you already administer over SSH, use a
+[client-local SSH forward](guide/getting-started.md#first-login-and-next-task)
+to the existing loopback Web listener. This path keeps the default Web
+binding and needs no LAN listener or proxy.
+
 Authentication, session expiration, HttpOnly and SameSite=Strict cookies, CSRF,
 same-origin and Trusted Host validation, login throttling, one-use viewer tickets
 and exclusive human control remain active in every mode. HTTPS mode additionally

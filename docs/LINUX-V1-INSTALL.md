@@ -212,7 +212,8 @@ two prior versions and a seven-day grace period; count and byte caps can be
 lowered through `KODI_LAB_DEVELOPMENT_REPOSITORY_MAX_ARTIFACTS` and
 `KODI_LAB_DEVELOPMENT_REPOSITORY_MAX_BYTES` in `.env` (defaults 128 and 268435456).
 Stop Web before `kodi-lab-admin backup`; Phase 2 backup includes the exact
-development feed bytes and publication records. See `MANAGED-STATE-RECOVERY.md`.
+development feed bytes and publication records. See [managed state recovery](MANAGED-V2-FRESH-INSTALL.md#state-and-recovery)
+or `MANAGED-STATE-RECOVERY.md` in the unpacked bundle.
 
 For repository-mode workspace deployment, install and enable
 `repository.kodi-lab-dev` on an external-development Kodi first. In Kodi,
@@ -435,5 +436,6 @@ installed repository image and compare its `bundle_sha256`, `base_url`,
 `bootstrap_zip_sha256`, `addons_xml_sha256`, `tree_sha256`, and package hashes
 with the preserved installation record. The private application backup does not
 include this separate volume; stable content is reproducible from the exact
-candidate and URL. See `MANAGED-STATE-RECOVERY.md`. The repository service never
+candidate and URL. See [managed state recovery](MANAGED-V2-FRESH-INSTALL.md#state-and-recovery)
+or `MANAGED-STATE-RECOVERY.md` in the unpacked bundle. The repository service never
 receives the private application volume or sockets.

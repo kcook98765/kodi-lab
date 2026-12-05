@@ -67,7 +67,8 @@ promotion artifacts. The backup excludes root-owned managed snapshots,
 screenshots, stages, SQLite sidecars, Docker runtime data, and
 backup/quarantine management. The SQLite backup API folds committed sidecar
 content into a standalone database. Snapshot disaster recovery is a separate
-stopped-state copy and ownership proof. See `MANAGED-STATE-RECOVERY.md` for the
+stopped-state copy and ownership proof. See [managed state recovery](MANAGED-V2-FRESH-INSTALL.md#state-and-recovery)
+or `MANAGED-STATE-RECOVERY.md` in the unpacked bundle for the
 complete ownership map and both recovery sets. Stop both Web and broker before
 a managed-state backup, upgrade, restore, or clean-volume recovery operation.
 
@@ -91,7 +92,15 @@ directory, verification, and atomic rename. A failed backup prevents migration.
 Backups survive application-container replacement but not destruction of the
 named volume; export the private backup directory separately for host disaster
 recovery. A clean-volume application restore uses `recover-clean` after a
-verified backup directory has been copied to `backups/ID` in a fresh volume.
+verified backup directory and its required ancestry have been copied to
+`backups/` in a separate empty application volume, with numeric ownership and
+modes preserved. Use the matching packaged administrator and stable repository
+configuration, then verify service health, login, schema, and repository binding.
+Keep the original verified bundle, private receipt, application image archive,
+exact runtime images, per-site static reviewed runtime selectors and quiescent
+managed profile state with the private recovery set. Exclude live broker
+sockets and transient worker state. Complete original managed target and volume
+identity recovery requires a rehearsal on an independent Engine.
 There is no automatic retention or public export in this phase.
 
 `upgrade` validates current state, creates and verifies its own pre-upgrade

@@ -288,13 +288,13 @@ Suggested subdirectories:
 
 This is an early conceptual layout, not a claim that every directory exists.
 V1 has no durable persistent managed-instance directory; the actual ownership
-and recovery inventory is in `MANAGED-STATE-RECOVERY.md`.
+and recovery inventory is in [managed state recovery](MANAGED-V2-FRESH-INSTALL.md#state-and-recovery).
 
 The Web service UID/GID `10001:10001` owns the private data root and
 application state. The Linux broker publishes managed snapshots as
 `0:10001` with non-Web-writable modes inside that root. Application rollback
 and full installation recovery use separate sets; see
-`MANAGED-STATE-RECOVERY.md`.
+[managed state recovery](MANAGED-V2-FRESH-INSTALL.md#state-and-recovery).
 
 Runtime sockets:
 `/run/kodi-lab`
@@ -622,7 +622,7 @@ Snapshots are the accepted bounded V1 preservation mechanism for disposable
 managed instances. Their validated artifacts live outside the active container
 writable layer. Creation, source-bound restore, explicit deletion, preserved
 Snapshot browsing after confirmed instance deletion, and recovery follow
-`PHASE7-SNAPSHOTS.md` and `MANAGED-STATE-RECOVERY.md`. A preserved Snapshot of
+`PHASE7-SNAPSHOTS.md` and [managed state recovery](MANAGED-V2-FRESH-INSTALL.md#state-and-recovery). A preserved Snapshot of
 a deleted source is archive-only and cannot be restored to another instance.
 
 ## 24. Add-on development

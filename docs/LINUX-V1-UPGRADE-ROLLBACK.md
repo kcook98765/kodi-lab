@@ -39,8 +39,9 @@ procedure only to the exact source/schema for which it was qualified.
 These commands use the source-free `compose.release.yaml` from an unpacked
 bundle. Keep the prior verified application image/archive and the same named
 state volumes. Do not change Kodi runtime images or the managed network during
-an application-only upgrade. Read `MANAGED-STATE-RECOVERY.md` for snapshot
-dependencies and clean-volume recovery.
+an application-only upgrade. Read the [managed state and recovery guide](MANAGED-V2-FRESH-INSTALL.md#state-and-recovery)
+in the checkout or `MANAGED-STATE-RECOVERY.md` in the unpacked bundle for
+snapshot dependencies and clean-volume recovery.
 
 ### Keep exact application images before successor staging
 
@@ -78,6 +79,13 @@ Desktop's disk allocation as well as WSL filesystem space. Retention references
 do not protect against explicit image deletion, `prune -a`, factory reset or a
 lost Docker data disk. Keep an independently retained verified archive; do not
 clean unrelated Docker resources to make room.
+
+Follow the same retention steps for separate test sites sharing one Engine.
+Before another same-version archive load, retain the exact images of each
+completed site and independently preserve each verified bundle. After the load,
+inspect every pinned Web and broker image ID again before relying on the sites
+to start a new container. A healthy running container only confirms its
+existing process is available.
 
 For a bundle managed without a host installation receipt, verify the old bundle
 with its own `linux-v1-bundle verify`, inspect the exact old Web and broker IDs
