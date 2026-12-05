@@ -41,6 +41,11 @@ MAX_FILES = 18000
 DEFAULT_SNAPSHOT_CAPACITY = 32
 MAX_SNAPSHOT_CAPACITY = 64
 SNAPSHOT_ERRORS = {
+    "unsafe_snapshot_source": (
+        "This profile contains content that cannot be saved in a snapshot, "
+        "such as an installed repository add-on. Use a compatible clean "
+        "checkpoint or a clean profile for your next snapshot."
+    ),
     "snapshot_name_exists": "Choose a different snapshot name.",
     "snapshot_quota_exhausted": (
         "Your snapshot scope is full. Review your snapshots and explicitly delete "
@@ -196,14 +201,26 @@ class Snapshots:
         if len(self.list()) >= capacity:
             raise Refusal("snapshot_quota_exhausted")
         self.runtime.capacity()
-        staging = self.root / (".stage-" + uuid4().hex)
-        self.checkpoint("snapshot_staging", snapshot=name, archive=staging.name)
         source = self.runtime.profile()
+        addons = source / "addons"
+        # Refuse protected add-ons before opening an archive or recording a
+        # staging operation. The archive walk still validates every entry.
+        if (
+            addons.is_dir()
+            and not addons.is_symlink()
+            and any(
+                protected(PurePosixPath("addons", entry.name))
+                for entry in addons.iterdir()
+            )
+        ):
+            raise Refusal("unsafe_snapshot_source")
         slot = self.runtime.read_pointer()
         sources = read_sources(self.runtime.root, slot)
         sample = read_reference(self.runtime.root, slot)
         if sample is not None:
             self.require_sample(sample)
+        staging = self.root / (".stage-" + uuid4().hex)
+        self.checkpoint("snapshot_staging", snapshot=name, archive=staging.name)
         total = count = 0
         try:
             with tarfile.open(staging, "x:gz", compresslevel=3) as tar:
