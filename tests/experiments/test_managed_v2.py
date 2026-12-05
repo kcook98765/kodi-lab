@@ -949,6 +949,49 @@ def test_mixed_archive_admission_and_service_consent(
         controller.install(artifact.id, artifact.version, artifact.digest)
 
 
+def test_snapshot_repository_refusal_keeps_the_profile_and_allows_next_action(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "trial"
+    root.mkdir(mode=0o700)
+    controller = Controller(root)
+    runtime = controller.runtime
+    slot = "a" * 32
+    runtime.pointer.write_text(slot)
+    profile = runtime.root / "volumes" / slot
+    (profile / "userdata").mkdir(parents=True)
+    (profile / "userdata/guisettings.xml").write_bytes(b"<settings/>")
+    monkeypatch.setattr(Runtime, "image", property(lambda _: Volumes.image))
+    monkeypatch.setattr(runtime, "capacity", lambda: Volumes.image)
+    monkeypatch.setattr(runtime, "inspect", lambda: None)
+    monkeypatch.setattr(runtime, "require_volume", runtime.profile)
+    controller.perform("snapshot_save", {"name": "Clean"}, actor="admin")
+    clean = controller.snapshots.path("Clean")
+    original = archive_digest(clean)
+    descriptor = profile / "addons/repository.fixture/addon.xml"
+    descriptor.parent.mkdir(parents=True)
+    descriptor.write_bytes(b"<addon/>")
+
+    with pytest.raises(Refusal, match=r"^unsafe_snapshot_source$"):
+        controller.perform("snapshot_save", {"name": "With repository"}, actor="admin")
+
+    receipt = controller.last_operation()
+    assert receipt is not None
+    assert (receipt["event"], receipt["state"], receipt.get("error")) == (
+        "refused",
+        "complete",
+        "unsafe_snapshot_source",
+    )
+    assert "archive" not in receipt
+    assert not list(controller.snapshots.root.glob(".stage-*"))
+    assert not controller.snapshots.path("With repository").exists()
+    assert runtime.read_pointer() == slot
+    assert descriptor.read_bytes() == b"<addon/>"
+    assert archive_digest(clean) == original
+    with pytest.raises(Refusal, match=r"^snapshot_not_found$"):
+        controller.perform("snapshot_load", {"name": "Missing"}, actor="admin")
+
+
 def test_takeover_recovers_interrupted_snapshot_in_original_namespace(
     tmp_path: Path,
 ) -> None:
