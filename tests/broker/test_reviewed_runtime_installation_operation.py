@@ -465,18 +465,29 @@ def test_image_presence_uses_only_ready_operation_and_exact_recipe_identity(
         "Architecture": "amd64",
         "Config": {"Labels": {"io.kodi-lab.recipe-digest": image_digest}},
     }
-    assert not worker.image_present(operation_id)
+    assert worker.image_status(operation_id) == "selector_missing"
     pin = worker._runtime_root / reviewed_image_file(generation)
     pin.write_text("sha256:" + "b" * 64)
-    assert not worker.image_present(operation_id)
+    assert worker.image_status(operation_id) == "selector_mismatch"
     pin.write_text(IMAGE)
-    assert worker.image_present(operation_id)
+    assert worker.image_status(operation_id) == "present"
+    inspect = client.api.inspect_image
+
+    def missing(_image_id: str) -> None:
+        raise NotFound("fixture image missing")
+
+    client.api.inspect_image = missing
+    pin.unlink()
+    assert worker.image_status(operation_id) == "image_missing"
+    client.api.inspect_image = inspect
+    pin.symlink_to(worker._runtime_root / "nonexistent")
+    assert worker.image_status(operation_id) == "selector_mismatch"
     row.recipe_digest = "sha256:" + "b" * 64
-    assert not worker.image_present(operation_id)
+    assert worker.image_status(operation_id) == "image_mismatch"
     row.recipe_digest = digest
     row.state = RuntimeRecipeInstallationState.FAILED
     with pytest.raises(Exception, match="image is unavailable"):
-        worker.image_present(operation_id)
+        worker.image_status(operation_id)
 
 
 DISTRO = "Ubuntu-24.04"
