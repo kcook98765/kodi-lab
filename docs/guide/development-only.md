@@ -57,19 +57,28 @@ before activating service code.
 ### Check a remote repository ZIP
 
 For a descriptor opened from an HTTP or HTTPS file source, Kodi can seek
-within the ZIP. Check a real ranged GET against the exact URL. For a ZIP
-with at least ten bytes, expect HTTP 206, `Content-Range: bytes 0-9/TOTAL`
-and ten response bytes.
+within the ZIP. Before opening a reviewed repository descriptor of at least
+ten bytes, check a real ranged GET against its exact URL:
 
 ```sh
-curl -fsS -D - -o /dev/null --range 0-9 -w '\nDownloaded bytes: %{size_download}\n' \
+curl --disable --fail --silent --show-error --max-time 10 --max-filesize 1024 \
+  --dump-header - --output /dev/null --range 0-9 \
+  --write-out '\nDownloaded bytes: %{size_download}\n' \
   https://repository.example/fixtures/repository.example-1.0.0.zip
 ```
 
-Verify the full descriptor and package SHA-256 separately. If the origin
-returns HTTP 200 to this request, correct the server before opening the
-remote ZIP in Kodi. If Kodi has already exited, use
-[Recover working profile](../MANAGED-V2-FRESH-INSTALL.md#recover-a-working-profile-after-an-abnormal-exit).
+Expect HTTP 206, `Content-Range: bytes 0-9/TOTAL` (with a numeric total
+matching the reviewed ZIP size), and ten downloaded bytes. The probe limits
+transfer time and size if the server ignores the range. A HEAD response advertising
+`Accept-Ranges` is not evidence that the GET returned the requested bytes.
+Check the complete descriptor and package SHA-256 separately.
+
+A 200 response or a mismatched partial response does not qualify the origin.
+Correct the server before opening the ZIP in Kodi. If Kodi has already
+exited, use [Recover working profile](../MANAGED-V2-FRESH-INSTALL.md#recover-a-working-profile-after-an-abnormal-exit).
+This is an origin check, not a native recovery test. See [issue #566](https://github.com/kcook98765/kodi-lab/issues/566)
+for the controlled comparison and remaining native qualification.
+
 This is native Kodi installation from your reviewed source. Lab also offers
 a [broker-owned private feed](../MANAGED-V2-FRESH-INSTALL.md#approve-dependencies-for-native-installs)
 and a separate [disposable public repository test](../MANAGED-PUBLIC-REPOSITORY.md).
