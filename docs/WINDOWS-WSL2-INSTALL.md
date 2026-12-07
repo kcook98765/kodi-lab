@@ -414,6 +414,37 @@ Configure a delay/retry for Docker readiness. Do not use SYSTEM, store the Web
 password in a task, or rerun the installer at sign-in. No startup task is created
 by the project installer.
 
+## Optional native WSL2 media archive
+
+For a host-installer site with WSL archive support, use a dedicated directory
+inside your Ubuntu user's Linux home on the distribution's native writable
+ext4 filesystem. Do not use a Windows drive under `/mnt`, a network share, or
+a separate nested mount. The operator must own the archive root and its
+`recordings`, `screenshots`, and `walkthroughs` subdirectories. Use group
+`10001` on all four directories, mode `0750` on the root and
+`walkthroughs`, mode `0770` on `recordings` and `screenshots`, and no
+additional POSIX ACLs. Do not relax the directory modes to make an export
+readable.
+
+Use the site's `kodi-lab.py archive-configure --directory SITE --archive-path
+ARCHIVE` and then apply the configuration with the normal site start command.
+Manual MP4 and PNG exports are the qualified Windows workflow. Automatic
+publication, including Toolkit walkthrough ZIPs, is not yet qualified on
+Windows. Published Windows archive copies can be read by
+the WSL operator from Ubuntu or through the distribution's Windows Explorer
+share, subject to the private directory permissions. Copies are outside Kodi
+Lab's access controls; the operator manages their access, backups and cleanup.
+
+**On upgrade or rollback:** A successor site does not inherit the old archive
+overlay. Preserve the old site receipt and archive directory. Explicitly
+configure the archive in the successor after staging it, then follow the full
+[verified upgrade and rollback procedure](LINUX-V1-UPGRADE-ROLLBACK.md).
+A rollback uses the retained prior site configuration if that version
+supports the archive; recheck the destination before restarting it. Do not
+copy an overlay between installation directories: each site binds its own
+archive status directory. Disabling the archive removes the site's
+configuration, not existing copies.
+
 ## Troubleshooting and future qualification
 
 - **Docker missing/wrong engine:** start Desktop, select Linux containers, enable
