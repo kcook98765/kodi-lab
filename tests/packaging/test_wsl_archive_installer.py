@@ -44,9 +44,11 @@ def test_wsl_mount_requires_one_writable_distro_root(mutated: str) -> None:
     not hasattr(os, "listxattr"), reason="WSL host policy runs on Linux"
 )
 def test_wsl_receipt_archive_revalidates_mode_and_acl(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    snapshot_data_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    home = tmp_path / "home"
+    # The default pytest temp root can be under /dev/shm, which the
+    # installer correctly rejects. Reuse the private disk scratch fixture.
+    home = snapshot_data_root / "home"
     root = home / "site"
     target = home / "archive"
     root.mkdir(parents=True)
