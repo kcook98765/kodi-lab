@@ -317,3 +317,53 @@ def test_web_auto_export_releases_the_issuing_session_hold(
     assert release.wait(8)
     published = archive.mount / "recordings" / f"recording-{identifier}.mp4"
     assert published.read_bytes() == payload
+
+
+def test_wsl_archive_explicit_readback_does_not_widen_directory(
+    archive_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import os
+    import stat
+
+    archive_root.chmod(0o750)
+    dirs = {category: archive_root / category for category in CATEGORIES}
+    for category, directory in dirs.items():
+        directory.chmod(0o750 if category == "walkthroughs" else 0o770)
+    config = {
+        "host_path": str(archive_root),
+        "root": identity(archive_root.stat()),
+        "directories": {name: identity(p.stat()) for name, p in dirs.items()},
+        "wsl_archive_owner_uid": os.getuid(),
+    }
+    archive = MediaArchive(json.dumps(config), archive_root)
+    original_fstat = os.fstat
+
+    def wsl_fstat(fd: int) -> os.stat_result:
+        info = original_fstat(fd)
+        if stat.S_ISDIR(info.st_mode):
+            fields = list(info)
+            fields[5] = 10001
+            return os.stat_result(fields)
+        return info
+
+    monkeypatch.setattr(os, "fstat", wsl_fstat)
+    data = b"public to the authorized archive directory only"
+    digest = hashlib.sha256(data).hexdigest()
+    before = os.umask(0o077)
+    try:
+        with archive.stage("recordings", "d" * 32, len(data), digest) as staged:
+            staged.write(data)
+            assert stat.S_IMODE(os.fstat(staged.stream.fileno()).st_mode) == 0o600
+            final = dirs["recordings"] / staged.publish(lambda: True)
+        assert (
+            final.read_bytes() == data and stat.S_IMODE(final.stat().st_mode) == 0o644
+        )
+    finally:
+        os.umask(before)
+    assert stat.S_IMODE(archive_root.stat().st_mode) == 0o750
+    archive_root.chmod(0o755)
+    with pytest.raises(ArchiveError, match="archive_unavailable"):
+        archive.publish_stream(
+            "recordings", "e" * 32, len(data), digest, io.BytesIO(data), lambda: True
+        )
+    assert sorted(dirs["recordings"].iterdir()) == [final]
