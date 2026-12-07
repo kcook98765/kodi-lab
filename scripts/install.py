@@ -94,6 +94,7 @@ MIN_FREE_BYTES = 8 * 1024**3
 SOURCE_REPOSITORY = "https://github.com/kcook98765/kodi-lab.git"
 ARCHIVE_OVERLAY = "compose.media-archive.json"
 ARCHIVE_CATEGORIES = ("recordings", "screenshots", "walkthroughs")
+WSL_ARCHIVE_WEB_GID = 10001
 ARCHIVE_STATUS = "archive-status"
 COMPOSE_COMMANDS = {"config", "exec", "logs", "ps", "run", "stop", "up"}
 GIT_DIRECTORY_OVERRIDES = {
@@ -208,7 +209,7 @@ def compose(root: Path, data: dict[str, Any]) -> list[str]:
         command += ["-f", str(root / "compose.windows.yaml")]
     if data.get("web_access_mode") == "lan-http":
         command += ["-f", str(root / "bundle/compose.lan-http.yaml")]
-    if (archive := archive_overlay(root)) is not None:
+    if (archive := archive_overlay(root, data["host"])) is not None:
         command += ["-f", str(archive)]
     return [*command, "--profile", "lab"]
 
@@ -1413,7 +1414,58 @@ def configure_successor(args: argparse.Namespace) -> None:
     )
 
 
-def archive_overlay(root: Path) -> Path | None:
+def wsl_archive_mount(paths: list[Path], mountinfo: str) -> None:
+    """Require paths on the distro root ext4, not a translated or nested mount."""
+    entries: list[tuple[Path, str, str, str, str]] = []
+    for line in mountinfo.splitlines():
+        left, separator, right = line.partition(" - ")
+        fields, filesystem = left.split(), right.split()
+        if not separator or len(fields) < 6 or len(filesystem) < 3:
+            raise ValueError("cannot verify the WSL archive filesystem")
+        mountpoint = Path(
+            re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), fields[4])
+        )
+        entries.append((mountpoint, fields[2], fields[3], filesystem[0], fields[5]))
+    root = [entry for entry in entries if entry[0] == Path("/")]
+    if (
+        len(root) != 1
+        or root[0][2:4] != ("/", "ext4")
+        or "rw" not in root[0][4].split(",")
+    ):
+        raise ValueError("the WSL distribution root must be writable native ext4")
+    for path in paths:
+        if any(
+            where != Path("/") and path.is_relative_to(where) for where, *_ in entries
+        ):
+            raise ValueError(
+                "archive must remain on native WSL ext4, not a nested mount"
+            )
+
+
+def validate_wsl_archive(root: Path, path: Path) -> None:
+    if path == Path.home() or not path.is_relative_to(Path.home()):
+        raise ValueError(
+            "choose a dedicated archive directory inside the WSL user's Linux home"
+        )
+    directories = [path, *(path / name for name in ARCHIVE_CATEGORIES)]
+    wsl_archive_mount([root, *directories], Path("/proc/self/mountinfo").read_text())
+    for directory, mode in zip(directories, (0o750, 0o770, 0o770, 0o750), strict=True):
+        info = directory.lstat()
+        if (
+            not stat.S_ISDIR(info.st_mode)
+            or info.st_uid != os.getuid()
+            or info.st_gid != WSL_ARCHIVE_WEB_GID
+            or stat.S_IMODE(info.st_mode) != mode
+            or {"system.posix_acl_access", "system.posix_acl_default"}
+            & set(os.listxattr(directory, follow_symlinks=False))
+        ):
+            raise ValueError(
+                "WSL archive directories require operator ownership, Web group "
+                "10001, private modes, and no additional POSIX ACLs"
+            )
+
+
+def archive_overlay(root: Path, host: str = "ubuntu") -> Path | None:
     configured = root / ARCHIVE_OVERLAY
     if not configured.exists() and not configured.is_symlink():
         return None
@@ -1427,6 +1479,10 @@ def archive_overlay(root: Path) -> Path | None:
         path = Path(settings["host_path"])
         if path.resolve(strict=True) != path:
             raise ValueError("archive path changed")
+        if host == "windows-wsl2":
+            validate_wsl_archive(root, path)
+            if settings.get("wsl_archive_owner_uid") != os.getuid():
+                raise ValueError("WSL archive owner readback policy changed")
         paths = [path, *(path / category for category in ARCHIVE_CATEGORIES)]
         expected = [
             settings["root"],
@@ -1600,8 +1656,10 @@ def configure_archive(
         overlay.unlink(missing_ok=True)
         print("Archive disabled in site configuration.")
         return
-    if host != "ubuntu":
-        raise ValueError("archive configuration requires the Ubuntu host installation")
+    if host not in {"ubuntu", "windows-wsl2"} or (
+        host == "windows-wsl2" and bundle is not None
+    ):
+        raise ValueError("archive configuration requires a supported host installation")
     if not args.archive_path:
         raise ValueError("archive-configure requires --archive-path")
     path = Path(args.archive_path)
@@ -1612,13 +1670,18 @@ def configure_archive(
         or any(char in str(path) for char in ("$", "\n", "\r", "\0"))
     ):
         raise ValueError("choose a physical, dedicated Linux archive directory")
-    docker_root = Path(
-        subprocess.check_output(
-            ["docker", "info", "--format", "{{.DockerRootDir}}"],
-            text=True,
-            env=environment(),
-        ).strip()
-    ).resolve(strict=True)
+    # Docker Desktop reports a daemon-namespace path, not a path inside
+    # the user's WSL distribution. The installer receipt verifies the
+    # Desktop engine; native WSL archive storage is validated separately.
+    docker_root = Path("/var/lib/docker")
+    if host == "ubuntu":
+        docker_root = Path(
+            subprocess.check_output(
+                ["docker", "info", "--format", "{{.DockerRootDir}}"],
+                text=True,
+                env=environment(),
+            ).strip()
+        ).resolve(strict=True)
     protected = (
         root,
         docker_root,
@@ -1642,6 +1705,8 @@ def configure_archive(
             raise ValueError("pre-provision physical archive directories")
         return info.st_dev, info.st_ino
 
+    if host == "windows-wsl2":
+        validate_wsl_archive(root, path)
     identity = binding(path)
     directories = {
         category: binding(path / category) for category in ARCHIVE_CATEGORIES
@@ -1659,6 +1724,8 @@ def configure_archive(
         "directories": directories,
         "automatic": args.archive_auto or [],
     }
+    if host == "windows-wsl2":
+        settings["wsl_archive_owner_uid"] = os.getuid()
     render = {
         "services": {
             "web": {
