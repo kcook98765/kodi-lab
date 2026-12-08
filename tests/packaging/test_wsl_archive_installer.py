@@ -6,6 +6,7 @@ import subprocess
 from argparse import Namespace
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Never
 
 import pytest
 
@@ -43,9 +44,11 @@ def test_wsl_mount_requires_one_writable_distro_root(mutated: str) -> None:
     not hasattr(os, "listxattr"), reason="WSL host policy runs on Linux"
 )
 def test_wsl_receipt_archive_revalidates_mode_and_acl(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    snapshot_data_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    home = tmp_path / "home"
+    # The default pytest temp root can be under /dev/shm, which the
+    # installer correctly rejects. Reuse the private disk scratch fixture.
+    home = snapshot_data_root / "home"
     root = home / "site"
     target = home / "archive"
     root.mkdir(parents=True)
@@ -66,8 +69,8 @@ def test_wsl_receipt_archive_revalidates_mode_and_acl(
     )
     original_stat = Path.lstat
 
-    def stat_in_wsl(path, **kw):
-        st = original_stat(path, **kw)
+    def stat_in_wsl(path: Path) -> os.stat_result | SimpleNamespace:
+        st = original_stat(path)
         if path not in paths:
             return st
         return SimpleNamespace(
@@ -79,7 +82,7 @@ def test_wsl_receipt_archive_revalidates_mode_and_acl(
 
     monkeypatch.setattr(Path, "lstat", stat_in_wsl)
 
-    def unexpected_docker(*args, **kwargs):
+    def unexpected_docker(*args: object, **kwargs: object) -> Never:
         raise AssertionError(
             "WSL archive path must not inspect daemon storage from WSL"
         )

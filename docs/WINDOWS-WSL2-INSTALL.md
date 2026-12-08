@@ -7,6 +7,13 @@ Native Windows server execution, macOS and ARM64 are outside that scope.
 
 ## Qualified managed-v2 scope
 
+This page records the scope of specific Windows/WSL2 source evaluations.
+Earlier native Matrix and managed recording results are tracked in
+[#435](https://github.com/kcook98765/kodi-lab/issues/435) and
+[#472](https://github.com/kcook98765/kodi-lab/issues/472). The Stage 10 scope
+below is historical; it does not replace those later results or qualify the
+entire Windows/WSL2 workflow for the first Alpha.
+
 Stage 10 qualified the normal PowerShell fresh bootstrap on Windows 11 with
 Ubuntu 24.04 WSL2 and Docker Desktop. Omega 21.3 passed native install, update,
 same-version replacement, direct deployment, snapshot and restart persistence,

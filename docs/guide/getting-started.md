@@ -71,6 +71,19 @@ ports are free. If you plan to install managed Kodi, check that Docker has
 free bridge subnets. [Installer network defaults](../HOST-INSTALLER.md#fresh-ubuntu-installation) ·
 [Storage planning](../LINUX-SOURCE-INSTALL.md#prerequisites-and-capacity)
 
+## Choose an installation path
+
+The planned first Alpha will offer a versioned installer with a SHA-256
+checksum. When the release is published, download both files, verify the
+installer, and use the release's command pinned to that exact source revision.
+No installer download for the public Alpha is available yet.
+
+You can inspect and install from a checkout using the steps below. For
+explicit build and configuration steps, see the
+[manual Linux source build](../LINUX-SOURCE-INSTALL.md#clone-and-stage-the-application).
+All routes lead to the same Web setup, with manual development or optional
+OpenCode.
+
 ## Install from a reviewed source revision
 
 Start in an empty parent directory on a Linux filesystem. Choose a fresh,
