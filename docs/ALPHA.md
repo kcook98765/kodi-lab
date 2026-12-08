@@ -1,6 +1,6 @@
 # Kodi Lab development first run
 
-Kodi Lab is available from source. The planned public Alpha remains a draft.
+[Kodi Lab v1.0.0rc2](https://github.com/kcook98765/kodi-lab/releases/tag/v1.0.0rc2) is the first public Alpha.
 See the [current qualification and approval tracker](https://github.com/kcook98765/kodi-lab/issues/552)
 and the [historical stabilization record](https://github.com/kcook98765/kodi-lab/issues/499).
 

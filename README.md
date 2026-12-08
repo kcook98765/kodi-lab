@@ -7,6 +7,7 @@ with an optional automation client or coding agent.
 
 <a href="docs/guide/index.md"><img src="docs/images/kodi-lab-visuals/brand/v01-project-banner.webp" width="560" alt="Kodi Lab flask and play symbol on an orange and violet banner"></a>
 
+[Download the Alpha](https://github.com/kcook98765/kodi-lab/releases/tag/v1.0.0rc2) ·
 [Read the user manual](https://kcook98765.github.io/kodi-lab/) ·
 [Using Kodi Lab Without AI](docs/guide/using-kodi-lab-without-ai.md) ·
 [How Kodi Lab works](docs/guide/architecture.md)
@@ -25,17 +26,18 @@ that require them. [Security and Privacy](docs/guide/security-and-privacy.md#the
 
 ## Release status
 
-Kodi Lab is available as source. The first public Alpha and its downloadable
-packages are still pending. See [reviewed platforms, Kodi versions and limits](docs/guide/status.md).
+[Kodi Lab v1.0.0rc2](https://github.com/kcook98765/kodi-lab/releases/tag/v1.0.0rc2) is the first public Alpha, not a stable release.
+Ubuntu 24.04 amd64 and managed Kodi Omega 21.3 are the reference setup.
+See [reviewed platforms, Kodi versions and limits](docs/guide/status.md).
 
 ## Install from source
 
-Follow [Getting Started](docs/guide/getting-started.md) for the Ubuntu
-prerequisites, the full Git commit for the reviewed install and first login.
-Use that commit to repeat the reference installation on Ubuntu 24.04 amd64.
-The [downloaded Ubuntu installer](docs/HOST-INSTALLER.md#fresh-ubuntu-installation)
-can also evaluate current development from main. Windows 11 with Ubuntu 24.04
-under WSL2 has a more limited tested setup.
+Start with the [Alpha installer](https://github.com/kcook98765/kodi-lab/releases/download/v1.0.0rc2/install.py) and its
+[SHA-256 checksum](https://github.com/kcook98765/kodi-lab/releases/download/v1.0.0rc2/SHA256SUMS). Follow
+[Getting Started](docs/guide/getting-started.md) for prerequisites,
+the release-pinned command and first login. Prefer a checkout? The guide also
+covers [installing from the same source revision](docs/guide/getting-started.md#install-from-a-reviewed-source-revision).
+Windows 11 with Ubuntu 24.04 under WSL2 has a more limited tested setup.
 
 ## First run
 
