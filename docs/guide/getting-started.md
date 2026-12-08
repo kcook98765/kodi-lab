@@ -73,10 +73,20 @@ free bridge subnets. [Installer network defaults](../HOST-INSTALLER.md#fresh-ubu
 
 ## Choose an installation path
 
-The planned first Alpha will offer a versioned installer with a SHA-256
-checksum. When the release is published, download both files, verify the
-installer, and use the release's command pinned to that exact source revision.
-No installer download for the public Alpha is available yet.
+For [Kodi Lab v1.0.0rc2 Alpha](https://github.com/kcook98765/kodi-lab/releases/tag/v1.0.0rc2), download
+[install.py](https://github.com/kcook98765/kodi-lab/releases/download/v1.0.0rc2/install.py) and
+[SHA256SUMS](https://github.com/kcook98765/kodi-lab/releases/download/v1.0.0rc2/SHA256SUMS) into the same directory.
+After preparing the host above, inspect the script and run this as your
+ordinary user:
+
+```sh
+sha256sum -c SHA256SUMS &&
+  python3 install.py bootstrap --revision 36f7706e498b8eaa772db7c798f23caf1ef69a3e
+```
+
+The installer fetches the exact release source, builds the application bundle
+locally, and prompts you to set an administrator password. No prebuilt image
+download is required.
 
 You can inspect and install from a checkout using the steps below. For
 explicit build and configuration steps, see the
@@ -94,9 +104,9 @@ before running bootstrap. Use the same full commit for checkout and bootstrap.
 ```sh
 git clone https://github.com/kcook98765/kodi-lab.git
 cd kodi-lab
-git checkout --detach c528051126110ee7a426e7fe76623a3224df3747
+git checkout --detach 36f7706e498b8eaa772db7c798f23caf1ef69a3e
 git rev-parse HEAD
-python3 scripts/install.py bootstrap --revision c528051126110ee7a426e7fe76623a3224df3747
+python3 scripts/install.py bootstrap --revision 36f7706e498b8eaa772db7c798f23caf1ef69a3e
 ```
 
 Check that `git rev-parse HEAD` prints the full commit above. When prompted,

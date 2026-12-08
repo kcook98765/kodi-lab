@@ -2,9 +2,9 @@
 
 # Release Status and Compatibility
 
-Kodi Lab is available as source. The first public Alpha, including its
-downloadable software packages, has yet to be released. The documentation
-covers reviewed prerelease behavior. Kodi Lab is an independent project.
+[Kodi Lab v1.0.0rc2](https://github.com/kcook98765/kodi-lab/releases/tag/v1.0.0rc2) is the first public Alpha.
+It is a prerelease, with Ubuntu 24.04 amd64 and managed Kodi Omega 21.3 as the
+reference setup. Kodi Lab is an independent project.
 Kodi is a trademark of the XBMC Foundation.
 
 ## Tested hosts
@@ -41,7 +41,9 @@ For a verified bundle from your operator, see
 
 <a id="evidence-baseline"></a>
 
-The Ubuntu source instructions use commit
+The Alpha installer and manual checkout instructions both use commit
+[`36f7706e498b8eaa772db7c798f23caf1ef69a3e`](https://github.com/kcook98765/kodi-lab/tree/36f7706e498b8eaa772db7c798f23caf1ef69a3e).
+The earlier source-evaluation baseline was
 [`c528051126110ee7a426e7fe76623a3224df3747`](https://github.com/kcook98765/kodi-lab/tree/c528051126110ee7a426e7fe76623a3224df3747).
 If you need support, use the source commit and private `INSTALLATION.json`
 receipt to identify your build. More than one development build uses the
@@ -53,7 +55,7 @@ Narrow Bridge 1.1.35.
 
 Kodi Lab is the project name; no XBMC Foundation endorsement or permission is
 claimed. The exact release scope, source and notices review, and publication
-approval are tracked separately. The proposed public installer builds images
-locally; prebuilt application and runtime images are not proposed downloads.
+approval are tracked separately. The public installer builds images
+locally; prebuilt application and runtime images are not release downloads.
 [Release qualification tracker](https://github.com/kcook98765/kodi-lab/issues/552) ·
 [Detailed test coverage and build identities](../qualification/alpha-documentation-baseline.md)

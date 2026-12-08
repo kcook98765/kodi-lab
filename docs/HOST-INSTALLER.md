@@ -1,8 +1,9 @@
 # Install Kodi Lab with one entry point
 
 Install from a reviewed source revision using the downloaded bootstrap or a clean
-Git checkout. The public Alpha release remains a draft. See
-[release readiness](https://github.com/kcook98765/kodi-lab/issues/499).
+Git checkout. To install [Kodi Lab v1.0.0rc2 Alpha](https://github.com/kcook98765/kodi-lab/releases/tag/v1.0.0rc2),
+use the [release-pinned installer instructions](guide/getting-started.md#choose-an-installation-path).
+The unpinned development installer below follows current main.
 
 The installer builds and verifies the application bundle and runs the same
 initialization commands as the manual installation. It does not install Docker,

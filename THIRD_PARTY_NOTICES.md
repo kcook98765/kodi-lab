@@ -79,7 +79,7 @@ The Foundation's [trademark policy](https://kodi.wiki/view/Official:Trademark_Po
 specifically restricts third-party addon/repository wordmarks and software that
 reconfigures Kodi installations. No permission for the **Kodi Lab** application or Bridge branding is recorded
 in this repository. The project owner chose to retain the Kodi Lab name for the
-planned Alpha. That project decision is not Foundation clearance or
+first public Alpha. That project decision is not Foundation clearance or
 endorsement. Naming, licensing, exact release scope and publication approval
 are tracked separately in the
 [release qualification record](https://github.com/kcook98765/kodi-lab/issues/552).
