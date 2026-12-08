@@ -1,10 +1,13 @@
 # Kodi Lab development first run
 
 Kodi Lab is available from source. The planned public Alpha remains a draft.
-See the [release readiness record](https://github.com/kcook98765/kodi-lab/issues/499).
+See the [current qualification and approval tracker](https://github.com/kcook98765/kodi-lab/issues/552)
+and the [historical stabilization record](https://github.com/kcook98765/kodi-lab/issues/499).
 
 This guide is for developers evaluating add-ons, services, plug-ins and skins
-in managed Kodi. Start with a single Linux amd64 site and Kodi Omega 21.3.
+in managed Kodi. Start with Ubuntu 24.04 amd64 and reviewed Kodi Omega 21.3.
+Use the Web interface for manual development or connect OpenCode for
+AI-assisted development. AI is optional; both paths use the same installation.
 Keep source in your project repository and use controlled media and add-ons
 you trust. Managed Kodi isolation is designed for development.
 
@@ -81,9 +84,15 @@ and **Start**. To watch a running agent session, use passive **View**. Use
 - Piers 22.0 RC2 is a development preview. Live viewing and navigation are
   available. The reviewed image's native screenshot path can return no pixels.
   Use private viewing or standard recording to inspect its display.
-- Matrix 19.5 is a legacy runtime. Windows 11/WSL2 results cover earlier
-  profiles and features described in the Windows guide. Native Matrix 19.5
-  and recording acceptance on Windows remain open.
+- Matrix 19.5 is a legacy runtime. Earlier Windows 11/WSL2 evaluations covered
+  [native Matrix](https://github.com/kcook98765/kodi-lab/issues/435)
+  and [managed recording](https://github.com/kcook98765/kodi-lab/issues/472)
+  on documented builds. They do not establish full Windows/WSL2 qualification
+  for the first Alpha. Native Windows Kodi was also tested separately as an
+  external target for one scoped navigation action, not as a Lab host or the
+  full combined workflow.
+- The [offline official-repository dialog exit on Omega 21.3](https://github.com/kcook98765/kodi-lab/issues/564)
+  remains open. Treat an abnormal exit as distinct from a clean Stop.
 - Managed native installation supports program, video plug-in and skin roots.
   Review mixed program and service packages before allowing their service
   code to execute. A standalone service is outside the managed root install

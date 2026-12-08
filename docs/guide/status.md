@@ -12,7 +12,7 @@ Kodi is a trademark of the XBMC Foundation.
 | Host | What you can use |
 | --- | --- |
 | Ubuntu 24.04 amd64 | Reference platform. Use rootful Docker Engine and Compose for the [reviewed source setup](getting-started.md#install-from-a-reviewed-source-revision). |
-| Windows 11 amd64 with Ubuntu 24.04 in WSL2 | A fresh setup and native Omega 21.3 were tested with Docker Desktop and Linux containers. Matrix 19.5 on WSL2, current in-place updates, recording and the media archive remain unverified on this path. [Windows instructions and scope](../WINDOWS-WSL2-INSTALL.md#qualified-managed-v2-scope) |
+| Windows 11 amd64 with Ubuntu 24.04 in WSL2 | Earlier Docker Desktop evaluations covered fresh setup, native Omega and Matrix, and bounded recording on documented builds. The Windows guide documents manual MP4/PNG archive export on native WSL ext4. These results do not qualify the current Alpha as a Windows host. Current in-place updates and automatic walkthrough ZIP export are not covered by these results. [Windows instructions and scope](../WINDOWS-WSL2-INSTALL.md#qualified-managed-v2-scope) |
 | Native Windows server, macOS, ARM64 | These platforms are outside the tested Lab host coverage. An existing Windows device running Kodi can connect separately as an [external device](production-integration.md). |
 
 ## Reviewed managed Kodi versions
@@ -51,7 +51,9 @@ Narrow Bridge 1.1.35.
 
 ## Release requirements and technical records
 
-The XBMC Foundation trademark question, corresponding-source obligations
-for distributed components and final release testing are still open.
-[Release tracker](https://github.com/kcook98765/kodi-lab/issues/540) ·
+Kodi Lab is the project name; no XBMC Foundation endorsement or permission is
+claimed. The exact release scope, source and notices review, and publication
+approval are tracked separately. The proposed public installer builds images
+locally; prebuilt application and runtime images are not proposed downloads.
+[Release qualification tracker](https://github.com/kcook98765/kodi-lab/issues/552) ·
 [Detailed test coverage and build identities](../qualification/alpha-documentation-baseline.md)
