@@ -73,6 +73,24 @@ The binary upload accepts up to 32 MiB, with a 64 MiB expanded-tree limit,
 limit remains in place. Transfer needs Trusted Managed Lab and is private to
 the credential's agent. Upload does not install or deploy.
 
+For a skin or any ZIP too large for an inline MCP request, do not paste Base64
+into `managed_package_import`. Read the local file on the authorized
+development host and send it through the existing binary path:
+
+```sh
+kodi-toolkit managed-package-import ./skin.example.zip \
+  --url "$KODI_LAB_MANAGED_URL" --token-file "$KODI_LAB_MANAGED_TOKEN_FILE"
+```
+
+Use the operator-approved MCP URL and private credential file. Keep the
+credential out of chat and logs. The 64 KiB limit covers the entire JSON
+request, so the usable inline ZIP limit is below 48 KiB. If a binary transfer
+also exceeds 32 MiB, use the reviewed repository or development workflow
+appropriate to that package instead of increasing the shared JSON limit.
+Use Web Prepare/Start for lifecycle operations, not as a substitute for agent
+ZIP admission. Proceed to the authorized native install only with the digest
+from the successful response.
+
 Open a first source package with `managed_workspace_open`. For an intentional
 bulk refresh of your existing workspace, upload the complete updated ZIP, then
 supply its admitted digest and `replace="true"`. This replaces the private

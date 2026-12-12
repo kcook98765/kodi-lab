@@ -12,6 +12,7 @@ from httpx2 import Response
 
 from kodi_lab.managed.broker import BrokerClient
 from kodi_lab.managed.controller import Controller
+from kodi_lab.managed.packages import MAX_ZIP
 from kodi_lab.managed.protocol import OperationReply
 from tests.web.test_managed_upload import bearer
 
@@ -133,4 +134,43 @@ def test_unsafe_zip_never_enters_managed_approval_or_feed(
     assert response.status_code == 422
     assert response.json()["code"] == code
     assert not list((managed_upload.actor_directory(actor) / "approved").iterdir())
+    assert not list(managed_upload.runtime.feed.iterdir())
+
+
+def _sized_skin_zip(size: int) -> bytes:
+    def build(artwork_bytes: int) -> bytes:
+        output = BytesIO()
+        with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_STORED) as archive:
+            archive.writestr(
+                "skin.uploadfixture/addon.xml",
+                '<addon id="skin.uploadfixture" name="Upload Fixture" version="1.0.0">'
+                '<extension point="xbmc.gui.skin" /></addon>',
+            )
+            archive.writestr(
+                "skin.uploadfixture/resources/artwork.bin", bytes(artwork_bytes)
+            )
+        return output.getvalue()
+
+    blob = build(size - len(build(0)))
+    assert len(blob) == size
+    return blob
+
+
+@pytest.mark.parametrize("size", [13 * 1024**2, MAX_ZIP])
+def test_large_managed_upload_matches_digest_without_installing(
+    client: TestClient, managed_upload: Controller, size: int
+) -> None:
+    actor, token = bearer(client, managed=True)
+    payload = _sized_skin_zip(size)
+    digest = sha256(payload).hexdigest()
+    result = _send(client, token, payload, digest)
+    assert result.status_code == 200, result.text
+    assert result.json()["result"] == {
+        "addon": "skin.uploadfixture",
+        "version": "1.0.0",
+        "digest": digest,
+    }
+    approved = managed_upload.actor_directory(actor) / "approved"
+    assert list(approved.iterdir()) == [approved / f"{digest}.zip"]
+    assert (approved / f"{digest}.zip").read_bytes() == payload
     assert not list(managed_upload.runtime.feed.iterdir())

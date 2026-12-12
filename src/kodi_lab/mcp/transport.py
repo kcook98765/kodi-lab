@@ -432,7 +432,12 @@ class ModernMcpAuthMiddleware:
         if length is not None:
             try:
                 if int(length) > MCP_MAX_REQUEST_BODY:
-                    await Response(status_code=413)(scope, receive, send)
+                    response = (
+                        self._oversized_json()
+                        if content_type == "application/json"
+                        else Response(status_code=413)
+                    )
+                    await response(scope, receive, send)
                     return
             except ValueError:
                 await Response(status_code=400)(scope, receive, send)
@@ -442,7 +447,7 @@ class ModernMcpAuthMiddleware:
             return
         body = await self._read_body(receive)
         if body is None:
-            await Response(status_code=413)(scope, receive, send)
+            await self._oversized_json()(scope, receive, send)
             return
         request_id = self._request_id(body)
         replay_receive = self._replay(body)
@@ -641,6 +646,20 @@ class ModernMcpAuthMiddleware:
             {"jsonrpc": "2.0", "id": request_id, "error": error},
             status_code=status_code,
         )(scope, receive, send)
+
+    @staticmethod
+    def _oversized_json() -> Response:
+        return JSONResponse(
+            {
+                "code": "mcp_request_too_large",
+                "detail": (
+                    f"MCP JSON is limited to {MCP_MAX_REQUEST_BODY} bytes. "
+                    "For a development ZIP, use Kodi Agent Toolkit "
+                    "managed-package-import with a Trusted Managed Lab credential."
+                ),
+            },
+            status_code=413,
+        )
 
     @staticmethod
     async def _read_body(
