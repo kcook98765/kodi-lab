@@ -192,12 +192,13 @@ def test_screenshot_preference_display(
             row.revision += 1
     login(client)
     page = detail(client, household)
-    label = "Unavailable" if enabled is None else "Enabled" if enabled else "Disabled"
     listing = client.get("/production-targets").text
-    assert f"<dt>Capture preference</dt><dd>{label}</dd>" in listing
-    assert "<dt>Capture preference</dt>" not in page
-    assert "Screenshots are disabled by your capture preference." not in page
-    assert f'data-screenshot-preference="{household}"' in page
+    for html in (listing, page):
+        assert html.count(f'data-screenshot-preference="{household}"') == 1
+        assert html.count(f'id="screenshots-{household}"') == 1
+        assert "/static/screenshot-preference.js" in html
+        assert "Off blocks new capture and delivery of cached screenshots" in html
+        assert "<dt>Capture preference</dt>" not in html
     assert "ordinary read-only inspection" in page
     assert 'data-status="connected">Connected' in page  # Independent of preference.
 

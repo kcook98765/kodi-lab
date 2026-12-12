@@ -135,7 +135,7 @@ def test_export_production_review_states(
     if case in {"identity-mismatch", "invalidated-trust", "disabled-trust-failure"}:
         assert "Connection trust or setup needs review" in listing_html
         assert parser.trust_alert_advanced == [False]
-    for path, html in pages.items():
+    for html in pages.values():
         assert "Ready to inspect:" in html
         assert "Connected does not grant access" in html
         assert "Trusted Managed Lab does not authorize external Kodi" in html
@@ -150,12 +150,15 @@ def test_export_production_review_states(
             assert "Reconnect unavailable" in html
         else:
             assert f'href="/reconnect-kodi/{household}"' in html
+        if case == "retired":
+            assert f'data-screenshot-preference="{household}"' not in html
+            assert (
+                "Screenshots are unavailable because this connection is retired" in html
+            )
+        else:
+            assert html.count(f'data-screenshot-preference="{household}"') == 1
         if case == "screenshots-off":
-            if path == listing:
-                assert "Screenshots are disabled by your capture preference" in html
-            else:
-                assert f'data-screenshot-preference="{household}"' in html
-                assert "Screenshots are disabled by your capture preference" not in html
+            assert "Off blocks new capture and delivery of cached screenshots" in html
         if case == "identity-mismatch":
             assert "Kodi or Bridge identity does not match" in html
         if case in {"invalidated-trust", "disabled-trust-failure"}:

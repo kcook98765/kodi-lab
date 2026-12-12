@@ -1,7 +1,6 @@
 {% extends 'base.html' %}
 {% from 'components/environment-identity.html' import environment_label, environment_ownership %}
 {% from 'components/external-production-summary.html' import production_summary %}
-{% from 'components/screenshot-preference.html' import screenshot_preference %}
 {% from 'components/navigation-preference.html' import navigation_preference %}
 {% block head %}<script src="{{ url_for('static', path='/screenshot-preference.js') }}" defer></script><script src="{{ url_for('static', path='/navigation-preference.js') }}" defer></script>{% endblock %}
 {% set nav_section = 'external_production' %}
@@ -18,7 +17,6 @@
 <section class="kodi-panel" aria-labelledby="overview-heading">
   <h2 id="overview-heading">Overview</h2>
   {{ production_summary(kodi, detail=true) }}
-  {{ screenshot_preference(kodi.target.target_id) }}
   {{ navigation_preference(kodi.target.target_id) }}
 </section>
 <section class="kodi-panel" aria-labelledby="connection-heading">

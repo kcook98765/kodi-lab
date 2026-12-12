@@ -63,6 +63,9 @@ const report = {
         // Chromium assigns intercepted documents an unknown address space.
         // Fetch unchanged preview assets through the test runner so fixture
         // pages do not hit its private-network subresource restriction.
+        if (currentFixture === '/fixture/screenshots-disabled' && url.pathname.endsWith('/screenshot-preference')) {
+          return route.fulfill({status:200, contentType:'application/json', body:JSON.stringify({enabled:false, revision:1})});
+        }
         if (currentFixture && url.pathname.startsWith('/static/')) {
           return route.fulfill({response:await route.fetch()});
         }
@@ -108,7 +111,10 @@ const report = {
           report.keyboard.push({device, scenario, diagnostics:'Enter opens, Space closes'});
         }
         if (scenario === 'detail-screenshots-disabled') {
-          assert.equal(await page.locator('#screenshots-heading').locator('..').locator('dd').innerText(), 'Disabled');
+          const control = page.locator('#screenshots-heading').locator('..').locator('select');
+          assert.equal(await control.count(), 1);
+          await page.waitForFunction(() => !document.querySelector('[data-screenshot-preference] select').disabled);
+          assert.equal(await control.inputValue(), 'false');
         }
         const axe = await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
         const violations = axe.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>n.target)}));
