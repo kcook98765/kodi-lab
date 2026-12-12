@@ -84,14 +84,13 @@ def test_upload_needs_trusted_scope_and_preserves_mcp_size(
         ).status_code
         == 400
     )
-    assert (
-        client.post(
-            "/mcp",
-            headers={**headers, "Content-Type": "application/json"},
-            content=data,
-        ).status_code
-        == 413
-    )
+    json_headers = {**headers, "Content-Type": "application/json"}
+    for body in (data, iter((data[:32_768], data[32_768:]))):
+        rejected = client.post("/mcp", headers=json_headers, content=body)
+        assert rejected.status_code == 413
+        info = rejected.json()
+        assert info["code"] == "mcp_request_too_large"
+        assert "managed-package-import" in info["detail"]
     assert not calls
     accepted = client.post("/mcp", headers=headers, content=data)
     assert accepted.status_code == 200, accepted.text
