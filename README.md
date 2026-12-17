@@ -24,6 +24,18 @@ that require them. [Security and Privacy](docs/guide/security-and-privacy.md#the
 | Connect a Kodi device you already run and start with read-only inspection | [Production Integration](docs/guide/production-integration.md) |
 | Test in managed Kodi and separately check your everyday device from the same site | [Combined Use](docs/guide/combined-use.md) |
 
+## Real-device testing in the project lab
+
+This diagram shows one Kodi Lab installation, not the hardware you need to run it.
+Solid lines show the current setup, including managed Kodi instances and a
+Fire TV Stick 4K used for bench testing. Dashed outlines mark planned work:
+Vero V, Raspberry Pi 5, expanded physical testing on Windows laptops and
+MacBooks, and a four-input HDMI encoder for capturing video evidence. The
+diagram is not a compatibility matrix; see the release status below for
+reviewed platforms and limits.
+
+![Kodi Lab architecture: managed Kodi instances and Fire TV testing are in place; additional devices and HDMI capture are planned.](docs/images/kodi-lab-testing-architecture.png)
+
 ## Release status
 
 [Kodi Lab v1.0.0rc2](https://github.com/kcook98765/kodi-lab/releases/tag/v1.0.0rc2) is the first public Alpha, not a stable release.
